@@ -5,7 +5,7 @@ import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.WHITE
 
 enum class TriggerMode { FLASH, HOLD }
-enum class VolumeStyle { BAR, RING, NUMBER }
+enum class VolumeStyle { BAR, RING, NUMBER, FILL }
 
 class CustomGlyph(val id: String, val name: String, val frame: Frame)
 
@@ -39,6 +39,19 @@ object Settings {
     fun setVolumeStyle(ctx: Context, style: VolumeStyle) = p(ctx).edit().putString("volume_style", style.name).apply()
     fun volumeSeconds(ctx: Context): Int = p(ctx).getInt("volume_seconds", 2)
     fun setVolumeSeconds(ctx: Context, s: Int) = p(ctx).edit().putInt("volume_seconds", s.coerceIn(1, 5)).apply()
+
+    /** Download progress style; Ring is the default. */
+    fun downloadStyle(ctx: Context): VolumeStyle =
+        p(ctx).getString("download_style", "RING")!!.let { s -> VolumeStyle.entries.firstOrNull { it.name == s } ?: VolumeStyle.RING }
+    fun setDownloadStyle(ctx: Context, style: VolumeStyle) = p(ctx).edit().putString("download_style", style.name).apply()
+
+    /** Visualizer style: bars, eq, pulse, radial, wave. */
+    fun visualizerStyle(ctx: Context): String = p(ctx).getString("visualizer_style", "bars")!!
+    fun setVisualizerStyle(ctx: Context, style: String) = p(ctx).edit().putString("visualizer_style", style).apply()
+
+    /** Pomodoro end sound, 1..7. */
+    fun pomodoroSound(ctx: Context): Int = p(ctx).getInt("pomodoro_sound", 1).coerceIn(1, 7)
+    fun setPomodoroSound(ctx: Context, n: Int) = p(ctx).edit().putInt("pomodoro_sound", n.coerceIn(1, 7)).apply()
 
     fun pomodoroWork(ctx: Context): Int = p(ctx).getInt("pomodoro_work", 25)
     fun pomodoroBreak(ctx: Context): Int = p(ctx).getInt("pomodoro_break", 5)
