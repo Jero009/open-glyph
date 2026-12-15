@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tool_triggers">Status glyphs</string>
+    <string name="tool_triggers_summary">Torch, DND, ringer, Wi-Fi, Bluetooth, hotspot, airplane, data, low battery, alarms and charging, shown on the Glyph</string>
+    <string name="tool_battery">Battery and charging</string>
+    <string name="tool_battery_summary">Battery percent, live wattage and current while charging</string>
+    <string name="tool_calls">Call status</string>
+    <string name="tool_calls_summary">Ringing animation and in-call pulse</string>
+    <string name="tool_volume">Volume indicator</string>
+    <string name="tool_volume_summary">Your own volume indicator, styled your way</string>
+    <string name="tool_voice">Voice visualizer</string>
+    <string name="tool_voice_summary">Level meter while any app records audio</string>
+    <string name="tool_visualizer">Music visualizer</string>
+    <string name="tool_visualizer_summary">Bars, EQ, pulse, radial or wave, moving with any app</string>
+    <string name="tool_downloads">Download progress</string>
+    <string name="tool_downloads_summary">Play Store and browser downloads fill the Glyph, tick when done</string>
+    <string name="tool_pomodoro">Pomodoro</string>
+    <string name="tool_pomodoro_summary">Work and break timer on the Glyph with seven sounds</string>
+</resources>
