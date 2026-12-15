@@ -28,15 +28,6 @@
         </activity>
 
         <!-- The one Always-On toy (AOD is the only toy type on Phone (4a) Pro) -->
-        <service android:name=".aod.AodClockToyService" android:exported="true" tools:ignore="ExportedService">
-            <intent-filter>
-                <action android:name="com.nothing.glyph.TOY" />
-            </intent-filter>
-            <meta-data android:name="com.nothing.glyph.toy.name" android:resource="@string/toy_name_aod" />
-            <meta-data android:name="com.nothing.glyph.toy.image" android:resource="@drawable/aod_clock_preview" />
-            <meta-data android:name="com.nothing.glyph.toy.summary" android:resource="@string/toy_summary_aod" />
-            <meta-data android:name="com.nothing.glyph.toy.aod_support" android:value="1" />
-        </service>
 
         <!-- Spike: app-mode frames from a foreground service -->
         <service android:name=".appmode.AppModeService" android:exported="false" android:foregroundServiceType="specialUse">
