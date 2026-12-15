@@ -42,5 +42,26 @@
         <service android:name=".appmode.AppModeService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Renders frames on the Glyph Matrix" />
         </service>
+
+        <!-- wp:design -->
+        <service android:name=".aod.AodGalleryToyService" android:exported="true" tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="com.nothing.glyph.TOY" />
+            </intent-filter>
+            <meta-data android:name="com.nothing.glyph.toy.name" android:resource="@string/toy_name_aod" />
+            <meta-data android:name="com.nothing.glyph.toy.image" android:resource="@drawable/aod_gallery_preview" />
+            <meta-data android:name="com.nothing.glyph.toy.summary" android:resource="@string/toy_summary_aod" />
+            <meta-data android:name="com.nothing.glyph.toy.aod_support" android:value="1" />
+        </service>
+
+        <receiver android:name=".widget.AodGalleryWidget" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.jero009.openglyph.widget.PREV" />
+                <action android:name="com.jero009.openglyph.widget.NEXT" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/aod_gallery_widget" />
+        </receiver>
+        <!-- /wp:design -->
     </application>
 </manifest>
