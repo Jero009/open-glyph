@@ -1,4 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="@string/app_name" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Nothing Glyph Matrix -->
+    <uses-permission android:name="com.nothing.ketchum.permission.ENABLE" />
+    <!-- App-mode drawing from a background service (spike, later the status glyph listener) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.OpenGlyph">
+
+        <!-- Kept for Android 14-15 system versions; ignored on Android 16+ -->
+        <meta-data android:name="NothingKey" android:value="test" />
+
+        <activity android:name=".ui.SpikeActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- The one Always-On toy (AOD is the only toy type on Phone (4a) Pro) -->
+        <service android:name=".aod.AodClockToyService" android:exported="true" tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="com.nothing.glyph.TOY" />
+            </intent-filter>
+            <meta-data android:name="com.nothing.glyph.toy.name" android:resource="@string/toy_name_aod" />
+            <meta-data android:name="com.nothing.glyph.toy.image" android:resource="@drawable/aod_clock_preview" />
+            <meta-data android:name="com.nothing.glyph.toy.summary" android:resource="@string/toy_summary_aod" />
+            <meta-data android:name="com.nothing.glyph.toy.aod_support" android:value="1" />
+        </service>
+
+        <!-- Spike: app-mode frames from a foreground service -->
+        <service android:name=".appmode.AppModeService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Renders frames on the Glyph Matrix" />
+        </service>
+    </application>
 </manifest>
