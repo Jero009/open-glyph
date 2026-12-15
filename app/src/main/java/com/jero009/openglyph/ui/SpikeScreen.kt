@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.sp
 import com.jero009.openglyph.appmode.AppModeService
 import com.jero009.openglyph.matrix.MatrixController
 import com.jero009.openglyph.matrix.clockTwoLine
-import com.jero009.openglyph.matrix.cornerL
 import com.jero009.openglyph.matrix.gradient
 import kotlinx.coroutines.delay
 import java.util.Calendar
@@ -75,7 +74,6 @@ fun SpikeScreen() {
 
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { show(cornerL(n)) }) { Text("L-corner") }
             OutlinedButton(onClick = { show(gradient(n)) }) { Text("Gradient") }
             OutlinedButton(onClick = {
                 val c = Calendar.getInstance(); show(clockTwoLine(n, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)))

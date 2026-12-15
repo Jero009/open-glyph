@@ -35,6 +35,7 @@ No ads, no in-app purchases, no account, no network permission.
 
 Phone (4a) Pro (primary):
 - Matrix 13x13 (169 LEDs). Device constant `Glyph.DEVICE_25111p`. Matrix length at runtime: `Common.getDeviceMatrixLength()`.
+- **Round window (verified on hardware 2026-12-15):** the grid sits behind a circular cut-out; corner LEDs are never visible. Fully safe design zone is the central 9x9 (x and y in 2..10). `Grid.set` clips to the circle; on-screen previews draw only real LEDs.
 - Toy types: AOD only. No Glyph Touch, no Glyph Button events. A toy must declare `com.nothing.glyph.toy.aod_support=1`.
 - The user selects the AOD toy in Settings > Glyph Interface > Flip to Glyph > Always-on Glyph Toy.
 - An AOD toy receives `EVENT_AOD` once per minute while it is the selected toy. Only one toy active at a time.

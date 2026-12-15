@@ -9,11 +9,24 @@ const val WHITE = 255
 
 fun sideOf(frame: Frame): Int = sqrt(frame.size.toDouble()).toInt()
 
-/** Drawing surface for one frame. Out-of-range pixels are ignored. */
+/**
+ * The Glyph Matrix is a square LED grid behind a round window: corner LEDs are never visible.
+ * A pixel is visible when its centre lies inside the circle through the middle of the edge rows.
+ * On 13x13 that leaves the central 9x9 (x and y in 2..10) as the fully safe zone for designs.
+ */
+fun inCircle(n: Int, x: Int, y: Int): Boolean {
+    if (x !in 0 until n || y !in 0 until n) return false
+    val c = (n - 1) / 2.0
+    val dx = x - c
+    val dy = y - c
+    return dx * dx + dy * dy <= (n / 2.0) * (n / 2.0)
+}
+
+/** Drawing surface for one frame. Pixels outside the round matrix window or the grid are ignored. */
 class Grid(val n: Int) {
     val px = IntArray(n * n)
     fun set(x: Int, y: Int, v: Int = WHITE) {
-        if (x in 0 until n && y in 0 until n) px[y * n + x] = v.coerceIn(0, WHITE)
+        if (inCircle(n, x, y)) px[y * n + x] = v.coerceIn(0, WHITE)
     }
     fun frame(): Frame = px
 
@@ -43,20 +56,18 @@ private val FONT = mapOf(
     ':' to listOf("0", "1", "0", "1", "0"),
 )
 
-/** Hour on the top row, minute on the bottom row, 3x5 digits, centred (7 wide). Fits 13 and 25. */
+/** Hour on top, minute below, 3x5 digits, centred (7 wide). Rows chosen to stay inside the round window on 13. */
 fun clockTwoLine(n: Int, hour: Int, minute: Int): Frame = Grid(n).apply {
-    text("%02d".format(hour), (n - 7) / 2, 0)
-    text("%02d".format(minute), (n - 7) / 2, n - 5)
+    text("%02d".format(hour), (n - 7) / 2, 1)
+    text("%02d".format(minute), (n - 7) / 2, n - 6)
 }.frame()
 
-/** Top row brightness 0..255 left to right; second row 0xFFFFFFFF. Separates "0-255" from "ARGB" on hardware. */
+/** Middle row brightness 0..255 left to right; row below 0xFFFFFFFF. Separates "0-255" from "ARGB" on hardware. */
 fun gradient(n: Int): Frame = Grid(n).apply {
-    for (x in 0 until n) set(x, 0, 255 * x / (n - 1))
-    for (x in 0 until n) px[n + x] = -1
+    val mid = n / 2
+    for (x in 0 until n) set(x, mid, 255 * x / (n - 1))
+    for (x in 0 until n) px[(mid + 1) * n + x] = -1
 }.frame()
-
-/** Top row and left column lit: proves index 0 is top-left and the layout is row-major. */
-fun cornerL(n: Int): Frame = Grid(n).apply { for (i in 0 until n) { set(i, 0); set(0, i) } }.frame()
 
 /** One dot moving along the middle row: the fps test animation. */
 fun bounce(n: Int, t: Int): Frame = Grid(n).apply { set(t % n, n / 2) }.frame()
