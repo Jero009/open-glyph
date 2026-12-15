@@ -1,0 +1,39 @@
+<resources>
+    <!-- Clocks -->
+    <string name="design_classic">Classic</string>
+    <string name="design_classic_s">Analog hands inside a ring of tick marks.</string>
+    <string name="design_bold">Bold</string>
+    <string name="design_bold_s">Hour over minute in big dot digits.</string>
+    <string name="design_retro_lcd">Retro LCD</string>
+    <string name="design_retro_lcd_s">Digits with a separator line and weekday dots.</string>
+    <!-- Ambient -->
+    <string name="design_halo">Halo</string>
+    <string name="design_halo_s">A ring expanding from the centre.</string>
+    <string name="design_dive">Dive</string>
+    <string name="design_dive_s">A diver sinking while bubbles rise.</string>
+    <string name="design_rings">Rings</string>
+    <string name="design_rings_s">Concentric rings breathing slowly.</string>
+    <string name="design_equalizer">Equalizer</string>
+    <string name="design_equalizer_s">Five bars dancing in the round window.</string>
+    <string name="design_heartbeat">Heartbeat</string>
+    <string name="design_heartbeat_s">A pulse travelling across the matrix.</string>
+    <string name="design_snowflake">Snowflake</string>
+    <string name="design_snowflake_s">A six-armed flake that twinkles.</string>
+    <!-- Seasonal -->
+    <string name="design_snowman">Snowman</string>
+    <string name="design_snowman_s">Head, body and stick arms in the snow.</string>
+    <string name="design_tree">Tree</string>
+    <string name="design_tree_s">A little fir with a star on top.</string>
+    <string name="design_gift">Gift</string>
+    <string name="design_gift_s">A present with a ribbon and bow.</string>
+    <string name="design_firework">Firework</string>
+    <string name="design_firework_s">A burst of rays that fades away.</string>
+    <string name="design_candy">Candy</string>
+    <string name="design_candy_s">A striped candy cane.</string>
+    <string name="design_bell">Bell</string>
+    <string name="design_bell_s">A bell swinging side to side.</string>
+    <!-- Widget -->
+    <string name="design_count">%1$d of %2$d</string>
+    <string name="design_prev">Previous design</string>
+    <string name="design_next">Next design</string>
+</resources>

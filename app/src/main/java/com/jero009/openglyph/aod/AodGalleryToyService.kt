@@ -7,17 +7,19 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Messenger
+import com.jero009.openglyph.data.Settings
+import com.jero009.openglyph.designs.Designs
 import com.jero009.openglyph.matrix.MatrixController
-import com.jero009.openglyph.matrix.clockTwoLine
 import com.nothing.ketchum.GlyphMatrixManager
 import com.nothing.ketchum.GlyphToy
+import java.time.LocalDateTime
 import java.util.Calendar
 
 /**
- * The single Open Glyph Always-On toy. The system binds it when the user picks it under
- * Settings > Glyph Interface > Flip to Glyph > Always-on Glyph Toy, then sends EVENT_AOD once a minute.
+ * The single Open Glyph Always-On toy: renders the selected design (Designs.all or a custom glyph)
+ * on bind and on every EVENT_AOD. Never edits settings; the widget and the app UI do that.
  */
-class AodClockToyService : Service() {
+class AodGalleryToyService : Service() {
     private var gmm: GlyphMatrixManager? = null
 
     private val messenger = Messenger(Handler(Looper.getMainLooper()) { msg ->
@@ -40,6 +42,11 @@ class AodClockToyService : Service() {
         return messenger.binder
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_REFRESH) render()
+        return START_NOT_STICKY
+    }
+
     override fun onUnbind(intent: Intent?): Boolean {
         MatrixController.log("AOD toy unbound")
         gmm?.turnOff()
@@ -49,8 +56,12 @@ class AodClockToyService : Service() {
     }
 
     private fun render() {
+        val ctx = applicationContext
+        val d = Designs.resolve(ctx, Settings.aodDesignId(ctx)) ?: return
         val c = Calendar.getInstance()
-        val f = clockTwoLine(MatrixController.matrixLength(), c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
+        val f = d.render(MatrixController.matrixLength(), c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE), LocalDateTime.now())
         runCatching { gmm?.setMatrixFrame(f) }.onFailure { MatrixController.log("setMatrixFrame failed: $it") }
     }
+
+    companion object { const val ACTION_REFRESH = "com.jero009.openglyph.aod.ACTION_REFRESH" }
 }

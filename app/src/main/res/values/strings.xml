@@ -1,5 +1,5 @@
 <resources>
     <string name="app_name">Open Glyph</string>
-    <string name="toy_name_aod">Open Glyph Clock</string>
-    <string name="toy_summary_aod">Hour and minute as dot digits, redrawn every minute.</string>
+    <string name="toy_name_aod">Open Glyph</string>
+    <string name="toy_summary_aod">Always-on designs by Open Glyph</string>
 </resources>
