@@ -49,22 +49,14 @@ fun percentFrame(percent: Int, n: Int = 13): Frame =
         else text(String.format(Locale.US, "%02d", p), (n - 7) / 2, (n - 5) / 2)
     }.frame()
 
-/** Watts with one decimal plus a W on top, current in mA below; the sign is a small arrow dot. */
+/** Watts centred on top (one decimal below 10, none above so it always fits), mA (or A) centred below, arrow dot for direction. */
 fun wattageFrame(watts: Double, mA: Int, n: Int = 13): Frame {
     val g = Grid(n)
-    val mid = n / 2
-    val w = String.format(Locale.US, "%.1f", watts)
-    var x = (n - widthOf(w) - 3) / 2
-    for (c in w) {
-        when (c) {
-            '.' -> { g.set(x, 3); x += 1 }
-            'W' -> { drawW(g, x, 1); x += 3 }
-            else -> { g.text(c.toString(), x, 1); x += 3 }
-        }
-    }
-    val a = abs(mA).toString()
-    g.text(a, (n - a.length * 3) / 2, 7)
-    g.set(mid, if (mA >= 0) 6 else 12)
+    val w = String.format(Locale.US, if (watts >= 10) "%.0f" else "%.1f", watts)
+    g.text(w, (n - widthOf(w)) / 2, 1)
+    val a = if (abs(mA) >= 1000) String.format(Locale.US, "%.1fA", abs(mA) / 1000.0) else abs(mA).toString()
+    g.text(a, (n - widthOf(a)) / 2, 7)
+    g.set(n / 2, if (mA >= 0) 6 else 12)
     return g.frame()
 }
 
