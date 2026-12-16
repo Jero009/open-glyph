@@ -1,6 +1,5 @@
 package com.jero009.openglyph.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,10 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -141,32 +136,7 @@ internal fun CardGrid(cards: List<HomeCard>, tile: @Composable RowScope.(String)
     }
 }
 
-/** The hero: a drawn phone silhouette with the matrix circle inside. The current always-on design
- *  animates locally; while a service pushes a fresh frame, the live matrix mirrors instead. */
-@Composable
-private fun HeroPhone(design: Design, modifier: Modifier = Modifier, onOpen: () -> Unit) {
-    Box(modifier.clickable(onClick = onOpen), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = minOf(size.width, 260.dp.toPx())
-            val left = (size.width - w) / 2
-            drawRoundRect(Surface, Offset(left, 0f), Size(w, size.height), CornerRadius(32.dp.toPx()))
-            drawRoundRect(Hairline, Offset(left, 0f), Size(w, size.height), CornerRadius(32.dp.toPx()),
-                style = Stroke(1.dp.toPx()))
-            drawCircle(Dim, 2.5f.dp.toPx(), Offset(left + w / 2, 14.dp.toPx()))   // camera dot
-            // side button hints on the right edge
-            drawRoundRect(Dim, Offset(left + w + 2.dp.toPx(), 56.dp.toPx()),
-                Size(3.dp.toPx(), 36.dp.toPx()), CornerRadius(2.dp.toPx()))
-            drawRoundRect(Dim, Offset(left + w + 2.dp.toPx(), 104.dp.toPx()),
-                Size(3.dp.toPx(), 60.dp.toPx()), CornerRadius(2.dp.toPx()))
-        }
-        val live = MatrixController.live.value
-        if (live != null && MatrixController.appRecentlyActive()) {
-            MatrixView(live, 13, Modifier.size(185.dp).padding(top = 10.dp))
-        } else {
-            DesignPreview(design, 185.dp, Modifier.padding(top = 10.dp))
-        }
-    }
-}
+/** The hero: a realistic phone back (see HeroPhone.kt) with the glyph matrix circle inside. */
 
 /** The visible-circle boundary pixels of an n*n grid (dot icons). */
 private fun ringPixels(n: Int): List<Pair<Int, Int>> = buildList {

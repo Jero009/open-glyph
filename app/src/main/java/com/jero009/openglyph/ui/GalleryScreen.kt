@@ -105,11 +105,12 @@ fun nameOf(d: Design, ctx: android.content.Context): String =
 
 /** Round preview: re-renders at the design's own cadence (built-ins 1 fps, animated customs their duration). */
 @Composable
-fun DesignPreview(design: Design, size: Dp, modifier: Modifier = Modifier) {
+fun DesignPreview(design: Design, size: Dp, modifier: Modifier = Modifier,
+                  ledShape: LedShape = LedShape.DOT, glow: Boolean = false) {
     var tick by remember(design.id) { mutableIntStateOf(0) }
     LaunchedEffect(design.id, design.frames, design.frameDurMs) { while (true) { delay(animationDelayMs(design)); tick++ } }
     val frame = remember(tick) { design.render(13, tick, LocalDateTime.now()) }
-    Box(modifier.size(size)) { MatrixView(frame, 13, Modifier.fillMaxSize()) }
+    Box(modifier.size(size)) { MatrixView(frame, 13, Modifier.fillMaxSize(), ledShape, glow) }
 }
 
 @Composable
