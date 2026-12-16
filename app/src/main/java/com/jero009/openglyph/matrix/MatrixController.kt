@@ -14,6 +14,7 @@ import com.nothing.ketchum.GlyphMatrixManager
 object MatrixController {
     private var gmm: GlyphMatrixManager? = null
     private var ready = false
+    private var armed: String? = null          // which frame API the session is armed for
     val lines = mutableStateListOf<String>()          // UI log
     var live = mutableStateOf<Frame?>(null)           // last frame sent by the service, mirrored on screen
 
@@ -43,19 +44,32 @@ object MatrixController {
         m.init(object : GlyphMatrixManager.Callback {
             override fun onServiceConnected(name: ComponentName) {
                 ready = m.register(dev)
+                armed = null                       // fresh registration, re-arm on next push
                 log("service connected, register($dev)=$ready")
                 if (ready) onReady?.invoke()
             }
-            override fun onServiceDisconnected(name: ComponentName) { ready = false; log("service disconnected") }
+            override fun onServiceDisconnected(name: ComponentName) { ready = false; armed = null; log("service disconnected") }
         })
     }
 
+    /** One process owns one display slot: re-register to arm the session for the frame API we are about to use. */
+    private fun arm(mode: String) {
+        if (armed == mode || gmm == null) return
+        device()?.let { dev ->
+            runCatching { gmm?.register(dev) }
+                .onSuccess { armed = mode; log("armed $mode") }
+                .onFailure { log("arm $mode failed: $it") }
+        }
+    }
+
     fun showToy(f: Frame) {
+        arm("toy")
         runCatching { gmm?.setMatrixFrame(f) }.onSuccess { log("toy setMatrixFrame ok") }.onFailure { log("toy setMatrixFrame failed: $it") }
     }
 
     fun showApp(f: Frame) {
         live.value = f
+        arm("app")
         runCatching { gmm?.setAppMatrixFrame(f) }.onFailure { log("setAppMatrixFrame failed: $it") }
     }
 
