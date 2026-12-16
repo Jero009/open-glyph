@@ -1,0 +1,71 @@
+package com.jero009.openglyph.status
+
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import com.jero009.openglyph.data.Settings
+import com.jero009.openglyph.matrix.AppMode
+import com.jero009.openglyph.matrix.Frame
+import com.jero009.openglyph.matrix.Grid
+import java.util.Locale
+import kotlin.math.abs
+
+/** Battery tool: percent flash on charge start, wattage hold while charging, battery_low flash per 5% drop below 15. */
+object BatteryTool {
+    private var charging = false
+    private var lastLevel = 100
+
+    fun tick(ctx: Context) {
+        if (!Settings.toolEnabled(ctx, StatusTools.BATTERY)) {
+            if (charging) { charging = false; AppMode.hold("battery", null) }
+            return
+        }
+        val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        val intent = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val cap = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: Int.MIN_VALUE
+        val level = if (cap in 1..100) cap else lastLevel
+        if (cap in 1..100) {
+            if (charging && level <= 15 && Settings.toolEnabled(ctx, StatusTools.TRIGGERS) && level / 5 < lastLevel / 5)
+                AppMode.flash(TriggerIcons.frame("battery_low"), 1500)
+            lastLevel = level
+        }
+        val nowCharging = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) == BatteryManager.BATTERY_STATUS_CHARGING
+        if (nowCharging && !charging) AppMode.flash(percentFrame(level), 2000)
+        charging = nowCharging
+        val uA = bm?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: Long.MIN_VALUE
+        val mV = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)?.toLong() ?: Long.MIN_VALUE
+        if (charging && uA != Long.MIN_VALUE && mV > 0)
+            AppMode.hold("battery") { wattageFrame(abs(mV) * abs(uA) / 1.0e9, (uA / 1000).toInt()) }
+        else if (!charging) AppMode.hold("battery", null)
+    }
+}
+
+/** Two 3x5 digits, centred. */
+fun percentFrame(percent: Int, n: Int = 13): Frame =
+    Grid(n).apply { text(String.format(Locale.US, "%02d", percent.coerceIn(0, 100)), (n - 7) / 2, (n - 5) / 2) }.frame()
+
+/** Watts with one decimal plus a W on top, current in mA below; the sign is a small arrow dot. */
+fun wattageFrame(watts: Double, mA: Int, n: Int = 13): Frame {
+    val g = Grid(n)
+    val mid = n / 2
+    val w = String.format(Locale.US, "%.1f", watts)
+    var x = (n - widthOf(w) - 3) / 2
+    for (c in w) {
+        when (c) {
+            '.' -> { g.set(x, 3); x += 1 }
+            'W' -> { drawW(g, x, 1); x += 3 }
+            else -> { g.text(c.toString(), x, 1); x += 3 }
+        }
+    }
+    val a = abs(mA).toString()
+    g.text(a, (n - a.length * 3) / 2, 7)
+    g.set(mid, if (mA >= 0) 6 else 12)
+    return g.frame()
+}
+
+private fun widthOf(s: String) = s.sumOf { if (it == '.') 1 else 3 }
+
+private fun drawW(g: Grid, x0: Int, y0: Int) {
+    for (r in 0 until 5) for (c in 0 until 3) if ("101101101101111"[r * 3 + c] == '1') g.set(x0 + c, y0 + r)
+}

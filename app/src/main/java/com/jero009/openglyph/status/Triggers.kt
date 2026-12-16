@@ -1,0 +1,168 @@
+package com.jero009.openglyph.status
+
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.bluetooth.BluetoothAdapter
+import android.database.ContentObserver
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
+import android.net.wifi.WifiManager
+import android.os.Handler
+import android.provider.Settings
+import android.telephony.TelephonyManager
+import androidx.core.content.ContextCompat
+import com.jero009.openglyph.data.Settings as Prefs
+import com.jero009.openglyph.data.TriggerMode
+import com.jero009.openglyph.matrix.AppMode
+import com.jero009.openglyph.matrix.Frame
+import java.util.concurrent.Executor
+
+/** Trigger engine: system state changes become glyph flashes or dimmed holds, per the per-trigger settings. */
+object Triggers {
+    private val state = HashMap<String, Boolean>()
+    private var lastAlarm = 0L
+    private val receivers = mutableListOf<BroadcastReceiver>()
+    private var cameraManager: CameraManager? = null
+    private var torchCallback: CameraManager.TorchCallback? = null
+    private var dataObserver: ContentObserver? = null
+
+    fun start(ctx: Context, handler: Handler) {
+        val exec = Executor { r -> handler.post(r) }
+
+        reg(ctx, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val mode = context.getSystemService(AudioManager::class.java)?.ringerMode ?: return
+                set(context, "ringer", mode != AudioManager.RINGER_MODE_NORMAL, flashAlways = true)
+            }
+        }, IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION))
+
+        reg(ctx, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                set(context, "wifi", intent.getIntExtra(WifiManager.EXTRA_WIFI_STATE, -1) == WifiManager.WIFI_STATE_ENABLED)
+            }
+        }, IntentFilter(WifiManager.WIFI_STATE_CHANGED_ACTION))
+
+        reg(ctx, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                set(context, "hotspot", intent.getIntExtra("wifi_state", -1) == 13)
+            }
+        }, IntentFilter("android.net.wifi.WIFI_AP_STATE_CHANGED_ACTION"))
+
+        reg(ctx, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                set(context, "bluetooth", intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_ON)
+            }
+        }, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
+
+        reg(ctx, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                set(context, "airplane", intent.getBooleanExtra("state", false))
+            }
+        }, IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED))
+
+        reg(ctx, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                set(context, "battery_low", intent.action == Intent.ACTION_BATTERY_LOW)
+            }
+        }, IntentFilter().apply { addAction(Intent.ACTION_BATTERY_LOW); addAction(Intent.ACTION_BATTERY_OKAY) })
+
+        reg(ctx, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                set(context, "charging", intent.action == Intent.ACTION_POWER_CONNECTED)
+            }
+        }, IntentFilter().apply { addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED) })
+
+        reg(ctx, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val next = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime ?: 0L
+                if (next != lastAlarm) {
+                    val isNew = next > 0L
+                    lastAlarm = next
+                    if (isNew) flash(context, "alarm")
+                }
+            }
+        }, IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED))
+
+        cameraManager = ctx.getSystemService(CameraManager::class.java)
+        torchCallback = object : CameraManager.TorchCallback() {
+            override fun onTorchModeChanged(id: String, enabled: Boolean) { set(ctx, "torch", enabled) }
+        }
+        runCatching { cameraManager?.registerTorchCallback(exec, torchCallback!!) }
+
+        dataObserver = object : ContentObserver(Handler(handler.looper)) {
+            override fun onChange(selfChange: Boolean) { set(ctx, "data", dataOn(ctx)) }
+        }
+        ctx.contentResolver.registerContentObserver(Settings.Global.getUriFor("mobile_data"), true, dataObserver!!)
+        set(ctx, "data", dataOn(ctx))
+    }
+
+    /** Polled once per second by the service. */
+    fun tick(ctx: Context) {
+        if (!Prefs.toolEnabled(ctx, StatusTools.TRIGGERS)) {
+            state.keys.forEach { AppMode.hold("trigger:$it", null) }
+            return
+        }
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+        val f = nm.currentInterruptionFilter
+        set(ctx, "dnd", f != NotificationManager.INTERRUPTION_FILTER_ALL && f != NotificationManager.INTERRUPTION_FILTER_UNKNOWN)
+    }
+
+    fun stop(ctx: Context) {
+        receivers.forEach { runCatching { ctx.unregisterReceiver(it) } }
+        receivers.clear()
+        torchCallback?.let { runCatching { cameraManager?.unregisterTorchCallback(it) } }
+        torchCallback = null; cameraManager = null
+        dataObserver?.let { ctx.contentResolver.unregisterContentObserver(it) }
+        dataObserver = null
+        state.clear()
+    }
+
+    private fun reg(ctx: Context, receiver: BroadcastReceiver, filter: IntentFilter) {
+        receivers += receiver
+        ContextCompat.registerReceiver(ctx, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    private fun set(ctx: Context, id: String, now: Boolean, flashAlways: Boolean = false) {
+        val was = state.put(id, now)
+        if (!Prefs.toolEnabled(ctx, StatusTools.TRIGGERS)) { AppMode.hold("trigger:$id", null); return }
+        val changed = was == null || was != now
+        if (changed && (now || flashAlways)) {
+            when (Prefs.triggerMode(ctx, id)) {
+                TriggerMode.FLASH -> AppMode.flash(icon(ctx, id), 1500)
+                TriggerMode.HOLD -> AppMode.hold("trigger:$id") { dim(icon(ctx, id)) }
+            }
+        }
+        if (!now) AppMode.hold("trigger:$id", null)
+    }
+
+    private fun flash(ctx: Context, id: String) {
+        if (!Prefs.toolEnabled(ctx, StatusTools.TRIGGERS)) return
+        AppMode.flash(icon(ctx, id), 1500)
+    }
+
+    private fun icon(ctx: Context, id: String): Frame {
+        val want = Prefs.triggerIcon(ctx, id)
+        val custom = if (want != "auto") Prefs.customGlyphs(ctx).firstOrNull { it.id == want } else null
+        val f = custom?.frame ?: when (id) {
+            "ringer" -> {
+                val silent = ctx.getSystemService(AudioManager::class.java)?.ringerMode != AudioManager.RINGER_MODE_NORMAL
+                TriggerIcons.frame(id, silent)
+            }
+            else -> TriggerIcons.frame(id)
+        }
+        return if (Prefs.triggerInvert(ctx, id)) invert(f) else f
+    }
+
+    private fun dataOn(ctx: Context): Boolean {
+        val v = Settings.Global.getInt(ctx.contentResolver, "mobile_data", -1)
+        if (v >= 0) return v > 0
+        if (ctx.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED)
+            return runCatching { ctx.getSystemService(TelephonyManager::class.java)?.isDataEnabled ?: false }.getOrDefault(false)
+        return false
+    }
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="status_notification_title">Open Glyph active</string>
+    <string name="trigger_torch">Torch</string>
+    <string name="trigger_dnd">Do not disturb</string>
+    <string name="trigger_ringer">Ringer</string>
+    <string name="trigger_wifi">Wi-Fi</string>
+    <string name="trigger_bluetooth">Bluetooth</string>
+    <string name="trigger_hotspot">Hotspot</string>
+    <string name="trigger_airplane">Airplane mode</string>
+    <string name="trigger_data">Mobile data</string>
+    <string name="trigger_battery_low">Low battery</string>
+    <string name="trigger_alarm">Alarm</string>
+    <string name="trigger_charging">Charging</string>
+</resources>
