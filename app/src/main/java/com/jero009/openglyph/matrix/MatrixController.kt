@@ -3,6 +3,7 @@ package com.jero009.openglyph.matrix
 import android.content.ComponentName
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +18,8 @@ object MatrixController {
     private var armed: String? = null          // which frame API the session is armed for
     private var appCtx: Context? = null
     private var pendingPush: (() -> Unit)? = null   // frame to push once the rebuilt session is up
+    private var lastAppPushAt = 0L                  // elapsedRealtime of the last app-mode push
+    private fun nowMs(): Long = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
     val lines = mutableStateListOf<String>()          // UI log
     var live = mutableStateOf<Frame?>(null)           // last frame sent by the service, mirrored on screen
 
@@ -87,8 +90,13 @@ object MatrixController {
 
     fun showApp(f: Frame) {
         live.value = f
+        lastAppPushAt = nowMs()
         arm("app") { runCatching { gmm?.setAppMatrixFrame(f) }.onFailure { log("setAppMatrixFrame failed: $it") } }
     }
+
+    /** True while tools or flashes own the matrix (plus a cooldown) - the AOD toy must yield. */
+    fun appRecentlyActive(): Boolean =
+        AppMode.holdsActive() || AppMode.flashBusy() || nowMs() - lastAppPushAt < 4000
 
     fun closeApp() {
         live.value = null

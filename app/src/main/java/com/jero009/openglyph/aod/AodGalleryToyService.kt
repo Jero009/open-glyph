@@ -9,7 +9,6 @@ import android.os.Messenger
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.designs.Designs
 import com.jero009.openglyph.designs.animationDelayMs
-import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.MatrixController
 import com.nothing.ketchum.GlyphToy
 import java.time.LocalDateTime
@@ -27,8 +26,10 @@ class AodGalleryToyService : Service() {
     private val animator = object : Runnable {
         override fun run() {
             // each tick re-reads the design, so switching designs changes the cadence without a restart:
-            // animated custom glyphs step at their own frameDurMs, built-ins stay at 1 fps
-            val delay = if (!AppMode.holdsActive()) { tick++; render() } else 1000L
+            // animated custom glyphs step at their own frameDurMs, built-ins stay at 1 fps.
+            // Yield fully while tools or flashes own the matrix (plus cooldown) - the rebuild
+            // churn otherwise wipes their frames.
+            val delay = if (!MatrixController.appRecentlyActive()) { tick++; render() } else 1000L
             handler.postDelayed(this, delay)
         }
     }

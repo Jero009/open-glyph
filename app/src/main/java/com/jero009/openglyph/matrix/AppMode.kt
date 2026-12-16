@@ -36,6 +36,9 @@ object AppMode {
 
     fun holdsActive(): Boolean = synchronized(lock) { holds.isNotEmpty() }
 
+    /** True while a flash is on the matrix (or briefly after, so the toy does not fight it). */
+    fun flashBusy(): Boolean = synchronized(lock) { flash.value != null }
+
     fun hasHold(id: String): Boolean = synchronized(lock) { holds.containsKey(id) }
 
     /** An in-app toy takes the matrix (games, coin); the service loop stops drawing until release. */
