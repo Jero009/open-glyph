@@ -31,6 +31,9 @@ val GeistMono = FontFamily(Font(R.font.geist_mono_variable))
 val Doto = FontFamily(Font(R.font.doto_variable))
 
 val CardShape = RoundedCornerShape(16.dp)
+
+/** Home cards (v2.1-alpha2): the bigger, softer Glyph-Toy-style corners. */
+val BigCardShape = RoundedCornerShape(24.dp)
 val PillShape = RoundedCornerShape(50)
 
 /** Nothing motion: 140 ms micro, no bounce. */

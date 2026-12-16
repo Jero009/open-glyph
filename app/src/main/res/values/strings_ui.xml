@@ -104,11 +104,11 @@
     <string name="home_title">Open Glyph</string>
     <string name="home_section_create">Create</string>
     <string name="home_section_packs">Volume packs</string>
-    <string name="home_alwayson_sub">Current: %1$s</string>
-    <string name="home_tools_sub">%1$d of %2$d enabled</string>
-    <string name="home_toys_sub">%1$d games on the matrix</string>
-    <string name="home_create_sub">Draw new glyphs and step packs</string>
-    <string name="home_packs_sub">%1$s · %2$d steps drawn</string>
+    <string name="home_alwayson_sub">On the Glyph when the screen is off</string>
+    <string name="home_create_draw">Draw new glyph</string>
+    <string name="home_create_step_packs">Step packs</string>
+    <string name="home_create_sub">New glyphs save into your design gallery</string>
+    <string name="home_packs_sub">%1$d steps drawn</string>
     <string name="create_note">Drawings save into your design gallery; volume steps live in the packs.</string>
 
     <!-- Settings -->

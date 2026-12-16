@@ -64,4 +64,16 @@ class HomeDumpTest {
         // every icon lights up and stays within its 5x5 grid
         HomeSection.entries.forEach { s -> assertTrue(homeSectionIcon(s).any { it > 0 }) }
     }
+
+    /** v2.1-alpha2: the compact grid cards - one strip per section's tile icons. */
+    @Test fun homeCardGrids_dumpToolAndGameTiles() {
+        dumpStrip("home_cards_tools", HomeSections.section(HomeSection.TOOLS).cards
+            .map { chipTile(homeToolIcon(it.id)) })
+        dumpStrip("home_cards_toys", HomeSections.section(HomeSection.TOYS).cards
+            .map { chipTile(homeGameIcon(it.id)) })
+        HomeSections.section(HomeSection.TOOLS).cards.forEach { c ->
+            assertTrue(homeToolIcon(c.id).any { it > 0 }) }
+        HomeSections.section(HomeSection.TOYS).cards.forEach { c ->
+            assertTrue(homeGameIcon(c.id).any { it > 0 }) }
+    }
 }
