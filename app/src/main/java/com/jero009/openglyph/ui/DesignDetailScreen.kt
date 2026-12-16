@@ -41,6 +41,7 @@ import com.jero009.openglyph.R
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.designs.Design
 import com.jero009.openglyph.designs.Designs
+import com.jero009.openglyph.aod.AodGalleryToyService
 import com.jero009.openglyph.widget.AodGalleryWidget
 import java.time.LocalDateTime
 
@@ -74,6 +75,8 @@ fun DesignDetailScreen(id: String, onSelect: (String) -> Unit, onBack: () -> Uni
         PrimaryButton(stringResource(R.string.design_set_aod), {
             Settings.setAodDesignId(ctx, d.id)
             AodGalleryWidget.update(ctx)
+            // push the new design to the glyph immediately instead of waiting for the next AOD tick
+            runCatching { ctx.startService(Intent(ctx, AodGalleryToyService::class.java).setAction(AodGalleryToyService.ACTION_REFRESH)) }
             saved++
             Toast.makeText(ctx, ctx.getString(R.string.ui_saved), Toast.LENGTH_SHORT).show()
         }, Modifier.fillMaxWidth())
