@@ -23,7 +23,9 @@ class AodGalleryToyService : Service() {
     private var gmm: GlyphMatrixManager? = null
 
     private val messenger = Messenger(Handler(Looper.getMainLooper()) { msg ->
-        if (msg.what == GlyphToy.MSG_GLYPH_TOY && msg.data?.getString(GlyphToy.MSG_GLYPH_TOY_DATA) == GlyphToy.EVENT_AOD) render()
+        val data = msg.data?.getString(GlyphToy.MSG_GLYPH_TOY_DATA)
+        MatrixController.log("toy msg what=${msg.what} data=$data")
+        if (msg.what == GlyphToy.MSG_GLYPH_TOY && data == GlyphToy.EVENT_AOD) render()
         true
     })
 
@@ -57,10 +59,15 @@ class AodGalleryToyService : Service() {
 
     private fun render() {
         val ctx = applicationContext
-        val d = Designs.resolve(ctx, Settings.aodDesignId(ctx)) ?: return
+        val d = Designs.resolve(ctx, Settings.aodDesignId(ctx))
+        if (d == null) { MatrixController.log("toy render: no design resolved"); return }
+        val n = MatrixController.matrixLength()
         val c = Calendar.getInstance()
-        val f = d.render(MatrixController.matrixLength(), c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE), LocalDateTime.now())
-        runCatching { gmm?.setMatrixFrame(f) }.onFailure { MatrixController.log("setMatrixFrame failed: $it") }
+        val f = d.render(n, c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE), LocalDateTime.now())
+        MatrixController.log("toy render id=${d.id} n=$n lit=${f.count { it > 0 }} gmm=${gmm != null}")
+        runCatching { gmm?.setMatrixFrame(f) }
+            .onSuccess { MatrixController.log("toy setMatrixFrame ok") }
+            .onFailure { MatrixController.log("toy setMatrixFrame failed: $it") }
     }
 
     companion object { const val ACTION_REFRESH = "com.jero009.openglyph.aod.ACTION_REFRESH" }

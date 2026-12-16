@@ -37,6 +37,7 @@ import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.designs.Designs
 import com.jero009.openglyph.import.PngImport
 import com.jero009.openglyph.matrix.Frame
+import com.jero009.openglyph.matrix.MatrixController
 import kotlin.math.roundToInt
 
 @Composable
@@ -92,6 +93,15 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit)
                         customs = Settings.customGlyphs(ctx)
                     }) { Text(stringResource(R.string.settings_delete).uppercase(), color = SignalRed) }
                 }
+            }
+        }
+
+        SectionHeader("DIAGNOSTICS")
+        NtCard {
+            if (MatrixController.lines.isEmpty())
+                Text("no log lines yet — select the toy, flip face down, come back", style = MaterialTheme.typography.bodySmall, color = Dim)
+            MatrixController.lines.takeLast(30).forEach { line ->
+                Text(line, style = MaterialTheme.typography.bodySmall, color = Dim)
             }
         }
 
