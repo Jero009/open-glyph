@@ -26,9 +26,12 @@ object AppMode {
         handler.postDelayed(endFlash, ms)
     }
 
-    /** Registers a persistent frame provider under [id]; pass null to remove it. */
+    /** Registers a persistent frame provider under [id]; pass null to remove it. Re-registering replaces the provider and moves it last. */
     fun hold(id: String, provider: (() -> Frame?)?) {
-        synchronized(lock) { if (provider == null) holds.remove(id) else holds[id] = provider }
+        synchronized(lock) {
+            if (provider == null) holds.remove(id)
+            else { holds.remove(id); holds[id] = provider }
+        }
     }
 
     fun holdsActive(): Boolean = synchronized(lock) { holds.isNotEmpty() }
@@ -42,8 +45,9 @@ object AppMode {
         var changed = false
         synchronized(lock) {
             if (owner != null) return false
-            val provider = holds.values.lastOrNull { it() != null }
-            f = flash.value ?: provider?.invoke()
+            var held: Frame? = null
+            for (p in holds.values.toList().asReversed()) { held = p(); if (held != null) break }
+            f = flash.value ?: held
             changed = f != showing
             if (changed) showing = f
         }

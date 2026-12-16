@@ -123,12 +123,15 @@ private fun rings(n: Int, tick: Int): Frame = frame(n) {
     }
 }
 
+private val EQUALIZER = listOf(
+    intArrayOf(3, 1, 4, 2, 5), intArrayOf(4, 2, 5, 3, 4), intArrayOf(5, 3, 3, 4, 3), intArrayOf(4, 4, 2, 5, 2),
+    intArrayOf(3, 5, 1, 4, 1), intArrayOf(2, 4, 2, 3, 2), intArrayOf(1, 3, 3, 2, 3), intArrayOf(2, 2, 4, 1, 4),
+)
+
 private fun equalizer(n: Int, tick: Int): Frame = frame(n) {
-    val p = tick % 8
-    for ((i, x) in listOf(3, 5, 7, 9, 11).withIndex()) {
-        val h = 1 + (i * 5 + p * 3 + (i + 1) * (p + 2)) % 5
-        for (k in 0 until h) set(x, n / 2 + 4 - k)
-    }
+    val hs = EQUALIZER[tick % EQUALIZER.size]
+    for ((i, x) in listOf(3, 5, 7, 9, 11).withIndex())
+        for (k in 0 until hs[i]) set(x, n / 2 + 4 - k)
 }
 
 private fun heartbeat(n: Int, tick: Int): Frame = frame(n) {

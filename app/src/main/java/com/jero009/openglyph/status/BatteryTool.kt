@@ -41,9 +41,13 @@ object BatteryTool {
     }
 }
 
-/** Two 3x5 digits, centred. */
+/** Two 3x5 digits, centred ("100" spans 11 columns, centred at x=1). */
 fun percentFrame(percent: Int, n: Int = 13): Frame =
-    Grid(n).apply { text(String.format(Locale.US, "%02d", percent.coerceIn(0, 100)), (n - 7) / 2, (n - 5) / 2) }.frame()
+    Grid(n).apply {
+        val p = percent.coerceIn(0, 100)
+        if (p >= 100) text("100", (n - 11) / 2, (n - 5) / 2)
+        else text(String.format(Locale.US, "%02d", p), (n - 7) / 2, (n - 5) / 2)
+    }.frame()
 
 /** Watts with one decimal plus a W on top, current in mA below; the sign is a small arrow dot. */
 fun wattageFrame(watts: Double, mA: Int, n: Int = 13): Frame {

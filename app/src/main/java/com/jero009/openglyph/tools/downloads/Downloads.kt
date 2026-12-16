@@ -26,11 +26,11 @@ fun parseProgress(extras: Map<String, Any?>, title: String?, text: String? = nul
         val pct = progress * 100 / max
         if (pct in 0..100) return pct.toInt()
     }
-    for (s in listOfNotNull(title, text)) {
-        val m = Regex("(\\d{1,3})\\s?%").find(s) ?: continue
-        val v = m.groupValues[1].toInt()
-        if (v in 0..100) return v
-    }
+    for (s in listOfNotNull(title, text))
+        for (m in Regex("(?<!\\d)(\\d{1,3})\\s?%").findAll(s)) {
+            val v = m.groupValues[1].toInt()
+            if (v in 0..100) return v
+        }
     return null
 }
 
