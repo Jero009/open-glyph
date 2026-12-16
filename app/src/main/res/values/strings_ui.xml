@@ -1,0 +1,93 @@
+<resources>
+    <!-- Navigation / shells -->
+    <string name="ui_back">Back</string>
+    <string name="ui_enabled">Enabled</string>
+    <string name="ui_show_for">Show for</string>
+    <string name="ui_saved">Saved on the Glyph.</string>
+    <string name="ui_unavailable">Needs the media tools update.</string>
+    <string name="ui_import_failed">Could not read that image.</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title">Open Glyph</string>
+    <string name="onboarding_kicker">Welcome</string>
+    <string name="onboarding_step1_title">Pick a design</string>
+    <string name="onboarding_step1_body">Choose what the Glyph Matrix shows when the screen is off: clocks, ambient art, seasonal glyphs or your own pictures.</string>
+    <string name="onboarding_step2_title">Enable the toy</string>
+    <string name="onboarding_step2_body">Open system Settings > Glyph Interface > Toys and switch on "Open Glyph" so the always-on design reaches the LEDs.</string>
+    <string name="onboarding_step3_title">Turn on tools</string>
+    <string name="onboarding_step3_body">Mirror torch, Wi-Fi, battery and more on the Glyph — or play a game on 169 LEDs.</string>
+    <string name="onboarding_done">Done</string>
+
+    <!-- Gallery -->
+    <string name="gallery_tagline">Designs, tools and toys for the Glyph Matrix</string>
+    <string name="gallery_search">Search</string>
+    <string name="gallery_no_matches">Nothing matches</string>
+    <string name="gallery_section_designs">Always on</string>
+    <string name="gallery_section_tools">Tools</string>
+    <string name="gallery_section_games">Toys</string>
+    <string name="gallery_section_widgets">Widgets</string>
+    <string name="gallery_widgets_note">Add both widgets from your launcher\'s widget picker: "Always-On gallery" (3x1) flips through designs, "Glyph" (2x2) shows one design as round dots.</string>
+    <string name="gallery_section_custom">Custom glyphs</string>
+    <string name="gallery_live">Live</string>
+
+    <!-- Design detail -->
+    <string name="design_kicker">Design</string>
+    <string name="design_set_aod">Set as always-on glyph</string>
+    <string name="design_now_aod">Now on the Glyph: %1$s</string>
+    <string name="design_hint">To display it when the screen is off, enable the Open Glyph toy in the Glyph Interface settings.</string>
+    <string name="design_open_glyph_settings">Glyph Interface settings</string>
+    <string name="design_open_toy_manager">Toy manager</string>
+
+    <!-- Tool detail -->
+    <string name="tool_kicker">Tool</string>
+    <string name="tool_mode">Mode</string>
+    <string name="tool_mode_flash">Flash</string>
+    <string name="tool_mode_hold">Hold</string>
+    <string name="tool_icon">Icon</string>
+    <string name="tool_icon_auto">Built-in</string>
+    <string name="tool_invert">Invert</string>
+    <string name="tool_style">Style</string>
+    <string name="tool_volume_note">Nothing\'s own volume indicator duplicates this. You can turn it off in the sound settings.</string>
+    <string name="tool_open_sound_settings">Open sound settings</string>
+    <string name="tool_visualizer_start">Start audio capture</string>
+    <string name="tool_visualizer_mic">Use microphone instead</string>
+    <string name="tool_pomodoro_work">Work</string>
+    <string name="tool_pomodoro_break">Break</string>
+    <string name="tool_minutes">%1$d min</string>
+    <string name="tool_seconds">%1$d s</string>
+    <string name="tool_sound">Sound</string>
+    <string name="tool_sound_preview">Preview</string>
+    <string name="tool_pomodoro_start">Start</string>
+    <string name="tool_pomodoro_pause">Pause</string>
+    <string name="tool_pomodoro_reset">Reset</string>
+    <string name="tool_pomodoro_phase_work">Work</string>
+    <string name="tool_pomodoro_phase_break">Break</string>
+
+    <!-- Trigger names live in strings_status.xml (trigger_torch ... trigger_charging) -->
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_brightness">Brightness</string>
+    <string name="settings_aod_glyph">Always-on glyph</string>
+    <string name="settings_volume">Volume indicator</string>
+    <string name="settings_pomodoro">Pomodoro</string>
+    <string name="settings_custom_glyphs">Custom glyphs</string>
+    <string name="settings_import_png">Import PNG</string>
+    <string name="settings_name_hint">Name</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_delete">Delete</string>
+    <string name="settings_no_custom">No custom glyphs yet. Import a PNG and it becomes a design and a trigger icon.</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_body">Open Glyph %1$s for Nothing Phone (4a) Pro. MIT licence, free and open source. Not affiliated with or endorsed by Nothing Technology Ltd. The Glyph Matrix is driven through Nothing\'s public Glyph SDK.</string>
+    <string name="settings_about_eula">Provided "as is", without warranty of any kind. Use at your own risk; non-commercial use. Fonts (Geist, Geist Mono, Doto) are bundled under the SIL Open Font License 1.1 — see THIRD_PARTY_FONTS.md.</string>
+
+    <!-- Glyph widget -->
+    <string name="glyph_widget_label">Glyph</string>
+    <string name="glyph_widget_description">One always-on design as round dots</string>
+    <string name="glyph_widget_design">Design</string>
+    <string name="glyph_widget_invert">Invert</string>
+    <string name="glyph_widget_dark">Black background</string>
+    <string name="glyph_widget_light">White background</string>
+    <string name="glyph_widget_save">Save</string>
+</resources>

@@ -30,19 +30,27 @@
         <!-- Kept for Android 14-15 system versions; ignored on Android 16+ -->
         <meta-data android:name="NothingKey" android:value="test" />
 
-        <activity android:name=".ui.SpikeActivity" android:exported="true">
+        <!-- wp:ui -->
+        <activity android:name=".ui.MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
-        <!-- The one Always-On toy (AOD is the only toy type on Phone (4a) Pro) -->
+        <activity android:name=".widget.GlyphWidgetConfigure" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
-        <!-- Spike: app-mode frames from a foreground service -->
-        <service android:name=".appmode.AppModeService" android:exported="false" android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Renders frames on the Glyph Matrix" />
-        </service>
+        <receiver android:name=".widget.GlyphWidget" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/glyph_widget" />
+        </receiver>
+        <!-- /wp:ui -->
 
         <!-- wp:design -->
         <service android:name=".aod.AodGalleryToyService" android:exported="true" tools:ignore="ExportedService">
