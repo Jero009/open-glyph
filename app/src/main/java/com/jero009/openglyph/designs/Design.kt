@@ -2,6 +2,7 @@ package com.jero009.openglyph.designs
 
 import android.content.Context
 import com.jero009.openglyph.R
+import com.jero009.openglyph.data.CustomGlyph
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.Grid
@@ -20,7 +21,14 @@ enum class DesignKind { CLOCK, AMBIENT, SEASONAL }
 
 /** One always-on design: a pure frame function. `tick` drives animations (AOD toy uses the minute of day). */
 class Design(val id: String, val nameRes: Int, val summaryRes: Int, val kind: DesignKind,
-             val frames: Int = 1, val render: (n: Int, tick: Int, now: LocalDateTime) -> Frame)
+             val frames: Int = 1, val frameDurMs: Long = 1000,
+             val render: (n: Int, tick: Int, now: LocalDateTime) -> Frame)
+
+/** How long one animation step lasts: animated custom glyphs at their own cadence, everything else at 1 fps. */
+fun animationDelayMs(d: Design): Long = if (d.frames > 1) d.frameDurMs.coerceIn(50, 10000) else 1000
+
+/** Pure playback mapping: the frame shown at [tick], always in 0 until [frames] (also for negative ticks). */
+fun frameIndex(tick: Int, frames: Int): Int = if (frames <= 0) 0 else ((tick % frames) + frames) % frames
 
 object Designs {
     val all = listOf(
@@ -43,12 +51,14 @@ object Designs {
 
     fun byId(id: String): Design? = all.firstOrNull { it.id == id }
 
-    /** Custom glyphs as designs; ids are `custom:<name>` (as stored by Settings). */
-    fun customDesigns(ctx: Context): List<Design> = Settings.customGlyphs(ctx).map { g ->
-        Design(g.id, 0, 0, DesignKind.AMBIENT) { n, _, _ ->
-            if (n == 13) g.frame.copyOf() else Frame(n * n)
-        }
+    /** One saved glyph as an animated design: renders frame `tick % frames` at the glyph's own duration. */
+    fun customDesignOf(g: CustomGlyph): Design = Design(g.id, 0, 0, DesignKind.AMBIENT,
+        frames = g.frames.size, frameDurMs = g.frameDurMs.toLong()) { n, tick, _ ->
+        if (n != 13) Frame(n * n) else g.frames[frameIndex(tick, g.frames.size)].copyOf()
     }
+
+    /** Custom glyphs as designs; ids are `custom:<name>` (as stored by Settings). */
+    fun customDesigns(ctx: Context): List<Design> = Settings.customGlyphs(ctx).map { customDesignOf(it) }
 
     /** A design by built-in id or custom glyph id; falls back to `classic`. */
     fun resolve(ctx: Context, id: String): Design? =
