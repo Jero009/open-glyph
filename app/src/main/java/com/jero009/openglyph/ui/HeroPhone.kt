@@ -105,22 +105,15 @@ internal class HeroGeom(w: Float, h: Float) {
  *  design detail. */
 @Composable
 internal fun HeroPhone(design: Design, modifier: Modifier = Modifier, onOpen: () -> Unit) {
-    val phase by rememberInfiniteTransition(label = "heroFloat").animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(HeroFloat.periodMs, easing = LinearEasing)),
-        label = "heroPhase")
     BoxWithConstraints(modifier.clickable(onClick = onOpen)) {
         val g = remember(maxWidth, maxHeight) { HeroGeom(maxWidth.value, maxHeight.value) }
         Box(Modifier.fillMaxSize()) {
             Canvas(Modifier.fillMaxSize()) {
-                val bodyOff = heroFloatOffsetDp(phase).dp.toPx()
-                translate(bodyOff) { drawPhoneBack(g) }
-                translate(bodyOff + heroParallaxOffsetDp(phase).dp.toPx()) { drawGlyphHousing(g) }
+                drawPhoneBack(g)
+                drawGlyphHousing(g)
             }
             val content = (2 * g.ledR).dp
             Box(Modifier.offset((g.glyphCX - g.ledR).dp, (g.glyphCY - g.ledR).dp)
-                .graphicsLayer { translationY =
-                    (heroFloatOffsetDp(phase) + heroParallaxOffsetDp(phase)).dp.toPx() }
                 .size(content).clip(CircleShape).background(GlyphGlass)) {
                 val live = MatrixController.live.value
                 if (live != null && MatrixController.appRecentlyActive()) {

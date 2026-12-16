@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
@@ -26,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
 import com.jero009.openglyph.R
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.designs.Design
@@ -63,27 +67,33 @@ fun HomeScreen(
         }
         Spacer(Modifier.height(12.dp))
 
-        HeroPhone(design, Modifier.fillMaxWidth().height(300.dp)) {
-            onOpenDesign(design.id)
+        // Hero sits pinned behind; the section cards scroll OVER it and hide it under (Jernej's spec).
+        // Extra bottom spacer gives the short list scroll range to travel across the hero.
+        Box(Modifier.weight(1f).clipToBounds()) {
+            val scroll = rememberScrollState()
+            Box(Modifier.fillMaxWidth().height(300.dp)) {
+                HeroPhone(design, Modifier.fillMaxSize()) { onOpenDesign(design.id) }
+            }
+            Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                Spacer(Modifier.height(300.dp))
+                BigCard(homeSectionIcon(HomeSection.AOD),
+                    title = stringResource(R.string.home_panel_aod),
+                    sub = nameOf(design, ctx),
+                    onClick = onOpenAod,
+                    trailing = { DesignPreview(design, 40.dp) })
+                Spacer(Modifier.height(12.dp))
+                BigCard(homeSectionIcon(HomeSection.TOOLS),
+                    title = stringResource(R.string.home_panel_tools),
+                    sub = stringResource(R.string.home_panel_tools_sub, toolsOn, HomeSections.toolCount),
+                    onClick = onOpenTools)
+                Spacer(Modifier.height(12.dp))
+                BigCard(homeSectionIcon(HomeSection.TOYS),
+                    title = stringResource(R.string.home_panel_toys),
+                    sub = stringResource(R.string.home_panel_toys_sub, HomeSections.gameCount),
+                    onClick = onOpenToys)
+                Spacer(Modifier.height(500.dp))
+            }
         }
-        Spacer(Modifier.height(20.dp))
-
-        BigCard(homeSectionIcon(HomeSection.AOD),
-            title = stringResource(R.string.home_panel_aod),
-            sub = nameOf(design, ctx),
-            onClick = onOpenAod,
-            trailing = { DesignPreview(design, 40.dp) })
-        Spacer(Modifier.height(12.dp))
-        BigCard(homeSectionIcon(HomeSection.TOOLS),
-            title = stringResource(R.string.home_panel_tools),
-            sub = stringResource(R.string.home_panel_tools_sub, toolsOn, HomeSections.toolCount),
-            onClick = onOpenTools)
-        Spacer(Modifier.height(12.dp))
-        BigCard(homeSectionIcon(HomeSection.TOYS),
-            title = stringResource(R.string.home_panel_toys),
-            sub = stringResource(R.string.home_panel_toys_sub, HomeSections.gameCount),
-            onClick = onOpenToys)
-        Spacer(Modifier.height(24.dp))
     }
 }
 
