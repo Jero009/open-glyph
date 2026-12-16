@@ -16,19 +16,24 @@ object PngImport {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         res.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        val opts = BitmapFactory.Options().apply {   // keep memory small: ~8x the target size is plenty
-            var s = 1
-            while (minOf(bounds.outWidth, bounds.outHeight) / (s * 2) >= n * 8) s *= 2
-            inSampleSize = s
-        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, n) }
         val bmp = res.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: return null
+        if (bmp.width <= 0 || bmp.height <= 0) return null
         val side = minOf(bmp.width, bmp.height)
+        if (side <= 0) return null
         val square = Bitmap.createBitmap(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side)
         val small = Bitmap.createScaledBitmap(square, n, n, true)   // bilinear filtering
         val px = IntArray(n * n)
         small.getPixels(px, 0, n, 0, 0, n, n)
         threshold(px, n)
     }.getOrNull()
+
+    /** Largest power-of-two sample size whose decoded pixel area stays within n*n*64 (bounds extreme aspect ratios and huge files). */
+    fun sampleSize(w: Int, h: Int, n: Int = 13): Int {
+        var s = 1
+        while (w.toLong() * h / (s.toLong() * s) > n.toLong() * n * 64) s *= 2
+        return s
+    }
 
     /** Pure part: ARGB pixels (n*n, row-major) to a frame — luminance threshold at 50%, clipped to the circle. JVM tested. */
     fun threshold(px: IntArray, n: Int = 13): Frame {

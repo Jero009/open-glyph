@@ -19,8 +19,12 @@ class AodGalleryWidget : AppWidgetProvider() {
     override fun onReceive(ctx: Context, intent: Intent) {
         super.onReceive(ctx, intent)
         when (intent.action) {
-            ACTION_PREV -> step(ctx, -1)
-            ACTION_NEXT -> step(ctx, 1)
+            ACTION_PREV, ACTION_NEXT -> {
+                // The receiver is exported: only honours broadcasts targeted at this app's package.
+                // Our widget PendingIntents setPackage(us); broadcasts from other apps do not.
+                if (intent.`package` != ctx.packageName) return
+                step(ctx, if (intent.action == ACTION_PREV) -1 else 1)
+            }
         }
     }
 
@@ -52,7 +56,7 @@ class AodGalleryWidget : AppWidgetProvider() {
         }
 
         private fun pi(ctx: Context, action: String, code: Int) =
-            PendingIntent.getBroadcast(ctx, code, Intent(ctx, AodGalleryWidget::class.java).setAction(action),
+            PendingIntent.getBroadcast(ctx, code, Intent(ctx, AodGalleryWidget::class.java).setAction(action).setPackage(ctx.packageName),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 }

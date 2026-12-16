@@ -130,7 +130,8 @@ object Triggers {
     private fun set(ctx: Context, id: String, now: Boolean, flashAlways: Boolean = false) {
         val was = state.put(id, now)
         if (!Prefs.toolEnabled(ctx, StatusTools.TRIGGERS)) { AppMode.hold("trigger:$id", null); return }
-        val changed = was == null || was != now
+        // The first sample after a (re)start only seeds the state: never flash on it.
+        val changed = was != null && was != now
         if (changed && (now || flashAlways)) {
             when (Prefs.triggerMode(ctx, id)) {
                 TriggerMode.FLASH -> AppMode.flash(icon(ctx, id), 1500)

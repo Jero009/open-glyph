@@ -10,11 +10,16 @@ import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
+/** Any of these words in the title/text mark a notification as a plausible download. */
+private val downloadHint = Regex("download|install|update|sync|transfer|receiv", RegexOption.IGNORE_CASE)
+
 /**
  * Progress percent 0..100 from a notification's extras and texts (ProgressBar extras, or a
  * percentage in the title/text like the Play Store's "45%"), or null when there is no progress.
+ * Non-download notifications (no download-ish word in title/text) are ignored.
  */
 fun parseProgress(extras: Map<String, Any?>, title: String?, text: String? = null): Int? {
+    if (listOfNotNull(title, text).none { downloadHint.containsMatchIn(it) }) return null
     val progress = (extras["android.progress"] as? Number)?.toLong()
     val max = (extras["android.progressMax"] as? Number)?.toLong()
     if (extras["android.progressIndeterminate"] != true && progress != null && max != null && max > 0) {

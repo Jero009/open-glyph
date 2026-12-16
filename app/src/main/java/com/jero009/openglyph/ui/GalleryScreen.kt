@@ -155,8 +155,10 @@ private fun DesignRow(d: Design, ctx: android.content.Context, onClick: () -> Un
 @Composable
 private fun ToolRow(tool: Tool, ctx: android.content.Context, onOpenTool: (String) -> Unit) {
     var checked by remember { mutableStateOf(Settings.toolEnabled(ctx, tool.id)) }
-    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        checked = true; Settings.setToolEnabled(ctx, tool.id, true); TriggerService.update(ctx)
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result.values.all { it }) {
+            checked = true; Settings.setToolEnabled(ctx, tool.id, true); TriggerService.update(ctx)
+        }
     }
     NtRow(onClick = { onOpenTool(tool.id) }) {
         MainLabel(stringResource(tool.nameRes), stringResource(tool.summaryRes))

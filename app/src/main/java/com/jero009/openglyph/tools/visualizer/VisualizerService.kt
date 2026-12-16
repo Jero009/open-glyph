@@ -60,18 +60,32 @@ class VisualizerService : Service() {
         handler = Handler(thread.looper)
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, "Open Glyph", NotificationManager.IMPORTANCE_LOW))
-        startForeground(ID, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
-        val started = when (intent?.action) {
+        val action = intent?.action
+        if (action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
+        val mic = action == ACTION_MIC
+        if (mic && ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED) { stopSelf(); return START_NOT_STICKY }
+        if (action != null) {
+            // The FGS type must match the capture kind: mic without projection consent, projection otherwise.
+            startForeground(ID, note(), if (mic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            else ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        }
+        val started = when (action) {
             ACTION_MIC -> startMic()
+            null -> false
             else -> startCapture()
         }
-        if (started && !looping) {
-            looping = true
-            handler.post(loop)
+        if (started) {
+            if (!looping) {
+                looping = true
+                handler.post(loop)
+            }
+        } else if (!looping) {
+            stopSelf()
+            return START_NOT_STICKY
         }
         return START_STICKY
     }
@@ -80,9 +94,9 @@ class VisualizerService : Service() {
     private fun startCapture(): Boolean = runCatching {
         val code = pendingResultCode
         val data = pendingData ?: return false
-        pendingData = null
         val pm = getSystemService(MediaProjectionManager::class.java) ?: return false
         val p = pm.getMediaProjection(code, data) ?: return false
+        pendingData = null
         projection = p
         p.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() { stopSelf() }

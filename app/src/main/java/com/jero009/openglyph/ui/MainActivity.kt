@@ -1,14 +1,21 @@
 package com.jero009.openglyph.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.games.GameScreen
 import com.jero009.openglyph.matrix.MatrixController
@@ -24,19 +31,51 @@ sealed class Screen {
 }
 
 class MainActivity : ComponentActivity() {
+    private val notificationsPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Status/notification-driven tools need the notification channel; ask before any service can start.
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED) {
+            notificationsPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         MatrixController.connect(this)
         setContent { OpenGlyphTheme { AppRoot() } }
     }
+}
+
+/** Nav stack survives process death/config change: screens are saved as short string keys. */
+private val screenSaver = listSaver<SnapshotStateList<Screen>, String>(
+    save = { stack -> stack.map { screenKey(it) } },
+    restore = { keys -> mutableStateListOf<Screen>().apply { keys.forEach { add(screenFor(it)) } } },
+)
+
+private fun screenKey(s: Screen): String = when (s) {
+    Screen.Gallery -> "gallery"
+    Screen.Settings -> "settings"
+    Screen.Onboarding -> "onboarding"
+    is Screen.DesignDetail -> "design:" + s.id
+    is Screen.ToolDetail -> "tool:" + s.id
+    is Screen.Game -> "game:" + s.id
+}
+
+private fun screenFor(key: String): Screen = when {
+    key == "gallery" -> Screen.Gallery
+    key == "settings" -> Screen.Settings
+    key == "onboarding" -> Screen.Onboarding
+    key.startsWith("design:") -> Screen.DesignDetail(key.removePrefix("design:"))
+    key.startsWith("tool:") -> Screen.ToolDetail(key.removePrefix("tool:"))
+    else -> Screen.Game(key.removePrefix("game:"))
 }
 
 @Composable
 fun AppRoot() {
     val ctx = LocalContext.current
     val start = remember { if (Settings.onboardingDone(ctx)) Screen.Gallery else Screen.Onboarding }
-    val stack = remember { mutableStateListOf(start) }
+    val stack = rememberSaveable(saver = screenSaver) { mutableStateListOf(start) }
 
     BackHandler(enabled = stack.size > 1) { stack.removeAt(stack.lastIndex) }
 
