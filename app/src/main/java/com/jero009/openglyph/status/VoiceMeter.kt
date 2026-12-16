@@ -18,10 +18,12 @@ object VoiceMeter {
             return
         }
         val active = ctx.getSystemService(AudioManager::class.java)?.activeRecordingConfigurations?.isNotEmpty() == true
-        if (active && !held) {
-            held = true
-            AppMode.hold("voice") { meter(t++) }
-        } else if (!active && held) {
+        if (active) {
+            if (!held || !AppMode.hasHold("voice")) {
+                held = true
+                AppMode.hold("voice") { meter(t++) }
+            }
+        } else if (held) {
             held = false
             AppMode.hold("voice", null)
         }

@@ -36,6 +36,8 @@ object AppMode {
 
     fun holdsActive(): Boolean = synchronized(lock) { holds.isNotEmpty() }
 
+    fun hasHold(id: String): Boolean = synchronized(lock) { holds.containsKey(id) }
+
     /** An in-app toy takes the matrix (games, coin); the service loop stops drawing until release. */
     fun own(id: String?) { synchronized(lock) { owner = id } }
 

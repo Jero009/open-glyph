@@ -60,10 +60,12 @@ class TriggerService : Service() {
             MatrixController.connect(this)
             Triggers.start(this, handler)
             BatteryTool.tick(this)
-            CallStatus.start(this)
-            VolumeIndicator.start(this)
             handler.post(renderLoop); handler.post(secondLoop); handler.post(voiceLoop)
         }
+        // Also on re-enables while the service is already up: both starts are guarded (no double
+        // registration) and re-read the state they mirror, so a still-active state re-registers at once.
+        CallStatus.start(this)
+        VolumeIndicator.start(this)
         // Nothing needs the matrix (e.g. START_STICKY restart after all tools were disabled): do not idle forever.
         if (!Settings.anyToolEnabled(this) && !AppMode.holdsActive()) {
             stopSelf()

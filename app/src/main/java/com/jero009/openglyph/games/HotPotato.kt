@@ -45,7 +45,7 @@ class HotPotato(private val rnd: Random = Random.Default) : Game {
 
     override fun status() = when {
         blown -> "BOOM!"
-        else -> "passes $passes · ${"%.1f".format(remaining / 1000f)} s"
+        else -> "passes $passes · ${String.format(java.util.Locale.US, "%.1f", remaining / 1000f)} s"
     }
 
     private fun draw() = Grid(13).apply {
