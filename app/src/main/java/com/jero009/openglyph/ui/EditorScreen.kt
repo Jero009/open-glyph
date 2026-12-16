@@ -3,15 +3,27 @@ package com.jero009.openglyph.ui
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -19,7 +31,9 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -38,44 +52,157 @@ import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.cleared
 import com.jero009.openglyph.matrix.inCircle
 import com.jero009.openglyph.matrix.inverted
-import com.jero009.openglyph.matrix.toggled
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
-/** v2 matrix editor: draw a 13x13 glyph, save it as an always-on DESIGN or as an ICON. */
+private enum class EditorTool { BRUSH, ERASER }
+
+/** The whole editor document: every frame plus the frame being edited (undo/redo snapshots this). */
+private data class EditorDoc(val frames: List<Frame>, val current: Int) {
+    val frame: Frame get() = frames[current.coerceIn(frames.indices)]
+}
+
+private val FRAME_DURATIONS = listOf(100, 200, 500, 1000)
+
+/** v3 Glyph-Museum editor: brush + eraser with brightness, undo/redo, multi-frame animation preview. */
 @Composable
 fun EditorScreen(glyphId: String?, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val prefill = remember(glyphId) {
         glyphId?.let { id -> Settings.customGlyphs(ctx).firstOrNull { it.id == id } }
     }
-    var grid by remember(glyphId) { mutableStateOf(prefill?.frame?.copyOf() ?: cleared()) }
-    var name by remember(glyphId) { mutableStateOf(prefill?.name ?: "") }
-    var undo by remember(glyphId) { mutableStateOf<Frame?>(null) }
+    var doc by remember(glyphId) {
+        mutableStateOf(EditorDoc(prefill?.frames?.map { it.copyOf() } ?: listOf(cleared()), 0))
+    }
+    var durMs by remember(glyphId) { mutableIntStateOf(prefill?.frameDurMs ?: 200) }
+    var tool by remember { mutableStateOf(EditorTool.BRUSH) }
+    var brightness by remember { mutableIntStateOf(255) }
+    var undo by remember(glyphId) { mutableStateOf(emptyList<EditorDoc>()) }
+    var redo by remember(glyphId) { mutableStateOf(emptyList<EditorDoc>()) }
+    var strokeOpen by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
     var saveOpen by remember { mutableStateOf(false) }
+    var name by remember(glyphId) { mutableStateOf(prefill?.name ?: "") }
 
-    fun mutate(next: Frame) { undo = grid; grid = next }
+    fun push(next: EditorDoc) { undo = (undo + doc).takeLast(64); redo = emptyList(); doc = next }
+
+    fun paint(x: Int, y: Int) {
+        if (!inCircle(13, x, y)) return
+        val i = y * 13 + x
+        val v = if (tool == EditorTool.BRUSH) brightness.coerceIn(0, 255) else 0
+        val f = doc.frame
+        if (f.getOrNull(i) == v) return
+        if (!strokeOpen) { undo = (undo + doc).takeLast(64); redo = emptyList(); strokeOpen = true }
+        val next = f.copyOf().also { it[i] = v }
+        doc = doc.copy(frames = doc.frames.toMutableList().also { it[doc.current] = next })
+    }
+
+    fun selectFrame(i: Int) { if (i != doc.current) push(doc.copy(current = i)) }
+    fun addFrame() { push(EditorDoc(doc.frames + doc.frame.copyOf(), doc.frames.size)) }
+    fun deleteFrame(i: Int) {
+        if (doc.frames.size <= 1) return
+        val frames = doc.frames.toMutableList().also { it.removeAt(i) }
+        val current = when {
+            i < doc.current -> doc.current - 1
+            else -> doc.current.coerceAtMost(frames.size - 1)
+        }
+        push(EditorDoc(frames, current))
+    }
+    fun cycleDuration() { durMs = FRAME_DURATIONS.firstOrNull { it > durMs } ?: FRAME_DURATIONS.first() }
+
+    fun undoOnce() {
+        if (undo.isEmpty()) return
+        redo = redo + doc
+        doc = undo.last()
+        undo = undo.dropLast(1)
+    }
+    fun redoOnce() {
+        if (redo.isEmpty()) return
+        undo = undo + doc
+        doc = redo.last()
+        redo = redo.dropLast(1)
+    }
+
     fun save() {
-        Settings.addCustomGlyph(ctx, name.trim().ifEmpty { "glyph" }, grid)
+        Settings.addCustomGlyph(ctx, name.trim().ifEmpty { "glyph" }, doc.frames, durMs)
         Toast.makeText(ctx, R.string.ui_saved, Toast.LENGTH_SHORT).show()
         onBack()
     }
 
-    Column(Modifier.fillMaxSize().background(Black).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    if (playing) LaunchedEffect(playing, durMs, doc.frames.size) {
+        while (true) { delay(durMs.toLong()); doc = doc.copy(current = (doc.current + 1) % doc.frames.size) }
+    }
+
+    Column(Modifier.fillMaxSize().background(Black).verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Kicker(stringResource(R.string.editor_kicker))
             GhostButton(stringResource(R.string.ui_back), onBack)
         }
         Text(stringResource(R.string.editor_hint), style = MaterialTheme.typography.bodySmall, color = Dim)
 
-        EditorGrid(grid, Modifier.fillMaxWidth().aspectRatio(1f)) { x, y -> mutate(toggled(grid, 13, x, y)) }
+        EditorGrid(doc.frame, Modifier.fillMaxWidth().aspectRatio(1f),
+            onStrokeStart = { strokeOpen = false }, onPaint = ::paint)
+
+        Segmented(listOf(stringResource(R.string.editor_brush), stringResource(R.string.editor_eraser)), tool.ordinal) {
+            tool = EditorTool.entries[it]
+        }
+
+        NtCard {
+            SliderRow(stringResource(R.string.settings_brightness), brightness.toFloat(), 0f..255f,
+                valueText = brightness.toString(), steps = 254) { brightness = it.roundToInt() }
+        }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GhostButton(stringResource(R.string.editor_clear), { mutate(cleared()) }, Modifier.weight(1f))
-            GhostButton(stringResource(R.string.tool_invert), { mutate(inverted(grid)) }, Modifier.weight(1f))
-            GhostButton(stringResource(R.string.editor_undo), {
-                undo?.let { grid = it; undo = null }
-            }, Modifier.weight(1f))
+            GhostButton(stringResource(R.string.editor_clear), { push(EditorDoc(doc.frames.mapIndexed { i, f ->
+                if (i == doc.current) cleared() else f
+            }, doc.current)) }, Modifier.weight(1f))
+            GhostButton(stringResource(R.string.tool_invert), { push(EditorDoc(doc.frames.toMutableList().also {
+                it[doc.current] = inverted(doc.frame)
+            }, doc.current)) }, Modifier.weight(1f))
+            GhostButton(stringResource(R.string.editor_undo), ::undoOnce, Modifier.weight(1f), enabled = undo.isNotEmpty())
+            GhostButton(stringResource(R.string.editor_redo), ::redoOnce, Modifier.weight(1f), enabled = redo.isNotEmpty())
         }
+
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (playing) PrimaryButton(stringResource(R.string.editor_stop), { playing = false })
+            else GhostButton(stringResource(R.string.editor_play), { playing = true })
+            Kicker(stringResource(R.string.editor_frame_time))
+            Chip("$durMs MS", onClick = ::cycleDuration)
+        }
+
+        SectionHeader(stringResource(R.string.editor_frames))
+        Text(stringResource(R.string.editor_frames_hint), style = MaterialTheme.typography.bodySmall, color = Dim)
+        LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            itemsIndexed(doc.frames) { i, f ->
+                val selected = i == doc.current
+                Box(Modifier.size(56.dp)) {
+                    Box(Modifier.fillMaxSize().background(Black, CircleShape)
+                        .border(1.dp, if (selected) White else Hairline, CircleShape)
+                        .clickable { selectFrame(i) }
+                        .padding(4.dp)) {
+                        MatrixView(f, 13, Modifier.fillMaxSize())
+                    }
+                    if (doc.frames.size > 1) Text("X",
+                        style = MaterialTheme.typography.labelSmall, color = SignalRed,
+                        modifier = Modifier.align(Alignment.TopEnd)
+                            .background(Black, CircleShape)
+                            .border(1.dp, SignalRed, CircleShape)
+                            .clickable { deleteFrame(i) }
+                            .padding(horizontal = 5.dp, vertical = 2.dp))
+                }
+            }
+            item {
+                Box(Modifier.size(56.dp).background(SurfaceHigh, CircleShape).clickable { addFrame() },
+                    contentAlignment = Alignment.Center) {
+                    Text("+", style = MaterialTheme.typography.titleLarge, color = White)
+                }
+            }
+        }
+
         PrimaryButton(stringResource(R.string.settings_save), { saveOpen = true }, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(16.dp))
     }
 
     if (saveOpen) AlertDialog(
@@ -83,7 +210,8 @@ fun EditorScreen(glyphId: String?, onBack: () -> Unit) {
         title = { Text(stringResource(R.string.editor_save_as), color = White) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MatrixView(grid, 13, Modifier.height(80.dp).fillMaxWidth())
+                MatrixView(doc.frame, 13, Modifier.height(80.dp).fillMaxWidth())
+                if (doc.frames.size > 1) Kicker("${doc.frames.size} × $durMs MS")
                 OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true,
                     placeholder = { Text(stringResource(R.string.settings_name_hint), color = Dim) },
                     colors = OutlinedTextFieldDefaults.colors(
@@ -106,28 +234,37 @@ fun EditorScreen(glyphId: String?, onBack: () -> Unit) {
     )
 }
 
-/** Tappable round mirror of the grid: taps toggle 0 <-> 255, dots outside the circle are disabled. */
+/** Tappable round mirror of the current frame: brush/erase strokes (one undo push per stroke),
+ *  dots drawn by brightness, corners outside the circle disabled. */
 @Composable
-private fun EditorGrid(grid: Frame, modifier: Modifier = Modifier, onToggle: (Int, Int) -> Unit) {
-    val toggle by rememberUpdatedState(onToggle)
+private fun EditorGrid(frame: Frame, modifier: Modifier = Modifier, onStrokeStart: () -> Unit, onPaint: (Int, Int) -> Unit) {
+    val paint by rememberUpdatedState(onPaint)
+    val start by rememberUpdatedState(onStrokeStart)
     Canvas(modifier.pointerInput(Unit) {
-        detectTapGestures { off ->
-            val cell = minOf(size.width, size.height) / 13f
-            val x = (off.x / cell).toInt(); val y = (off.y / cell).toInt()
-            if (x in 0 until 13 && y in 0 until 13) toggle(x, y)
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            start()
+            fun paintAt(off: Offset) {
+                val cell = minOf(size.width, size.height) / 13f
+                val x = (off.x / cell).toInt(); val y = (off.y / cell).toInt()
+                if (x in 0 until 13 && y in 0 until 13) paint(x, y)
+            }
+            paintAt(down.position)
+            drag(down.id) { change -> paintAt(change.position); change.consume() }
         }
     }) {
         val cell = size.minDimension / 13f
         for (y in 0 until 13) for (x in 0 until 13) {
-            val on = inCircle(13, x, y) && (grid.getOrNull(y * 13 + x) ?: 0) > 0
+            val v = frame.getOrNull(y * 13 + x) ?: 0
+            val on = v > 0 || v < 0              // < 0 is 0xFFFFFFFF (ARGB white)
             drawCircle(
                 color = Color.White,
                 radius = cell * 0.42f,
                 center = Offset(x * cell + cell / 2, y * cell + cell / 2),
                 alpha = when {
-                    on -> 1f
+                    on -> ((v and 0xFF) / 255f).coerceAtLeast(0.25f)
                     inCircle(13, x, y) -> 0.14f
-                    else -> 0.06f              // disabled: outside the round window
+                    else -> 0.06f                // disabled: outside the round window
                 },
             )
         }
