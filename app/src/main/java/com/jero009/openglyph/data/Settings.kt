@@ -3,6 +3,8 @@ package com.jero009.openglyph.data
 import android.content.Context
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.WHITE
+import com.jero009.openglyph.matrix.frameOf
+import com.jero009.openglyph.matrix.bitsOf
 
 enum class TriggerMode { FLASH, HOLD }
 enum class VolumeStyle { BAR, RING, NUMBER, FILL }
@@ -64,30 +66,38 @@ object Settings {
     // Custom glyphs: one line per glyph "name|bits", bits = n*n chars of '0'/'1' for n = 13.
     private const val CUSTOMS = "custom_glyphs"
 
-    fun customGlyphs(ctx: Context): List<CustomGlyph> = p(ctx).getString(CUSTOMS, "")!!
-        .split('\n').filter { it.contains('|') }.map { line ->
-            val (name, bits) = line.split('|', limit = 2)
-            CustomGlyph("custom:$name", name, Frame(13 * 13) { if (bits.getOrNull(it) == '1') WHITE else 0 })
-        }
+    fun customGlyphs(ctx: Context): List<CustomGlyph> = decodeGlyphStore(p(ctx).getString(CUSTOMS, "")!!)
 
     /** Names cannot break the "name|bits" store format: no '|', no line breaks, trimmed, at most 24 chars. */
     internal fun sanitizeGlyphName(name: String): String =
         name.replace(Regex("[|\r\n]"), "").trim().take(24)
 
-    /** Adds or replaces (same name). The frame is thresholded at 50% and clipped to the circle. */
-    fun addCustomGlyph(ctx: Context, name: String, frame: Frame) {
+    /** Pure store ops (JVM tested, used by the editor): parse, serialise, add or replace (same name). */
+    internal fun decodeGlyphStore(store: String): List<CustomGlyph> = store.split('\n').filter { it.contains('|') }
+        .map { line ->
+            val (name, bits) = line.split('|', limit = 2)
+            CustomGlyph("custom:$name", name, frameOf(bits))
+        }
+
+    internal fun encodeGlyphStore(glyphs: List<CustomGlyph>): String =
+        glyphs.joinToString("\n") { "${it.name}|${bitsOf(it.frame)}" }
+
+    /** Adds or replaces (same name); the frame is thresholded at 50%. Empty/sanitized-away names keep the store. */
+    internal fun upsertGlyph(store: String, name: String, frame: Frame): String {
         val safe = sanitizeGlyphName(name)
-        if (safe.isEmpty()) return
-        val bits = buildString { for (i in 0 until 13 * 13) append(if (frame.getOrNull(i) ?: 0 > 127) '1' else '0') }
-        val kept = customGlyphs(ctx).filter { it.name != safe }.joinToString("\n") { "${it.name}|${encode(it.frame)}" }
-        val next = if (kept.isEmpty()) "$safe|$bits" else kept + "\n" + "$safe|$bits"
-        p(ctx).edit().putString(CUSTOMS, next).apply()
+        if (safe.isEmpty()) return store
+        val kept = decodeGlyphStore(store).filter { it.name != safe }
+        val body = encodeGlyphStore(kept)
+        val next = if (body.isEmpty()) "$safe|${bitsOf(frame)}" else "$body\n$safe|${bitsOf(frame)}"
+        return next
+    }
+
+    fun addCustomGlyph(ctx: Context, name: String, frame: Frame) {
+        p(ctx).edit().putString(CUSTOMS, upsertGlyph(p(ctx).getString(CUSTOMS, "")!!, name, frame)).apply()
     }
 
     fun deleteCustomGlyph(ctx: Context, id: String) {
-        val kept = customGlyphs(ctx).filter { it.id != id }.joinToString("\n") { "${it.name}|${encode(it.frame)}" }
-        p(ctx).edit().putString(CUSTOMS, kept).apply()
+        val kept = decodeGlyphStore(p(ctx).getString(CUSTOMS, "")!!).filter { it.id != id }
+        p(ctx).edit().putString(CUSTOMS, encodeGlyphStore(kept)).apply()
     }
-
-    private fun encode(f: Frame) = buildString { for (i in 0 until 13 * 13) append(if ((f.getOrNull(i) ?: 0) > 127) '1' else '0') }
 }
