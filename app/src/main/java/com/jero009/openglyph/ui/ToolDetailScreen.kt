@@ -1,17 +1,20 @@
 package com.jero009.openglyph.ui
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.ToneGenerator
 import android.media.projection.MediaProjectionManager
+import android.media.session.MediaSessionManager
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationManagerCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,8 +59,10 @@ import com.jero009.openglyph.status.STEPS_VOLUME_STYLE
 import com.jero009.openglyph.status.customStyleKey
 import com.jero009.openglyph.tools.Tool
 import com.jero009.openglyph.tools.Tools
+import com.jero009.openglyph.tools.downloads.DownloadListenerService
 import com.jero009.openglyph.tools.pomodoro.PomodoroService
 import com.jero009.openglyph.tools.visualizer.VisualizerService
+import com.jero009.openglyph.tools.visualizer.playingPackage
 import kotlin.math.roundToInt
 
 @Composable
@@ -92,7 +97,7 @@ fun ToolDetailScreen(id: String, onOpenDesign: (String) -> Unit, onOpenEditor: (
             StatusTools.TRIGGERS -> TriggersControls(ctx, onOpenEditor)
             StatusTools.VOLUME -> VolumeControls(ctx, onOpenEditor)
             "downloads" -> DownloadsControls(ctx)
-            "visualizer" -> VisualizerControls(ctx)
+            "visualizer" -> VisualizerControls(ctx, onOpenEditor)
             "pomodoro" -> PomodoroControls(ctx)
         }
         Spacer(Modifier.height(16.dp))
@@ -294,17 +299,77 @@ private fun DownloadsControls(ctx: Context) {
 
 // ---- visualizer ----
 
+/** App label from the package manager; falls back to the raw package name. */
+private fun appLabel(ctx: Context, pkg: String): String = runCatching {
+    ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString()
+}.getOrDefault(pkg)
+
 @Composable
-private fun VisualizerControls(ctx: Context) {
+private fun VisualizerControls(ctx: Context, onOpenEditor: (String) -> Unit) {
     val styles = listOf("bars", "eq", "pulse", "radial", "wave")
     var style by remember { mutableStateOf(Settings.visualizerStyle(ctx)) }
+    var include by remember { mutableStateOf(Settings.musicIncludeApps(ctx)) }
+    var sessions by remember { mutableStateOf(emptyList<Pair<String, Int>>()) }
+    // re-read per recomposition: returning from the editor refreshes the glyph picker
+    val customs = Settings.customGlyphs(ctx)
     SectionHeader(stringResource(R.string.tool_visualizer))
     NtCard {
         Kicker(stringResource(R.string.tool_style))
-        Segmented(styles.map { it.uppercase() }, styles.indexOf(style).coerceAtLeast(0)) { i ->
+        // custom:<glyphId> selects no built-in pill; the glyph rows below carry the selection dot
+        Segmented(styles.map { it.uppercase() }, styles.indexOf(style)) { i ->
             style = styles[i]
             Settings.setVisualizerStyle(ctx, style)
         }
+        Kicker(stringResource(R.string.media_visualizer_custom_glyphs))
+        if (customs.isEmpty()) Text(stringResource(R.string.media_visualizer_custom_empty),
+            style = MaterialTheme.typography.bodySmall, color = Dim)
+        customs.forEach { g ->
+            val selected = style == customStyleKey(g.id)
+            NtRow(onClick = { style = customStyleKey(g.id); Settings.setVisualizerStyle(ctx, style) },
+                modifier = Modifier.background(if (selected) SurfaceHigh else Color.Transparent, RoundedCornerShape(8.dp))) {
+                MatrixView(g.frame, 13, Modifier.size(32.dp))
+                MainLabel(g.name, stringResource(R.string.media_visualizer_custom_hint))
+                if (selected) Kicker("●", color = White)
+            }
+        }
+        NtRow(onClick = { onOpenEditor("new") }) {
+            MainLabel(stringResource(R.string.settings_draw_new))
+            Kicker("+", color = White)
+        }
+        // app awareness: what is playing right now, and which apps may drive the visualizer
+        val listenerOn = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+        LaunchedEffect(listenerOn) {
+            while (true) {
+                sessions = runCatching {
+                    val msm = ctx.getSystemService(MediaSessionManager::class.java)
+                    msm?.getActiveSessions(ComponentName(ctx, DownloadListenerService::class.java))
+                        ?.map { it.packageName to (it.playbackState?.state ?: 0) } ?: emptyList()
+                }.getOrDefault(emptyList())
+                kotlinx.coroutines.delay(1000)
+            }
+        }
+        Kicker(stringResource(R.string.media_visualizer_playing))
+        val playing = playingPackage(sessions)
+        Text(playing?.let { pkg -> "${appLabel(ctx, pkg)} · $pkg" }
+            ?: stringResource(R.string.media_visualizer_playing_none),
+            style = MaterialTheme.typography.bodySmall, color = if (playing != null) White else Dim)
+        Kicker(stringResource(R.string.media_visualizer_include))
+        NtRow(onClick = { include = emptySet(); Settings.setMusicIncludeApps(ctx, include) },
+            modifier = Modifier.background(if (include.isEmpty()) SurfaceHigh else Color.Transparent, RoundedCornerShape(8.dp))) {
+            MainLabel(stringResource(R.string.media_visualizer_all_apps))
+            if (include.isEmpty()) Kicker("●", color = White)
+        }
+        (sessions.map { it.first } + include).distinct().forEach { pkg ->
+            val on = pkg in include
+            NtRow(onClick = { include = if (on) include - pkg else include + pkg; Settings.setMusicIncludeApps(ctx, include) },
+                modifier = Modifier.background(if (on) SurfaceHigh else Color.Transparent, RoundedCornerShape(8.dp))) {
+                MainLabel(appLabel(ctx, pkg), pkg)
+                if (on) Kicker("●", color = White)
+            }
+        }
+        if (!listenerOn) GhostButton(stringResource(R.string.media_visualizer_listener_settings), {
+            runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        }, Modifier.fillMaxWidth())
         Spacer(Modifier.height(4.dp))
         val capture = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
             if (res.resultCode == Activity.RESULT_OK && res.data != null) {
