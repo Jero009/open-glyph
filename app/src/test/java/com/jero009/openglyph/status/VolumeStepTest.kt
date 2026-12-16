@@ -26,14 +26,18 @@ class VolumeStepTest {
         assertEquals(100, volumeBucket(100, 100))
     }
 
-    @Test fun bucketMapping_clamps_andFollowsTheSliderNumber() {
-        assertEquals(120, volumeBucket(120, 100))
+    @Test fun bucketMapping_dualScale_extendedAndClassic() {
+        assertEquals(160, volumeBucket(160, 16)) // extended scale: value > max -> steps of 10
+        assertEquals(120, volumeBucket(120, 16))
+        assertEquals(100, volumeBucket(100, 16))
+        assertEquals(20, volumeBucket(20, 16))
+        assertEquals(100, volumeBucket(15, 15))  // classic scale: percentage of max
+        assertEquals(60, volumeBucket(9, 15))
+        assertEquals(50, volumeBucket(8, 15))
+        assertEquals(0, volumeBucket(0, 15))
+        assertEquals(100, volumeBucket(100, 100))
         assertEquals(0, volumeBucket(-3, 100))
-        assertEquals(50, volumeBucket(50, 0))    // max is informational only
-        assertEquals(30, volumeBucket(30, 160))  // Nothing slider: 0..160 -> glyph 30
-        assertEquals(160, volumeBucket(160, 160)) // slider max -> the top drawn glyph
-        assertEquals(0, volumeBucket(8, 15))     // slider below 10: the STEPS nearest-fallback picks a drawn glyph
-        assertEquals(10, volumeBucket(15, 15))   // slider numbers map directly: 15 -> bucket 10
+        assertEquals(50, volumeBucket(50, 0))
     }
 
     @Test fun withoutStepGlyph_theLevelBarIsUnchanged() {

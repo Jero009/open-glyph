@@ -85,9 +85,14 @@ fun resolveVolumeStyle(raw: String, custom: Frame?): Pair<VolumeStyle, Frame?> {
     return (VolumeStyle.entries.firstOrNull { it.name == raw } ?: VolumeStyle.BAR) to null
 }
 
-/** Volume buckets follow the phone's own volume number directly: slider 30 -> bucket 30, slider
- *  160 (Nothing's 160-step volume) -> bucket 160, buckets drawn per 10. Max is informational. */
-fun volumeBucket(level: Int, max: Int): Int = (level.coerceIn(0, 160) / 10) * 10
+/** Volume bucket from the volume event. Two event scales occur (Nothing OS): the extended 0..160
+ *  slider scale (value > max, e.g. 160/16) maps directly in steps of 10; the classic 0..max scale
+ *  (e.g. 15/15, 9/15) maps by percentage of max. Both land on the same 0..160 bucket ladder. */
+fun volumeBucket(level: Int, max: Int): Int = when {
+    max <= 0 -> (level / 10).coerceIn(0, 16) * 10
+    level > max -> ((level / 10).coerceIn(0, 16)) * 10
+    else -> ((level.toDouble() / max * 10).toInt().coerceIn(0, 10)) * 10
+}
 
 /** Pure frame for a volume level (0..max) in the configured style; level 0 is a single dim centre dot.
  *  With a `step` glyph, the glyph renders beside the level dots; dots win where both are lit. */
