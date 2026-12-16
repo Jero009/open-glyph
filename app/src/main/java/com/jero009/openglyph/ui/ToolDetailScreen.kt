@@ -246,50 +246,32 @@ private fun VolumeControls(ctx: Context, onOpenEditor: (String) -> Unit) {
     if (stepsOpen) StepIconsPicker(ctx, onOpenEditor) { stepsOpen = false }
 }
 
-/** STEP ICONS: one row per volume bucket (0..100 step 10), tap for the glyph picker, reset inline. */
+/** STEP ICONS: one row per volume bucket (0..100 step 10). Preview comes from the step icon pack;
+ *  a row opens the editor at "step:<bucket>" (saving overwrites that bucket), reset clears the pack slot. */
 @Composable
 private fun StepIconsPicker(ctx: Context, onOpenEditor: (String) -> Unit, onClose: () -> Unit) {
-    var pickingFor by remember { mutableStateOf<Int?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
-    val customs = remember(refresh) { Settings.customGlyphs(ctx) }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(stringResource(if (pickingFor == null) R.string.tool_step_icons else R.string.tool_icon), color = White) },
+        title = { Text(stringResource(R.string.tool_step_icons), color = White) },
         text = {
-            if (pickingFor == null) Column(Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.tool_step_icons_hint),
+                    style = MaterialTheme.typography.bodySmall, color = Dim)
                 (0..100 step 10).forEach { bucket ->
-                    val g = customs.firstOrNull { it.id == Settings.volumeStepGlyphId(ctx, bucket) }
-                    NtRow(onClick = { pickingFor = bucket }) {
-                        MatrixView(g?.frame, 13, Modifier.size(32.dp))
-                        MainLabel(bucket.toString(), g?.name ?: stringResource(R.string.tool_icon_auto))
-                        TextButton(onClick = { Settings.setVolumeStepGlyphId(ctx, bucket, ""); refresh++ }) {
+                    val icon = remember(bucket, refresh) { Settings.stepIcon(ctx, bucket) }
+                    NtRow(onClick = { onOpenEditor("step:$bucket"); onClose() }) {
+                        MatrixView(icon, 13, Modifier.size(32.dp))
+                        MainLabel(bucket.toString(),
+                            stringResource(if (icon == null) R.string.tool_icon_auto else R.string.settings_edit))
+                        TextButton(onClick = { Settings.clearStepIcon(ctx, bucket); refresh++ }) {
                             Text(stringResource(R.string.tool_icon_reset).uppercase(), color = Dim)
                         }
                     }
                 }
             }
-            else Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                NtRow(onClick = { Settings.setVolumeStepGlyphId(ctx, pickingFor!!, ""); onClose() }) {
-                    MainLabel(stringResource(R.string.tool_icon_auto), stringResource(R.string.tool_icon_reset))
-                }
-                customs.forEach { g ->
-                    NtRow(onClick = { Settings.setVolumeStepGlyphId(ctx, pickingFor!!, g.id); onClose() }) {
-                        MatrixView(g.frame, 13, Modifier.size(32.dp))
-                        MainLabel(g.name)
-                    }
-                }
-                NtRow(onClick = { onOpenEditor("new"); onClose() }) {
-                    MainLabel(stringResource(R.string.settings_draw_new))
-                    Kicker("+", color = White)
-                }
-            }
         },
-        confirmButton = {
-            TextButton(onClick = { if (pickingFor != null) pickingFor = null else onClose() }) {
-                Text(stringResource(if (pickingFor == null) R.string.settings_cancel else R.string.ui_back).uppercase(), color = Dim)
-            }
-        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.settings_cancel).uppercase(), color = Dim) } },
         containerColor = com.jero009.openglyph.ui.Surface,
     )
 }

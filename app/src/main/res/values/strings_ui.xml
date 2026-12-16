@@ -77,6 +77,7 @@
     <string name="editor_save_as">Save as</string>
     <string name="editor_save_design">Design</string>
     <string name="editor_save_icon">Icon</string>
+    <string name="editor_save_step">Saves as volume step %1$d</string>
     <string name="editor_frames">Frames</string>
     <string name="editor_frames_hint">Tap a frame to edit it, X deletes it, + duplicates the current frame.</string>
     <string name="editor_play">Play</string>
