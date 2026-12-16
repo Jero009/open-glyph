@@ -8,6 +8,18 @@ fun frameOf(bits: String, n: Int = 13): Frame = Frame(n * n) { if (bits.getOrNul
 /** Store-format bits: '1' where the frame is brighter than 50%. */
 fun bitsOf(f: Frame): String = buildString { for (i in 0 until f.size) append(if ((f.getOrNull(i) ?: 0) > 127) '1' else '0') }
 
+private val HEX = "0123456789abcdef"
+
+/** v3 store-format frame field: two hex digits per dot, so brush brightness (0..255) round-trips exactly. */
+fun hexOf(f: Frame): String = buildString { for (i in 0 until f.size) { val v = (f.getOrNull(i) ?: 0) and 0xFF; append(HEX[v ushr 4]); append(HEX[v and 0xF]) } }
+
+/** Parses a v3 hex frame field (2 hex digits per dot); shorter strings pad with dark dots. */
+fun frameOfHex(hex: String, n: Int = 13): Frame = Frame(n * n) { i ->
+    val hi = hex.getOrNull(i * 2)?.let { HEX.indexOf(it) } ?: -1
+    val lo = hex.getOrNull(i * 2 + 1)?.let { HEX.indexOf(it) } ?: -1
+    if (hi < 0 || lo < 0) 0 else (hi shl 4) or lo
+}
+
 /** An empty n*n frame (the editor starts here). */
 fun cleared(n: Int = 13): Frame = Frame(n * n)
 
