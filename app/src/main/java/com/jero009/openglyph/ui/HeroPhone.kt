@@ -1,5 +1,10 @@
 package com.jero009.openglyph.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +15,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,9 +27,29 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.jero009.openglyph.designs.Design
 import com.jero009.openglyph.matrix.MatrixController
+import kotlin.math.PI
+import kotlin.math.cos
+
+/** Motion of the hero float: a slow ease-in-out sine loop (Glyph Toy hero bob), pauses for free
+ *  while the app is backgrounded because the Compose frame clock stops with the window. */
+internal object HeroFloat {
+    const val periodMs = 7000
+    const val travelDp = 12f       // total vertical travel of the phone
+    const val parallaxDiv = 3f     // the glyph circle counter-travels by travel / parallaxDiv
+}
+
+/** Pure (JVM tested): float offset of the whole phone in dp at loop phase [t] (0..1, wraps).
+ *  Cosine loop: -6 dp (top) at t=0, 0 at t=0.25, +6 dp (bottom) at t=0.5 - sinusoidal velocity. */
+internal fun heroFloatOffsetDp(t: Float): Float =
+    -(HeroFloat.travelDp / 2f) * cos((2.0 * PI * t).toFloat())
+
+/** Pure (JVM tested): the glyph circle counter-moves by a third of the travel, opposite phase. */
+internal fun heroParallaxOffsetDp(t: Float): Float = -heroFloatOffsetDp(t) / HeroFloat.parallaxDiv
 
 private val GlyphGlass = Color(0xFF050507)
 
@@ -75,18 +101,26 @@ internal class HeroGeom(w: Float, h: Float) {
 /** The hero: a realistic phone BACK - charcoal body with a soft edge light, camera island with
  *  glass lenses and specular dots, and the glyph matrix circle (top right) where the currently
  *  selected AOD design animates. While a service pushes a fresh frame, the live matrix mirrors
- *  instead. Tap opens the design detail. */
+ *  instead. The phone floats slowly; the glyph circle counter-moves (parallax). Tap opens the
+ *  design detail. */
 @Composable
 internal fun HeroPhone(design: Design, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+    val phase by rememberInfiniteTransition(label = "heroFloat").animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(HeroFloat.periodMs, easing = LinearEasing)),
+        label = "heroPhase")
     BoxWithConstraints(modifier.clickable(onClick = onOpen)) {
         val g = remember(maxWidth, maxHeight) { HeroGeom(maxWidth.value, maxHeight.value) }
         Box(Modifier.fillMaxSize()) {
             Canvas(Modifier.fillMaxSize()) {
-                drawPhoneBack(g)
-                drawGlyphHousing(g)
+                val bodyOff = heroFloatOffsetDp(phase).dp.toPx()
+                translate(bodyOff) { drawPhoneBack(g) }
+                translate(bodyOff + heroParallaxOffsetDp(phase).dp.toPx()) { drawGlyphHousing(g) }
             }
             val content = (2 * g.ledR).dp
             Box(Modifier.offset((g.glyphCX - g.ledR).dp, (g.glyphCY - g.ledR).dp)
+                .graphicsLayer { translationY =
+                    (heroFloatOffsetDp(phase) + heroParallaxOffsetDp(phase)).dp.toPx() }
                 .size(content).clip(CircleShape).background(GlyphGlass)) {
                 val live = MatrixController.live.value
                 if (live != null && MatrixController.appRecentlyActive()) {
