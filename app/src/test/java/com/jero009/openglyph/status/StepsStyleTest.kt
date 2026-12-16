@@ -25,11 +25,13 @@ class StepsStyleTest {
         assertNull(customStyleGlyphId(STEPS_VOLUME_STYLE))     // never treated as a shared-store style
     }
 
-    @Test fun stepsFrame_compositesThePackGlyph_withTheBarLevelDots_dotsWin() {
+    @Test fun stepsFrame_showsOnlyTheDrawnGlyph_noLevelDotsOverIt() {
         val f = stepsVolumeFrame(GLYPH, 40, 100)
         assertEquals(WHITE, f[2 * 13 + 3])                     // the glyph shows
+        assertTrue("glyph kept its own pixels", f[3 * 13 + 4] > 0)
         val base = volumeFrame(VolumeStyle.BAR, 40, 100)
-        for (i in base.indices) if (base[i] > 0) assertEquals("dot $i overwritten", base[i], f[i])
+        // no BAR level dots on top: dots that are lit only in the BAR line and not in the glyph are gone
+        for (i in base.indices) if (base[i] > 0 && GLYPH[i] == 0) assertEquals("stray level dot $i", 0, f[i])
         for (i in f.indices) if (f[i] > 0) assertTrue(inCircle(13, i % 13, i / 13))
     }
 
@@ -38,10 +40,9 @@ class StepsStyleTest {
         assertTrue(f.contentEquals(volumeFrame(VolumeStyle.BAR, 60, 100)))
     }
 
-    @Test fun stepsFrame_level0_keepsTheDimCentreDotNextToTheGlyph() {
+    @Test fun stepsFrame_level0_showsJustTheGlyph_noDots() {
         val f = stepsVolumeFrame(GLYPH, 0, 100)
-        assertEquals(120, f[6 * 13 + 6])
-        assertTrue(f.count { it > 0 } > 1)                     // glyph + the one dot
+        assertTrue("glyph alone at level 0", f.contentEquals(GLYPH))
     }
 
     @Test fun stepsFrame_bucketResolution_matchesVolumeBucket() {

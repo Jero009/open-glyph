@@ -100,11 +100,11 @@ fun volumeFrame(style: VolumeStyle, level: Int, max: Int, n: Int = 13, step: Fra
     return g.frame()
 }
 
-/** Pure (JVM tested): the STEPS style frame — the bucket glyph from the step pack composited with
- *  the built-in BAR level dots (the existing composite renderer). A null glyph (bucket without a
- *  saved icon) falls back to plain BAR for that render. */
+/** Pure (JVM tested): the STEPS style frame — ONLY the drawn bucket glyph. A null glyph (bucket
+ *  without a saved icon) falls back to plain BAR for that render. No level dots are composited:
+ *  they overdraw the drawn glyph. */
 fun stepsVolumeFrame(stepIcon: Frame?, level: Int, max: Int, n: Int = 13): Frame =
-    volumeFrame(VolumeStyle.BAR, level, max, n, step = stepIcon)
+    stepIcon ?: volumeFrame(VolumeStyle.BAR, level, max, n)
 
 private fun levelFrame(style: VolumeStyle, level: Int, max: Int, n: Int): Frame {
     val g = Grid(n)
