@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.media.MediaPlayer
 import android.media.ToneGenerator
 import android.media.projection.MediaProjectionManager
 import android.os.Handler
@@ -51,6 +52,8 @@ import com.jero009.openglyph.status.TriggerIcons
 import com.jero009.openglyph.status.TriggerService
 import com.jero009.openglyph.tools.Tool
 import com.jero009.openglyph.tools.Tools
+import com.jero009.openglyph.tools.pomodoro.PomodoroService
+import com.jero009.openglyph.tools.visualizer.VisualizerService
 import kotlin.math.roundToInt
 
 @Composable
@@ -227,9 +230,9 @@ private fun VisualizerControls(ctx: Context) {
         }
         Spacer(Modifier.height(4.dp))
         val capture = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-            if (res.resultCode == Activity.RESULT_OK && res.data != null)
-                if (!VisualizerBridge.start(ctx, res.resultCode, res.data!!))
-                    Toast.makeText(ctx, R.string.ui_unavailable, Toast.LENGTH_SHORT).show()
+            if (res.resultCode == Activity.RESULT_OK && res.data != null) {
+                VisualizerService.start(ctx, res.resultCode, res.data!!)
+            }
         }
         PrimaryButton(stringResource(R.string.tool_visualizer_start), {
             runCatching {
@@ -238,29 +241,12 @@ private fun VisualizerControls(ctx: Context) {
             }
         }, Modifier.fillMaxWidth())
         val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted && !VisualizerBridge.startMic(ctx))
-                Toast.makeText(ctx, R.string.ui_unavailable, Toast.LENGTH_SHORT).show()
+            if (granted) VisualizerService.startMic(ctx)
         }
         GhostButton(stringResource(R.string.tool_visualizer_mic), {
             mic.launch(android.Manifest.permission.RECORD_AUDIO)
         }, Modifier.fillMaxWidth())
     }
-}
-
-/** The VisualizerService ships with the media work package; reached by name until it merges. */
-object VisualizerBridge {
-    fun start(ctx: Context, resultCode: Int, data: Intent): Boolean = runCatching {
-        Class.forName("com.jero009.openglyph.tools.visualizer.VisualizerService")
-            .getMethod("start", Context::class.java, Int::class.javaPrimitiveType, Intent::class.java)
-            .invoke(null, ctx, resultCode, data)
-        true
-    }.getOrDefault(false)
-
-    fun startMic(ctx: Context): Boolean = runCatching {
-        Class.forName("com.jero009.openglyph.tools.visualizer.VisualizerService")
-            .getMethod("startMic", Context::class.java).invoke(null, ctx)
-        true
-    }.getOrDefault(false)
 }
 
 // ---- pomodoro ----
@@ -294,7 +280,7 @@ private fun PomodoroControls(ctx: Context) {
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Kicker(stringResource(R.string.tool_sound), Modifier.weight(1f))
-            GhostButton(stringResource(R.string.tool_sound_preview), { previewSound(sound) })
+            GhostButton(stringResource(R.string.tool_sound_preview), { previewSound(ctx, sound) })
         }
         Segmented((1..7).map { it.toString() }, sound - 1) { sound = it + 1; Settings.setPomodoroSound(ctx, it + 1) }
 
@@ -309,31 +295,30 @@ private fun PomodoroControls(ctx: Context) {
                 stringResource(if (running) R.string.tool_pomodoro_pause else R.string.tool_pomodoro_start),
                 {
                     running = !running
-                    if (running) PomodoroBridge.call(ctx, "start") else PomodoroBridge.call(ctx, "pause")
+                    if (running) PomodoroService.start(ctx) else PomodoroService.pause(ctx)
                 }, Modifier.weight(1f))
             GhostButton(stringResource(R.string.tool_pomodoro_reset), {
                 running = false; phaseWork = true; remaining = work * 60
-                PomodoroBridge.call(ctx, "reset")
+                PomodoroService.reset(ctx)
             }, Modifier.weight(1f))
         }
     }
 }
 
-private fun previewSound(n: Int) = runCatching {
-    val tones = intArrayOf(
-        ToneGenerator.TONE_PROP_BEEP, ToneGenerator.TONE_PROP_BEEP2, ToneGenerator.TONE_CDMA_PIP,
-        ToneGenerator.TONE_SUP_CONFIRM, ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD,
-        ToneGenerator.TONE_SUP_ERROR, ToneGenerator.TONE_PROP_ACK)
-    val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 80)
-    tg.startTone(tones[(n - 1) % tones.size], 300)
-    Handler(Looper.getMainLooper()).postDelayed({ tg.release() }, 500)
+private fun previewSound(ctx: Context, n: Int) = runCatching {
+    val resId = ctx.resources.getIdentifier("sound$n", "raw", ctx.packageName)
+    if (resId != 0) {
+        val p = MediaPlayer.create(ctx, resId) ?: return@runCatching
+        p.setOnCompletionListener { it.release() }
+        p.start()
+    } else {
+        val tones = intArrayOf(
+            ToneGenerator.TONE_PROP_BEEP, ToneGenerator.TONE_PROP_BEEP2, ToneGenerator.TONE_CDMA_PIP,
+            ToneGenerator.TONE_SUP_CONFIRM, ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD,
+            ToneGenerator.TONE_SUP_ERROR, ToneGenerator.TONE_PROP_ACK)
+        val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 80)
+        tg.startTone(tones[(n - 1) % tones.size], 300)
+        Handler(Looper.getMainLooper()).postDelayed({ tg.release() }, 500)
+    }
 }
 
-/** PomodoroService ships with the media work package; reached by name until it merges. */
-object PomodoroBridge {
-    fun call(ctx: Context, method: String): Boolean = runCatching {
-        Class.forName("com.jero009.openglyph.tools.pomodoro.PomodoroService")
-            .getMethod(method, Context::class.java).invoke(null, ctx)
-        true
-    }.getOrDefault(false)
-}
