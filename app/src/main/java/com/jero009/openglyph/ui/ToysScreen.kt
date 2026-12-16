@@ -46,23 +46,3 @@ fun ToysScreen(onOpenGame: (String) -> Unit, onBack: () -> Unit) {
         Spacer(Modifier.height(12.dp))
     }
 }
-
-/** The CREATE page (v2.1): draw a new glyph or manage the volume step packs. */
-@Composable
-fun CreateScreen(onOpenEditor: () -> Unit, onOpenPacks: () -> Unit, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Black).verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Kicker(stringResource(R.string.home_section_create))
-            GhostButton(stringResource(R.string.ui_back), onBack)
-        }
-        PageTitle(stringResource(R.string.home_section_create))
-        NtCard {
-            PrimaryButton(stringResource(R.string.gallery_draw), onOpenEditor, Modifier.fillMaxWidth())
-            NavRow(stringResource(R.string.tool_step_icons),
-                sub = stringResource(R.string.tool_step_icons_hint), onClick = onOpenPacks)
-        }
-        Text(stringResource(R.string.create_note), style = MaterialTheme.typography.bodySmall, color = Dim)
-        Spacer(Modifier.height(16.dp))
-    }
-}

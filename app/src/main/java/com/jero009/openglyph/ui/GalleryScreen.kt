@@ -38,9 +38,11 @@ import com.jero009.openglyph.designs.animationDelayMs
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 
-/** The ALWAYS ON page (v2.1): the design gallery — every built-in and saved design, with search. */
+/** The AOD page (v2.2): draw-new + step packs (the old CREATE entry) on top, then the
+ *  design gallery - every built-in and saved design, with search. */
 @Composable
-fun GalleryScreen(onOpenDesign: (String) -> Unit, onBack: () -> Unit) {
+fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
+                  onOpenPacks: () -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     var query by remember { mutableStateOf("") }
     val q = query.trim()
@@ -55,6 +57,14 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onBack: () -> Unit) {
             GhostButton(stringResource(R.string.ui_back), onBack)
         }
         PageTitle(stringResource(R.string.gallery_section_designs))
+        Spacer(Modifier.height(16.dp))
+
+        NtCard {
+            PrimaryButton(stringResource(R.string.home_create_draw), onOpenEditor, Modifier.fillMaxWidth())
+            NavRow(stringResource(R.string.tool_step_icons),
+                sub = stringResource(R.string.tool_step_icons_hint), onClick = onOpenPacks)
+        }
+        Text(stringResource(R.string.create_note), style = MaterialTheme.typography.bodySmall, color = Dim)
         Spacer(Modifier.height(16.dp))
 
         OutlinedTextField(
