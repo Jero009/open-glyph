@@ -2,6 +2,7 @@ package com.jero009.openglyph.tools.visualizer
 
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.Grid
+import com.jero009.openglyph.matrix.WHITE
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -11,6 +12,9 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 const val VIS_BANDS = 8
+
+/** Minimum brightness a single-frame custom glyph keeps while pulsing (never fully disappears). */
+const val CUSTOM_PULSE_FLOOR = 20
 
 /** Goertzel magnitude of [freq] Hz over the sample window (shorts, -32768..32767). */
 fun goertzel(samples: ShortArray, freq: Int, sampleRate: Int): Double {
@@ -76,4 +80,25 @@ fun visualizerFrame(style: String, levels: IntArray, tick: Int = 0, n: Int = 13)
         }
     }
     return g.frame()
+}
+
+/** The frame index picked by an audio [level] 0..255 across [count] frames (round(level/255*(count-1))). */
+fun customFrameIndex(count: Int, level: Int): Int =
+    if (count <= 1) 0
+    else (level.coerceIn(0, 255) / 255.0 * (count - 1)).roundToInt().coerceIn(0, count - 1)
+
+/**
+ * The "custom" visualizer style: a drawn glyph that dances to the music. A multi-frame glyph picks
+ * its frame by the overall band [level]; a single-frame glyph pulses in brightness with a floor of
+ * [CUSTOM_PULSE_FLOOR] on lit pixels. Null when [frames] is empty (deleted glyph -> caller idles).
+ */
+fun customFrame(frames: List<Frame>, level: Int, n: Int = 13): Frame? {
+    if (frames.isEmpty()) return null
+    val f = frames[customFrameIndex(frames.size, level)].let { if (it.size == n * n) it else IntArray(n * n) }
+    if (frames.size > 1) return f.copyOf()
+    val lv = level.coerceIn(0, 255)
+    return IntArray(f.size) { i ->
+        val v = f[i].coerceIn(0, WHITE)
+        if (v > 0) maxOf(CUSTOM_PULSE_FLOOR, v * lv / 255) else 0
+    }
 }

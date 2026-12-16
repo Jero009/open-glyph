@@ -1,14 +1,20 @@
 package com.jero009.openglyph.tools
 
+import com.jero009.openglyph.matrix.Frame
+import com.jero009.openglyph.matrix.Grid
 import com.jero009.openglyph.matrix.inCircle
 import com.jero009.openglyph.tools.visualizer.VIS_BANDS
 import com.jero009.openglyph.tools.visualizer.bands
+import com.jero009.openglyph.tools.visualizer.customFrame
+import com.jero009.openglyph.tools.visualizer.customFrameIndex
 import com.jero009.openglyph.tools.visualizer.goertzel
 import com.jero009.openglyph.tools.visualizer.level
 import com.jero009.openglyph.tools.visualizer.visualizerFrame
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -80,6 +86,47 @@ class VisualizerTest {
         assertTrue("wave animates", t0 != t3)
     }
 
+    // ---- v2.2.1 custom animated glyph style ----
+
+    /** Three distinct frames: dot, mid ring, outer ring. */
+    private fun ring(radius: Int): Frame = Grid(13).apply {
+        for (a in 0 until 60) {
+            val t = 2 * PI * a / 60
+            set((6.0 + radius * cos(t)).toInt(), (6.0 + radius * sin(t)).toInt())
+        }
+    }.frame()
+
+    private val animated = listOf(Grid(13).apply { set(6, 6) }.frame(), ring(2), ring(4))
+
+    @Test fun customFrameIndexFollowsTheLevelAcrossTheFrames() {
+        assertEquals(0, customFrameIndex(3, 0))
+        assertEquals(2, customFrameIndex(3, 255))
+        assertEquals(1, customFrameIndex(3, 128))   // round(128/255*2) = 1
+        assertEquals(0, customFrameIndex(3, 60))
+        assertEquals(0, customFrameIndex(1, 255))   // single frame: always 0
+        assertEquals(1, customFrameIndex(2, 128))
+    }
+
+    @Test fun customFramePicksTheFrameTheLevelSelects() {
+        val f0 = animated[0].toList(); val f1 = animated[1].toList(); val f2 = animated[2].toList()
+        assertEquals(f0, customFrame(animated, 0)!!.toList())
+        assertEquals(f1, customFrame(animated, 128)!!.toList())
+        assertEquals(f2, customFrame(animated, 255)!!.toList())
+        assertNull(customFrame(emptyList(), 128))
+    }
+
+    @Test fun singleFrameGlyphPulsesBrightnessWithAFloor() {
+        val glyph = listOf(Frame(169) { if (it == 6 * 13 + 6) 255 else if (it == 6 * 13 + 7) 40 else 0 })
+        val dark = customFrame(glyph, 0)!!
+        assertEquals(20, dark[6 * 13 + 6])   // floor: never fully disappears
+        assertEquals(20, dark[6 * 13 + 7])
+        assertEquals(0, dark[0])
+        assertEquals(128, customFrame(glyph, 128)!![6 * 13 + 6])
+        assertEquals(255, customFrame(glyph, 255)!![6 * 13 + 6])
+        assertEquals(40, customFrame(glyph, 255)!![6 * 13 + 7])
+        assertEquals(0, customFrame(glyph, 255)!![0])   // unlit pixels stay dark
+    }
+
     @Test fun dumps() {
         val levels = intArrayOf(255, 210, 150, 120, 90, 60, 30, 10)
         dump("visualizer_bars", visualizerFrame("bars", levels))
@@ -87,5 +134,14 @@ class VisualizerTest {
         dump("visualizer_pulse", visualizerFrame("pulse", intArrayOf(220, 0, 0, 0, 0, 0, 0, 0)))
         dump("visualizer_radial", visualizerFrame("radial", levels))
         dump("visualizer_wave", visualizerFrame("wave", levels, 2))
+        // custom glyph selection states: quiet -> dot, mid -> ring, loud -> outer ring
+        dump("visualizer_custom_l0", customFrame(animated, 0)!!)
+        dump("visualizer_custom_l128", customFrame(animated, 128)!!)
+        dump("visualizer_custom_l255", customFrame(animated, 255)!!)
+        // single-frame pulse states
+        val pulseGlyph = listOf(Grid(13).apply { set(6, 6); set(6, 5, 40) }.frame())
+        dump("visualizer_custom_pulse_l0", customFrame(pulseGlyph, 0)!!)
+        dump("visualizer_custom_pulse_l128", customFrame(pulseGlyph, 128)!!)
+        dump("visualizer_custom_pulse_l255", customFrame(pulseGlyph, 255)!!)
     }
 }
