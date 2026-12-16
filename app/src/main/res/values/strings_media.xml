@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_visualizer_notification">Music visualizer</string>
+    <string name="media_visualizer_stop">Stop</string>
+    <string name="media_pomodoro_notification">Pomodoro</string>
+    <string name="media_pomodoro_work">Work</string>
+    <string name="media_pomodoro_break">Break</string>
+    <string name="media_pomodoro_paused">Paused</string>
+    <string name="media_pomodoro_done">Finished</string>
+    <string name="media_pomodoro_pause">Pause</string>
+    <string name="media_pomodoro_resume">Resume</string>
+    <string name="media_pomodoro_reset">Reset</string>
+</resources>
