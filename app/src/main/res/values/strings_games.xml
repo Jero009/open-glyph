@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_title">Games</string>
+    <string name="game_pause">PAUSE</string>
+    <string name="game_resume">RESUME</string>
+    <string name="game_exit">EXIT</string>
+
+    <string name="game_pong_name">Pong</string>
+    <string name="game_pong_summary">Tilt duel against the matrix, first to 5</string>
+    <string name="game_pong_controls">TILT LEFT AND RIGHT TO MOVE YOUR PADDLE</string>
+
+    <string name="game_labyrinth_name">Tilt Labyrinth</string>
+    <string name="game_labyrinth_summary">Roll the ball past dim walls into the goal hole</string>
+    <string name="game_labyrinth_controls">TILT TO ROLL THE BALL INTO THE HOLE</string>
+
+    <string name="game_hotpotato_name">Hot Potato</string>
+    <string name="game_hotpotato_summary">Shake it on before the fuse runs out</string>
+    <string name="game_hotpotato_controls">SHAKE TO PASS THE POTATO · TAP TO RESTART AFTER THE BOOM</string>
+
+    <string name="game_brick_name">Brick Breaker</string>
+    <string name="game_brick_summary">Clear two rows of bricks with three lives</string>
+    <string name="game_brick_controls">TILT TO STEER THE PADDLE</string>
+
+    <string name="game_asteroid_name">Asteroid Dodge</string>
+    <string name="game_asteroid_summary">Survive the falling rocks as long as you can</string>
+    <string name="game_asteroid_controls">TILT TO STEER THE SHIP</string>
+
+    <string name="game_reaction_name">Reaction Duel</string>
+    <string name="game_reaction_summary">Two players, one flash, fastest tap wins</string>
+    <string name="game_reaction_controls">TAP YOUR HALF OF THE SCREEN AFTER THE FLASH · EARLY TAP LOSES</string>
+
+    <string name="game_coin_name">Flip a Coin</string>
+    <string name="game_coin_summary">Heads or tails on the glyph matrix</string>
+    <string name="game_coin_controls">SHAKE OR TAP TO FLIP</string>
+</resources>
