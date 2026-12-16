@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.SystemClock
 import android.media.AudioManager
 import androidx.core.content.ContextCompat
 import com.jero009.openglyph.data.Settings
@@ -35,12 +36,16 @@ object VolumeIndicator {
                 val glyphs = Settings.customGlyphs(context)
                 val raw = Settings.volumeStyleRaw(context)
                 val custom = customStyleGlyphId(raw)?.let { id -> glyphs.firstOrNull { it.id == id }?.frame }
+                val extended = value > max
+                val now = SystemClock.elapsedRealtime()
+                if (!extended && now - MatrixController.lastExtendedAtMs < 1000) return   // classic-scale duplicate of the same press
+                if (extended) MatrixController.lastExtendedAtMs = now
                 val bucket = volumeBucket(value, max)
                 MatrixController.log("volume $value/$max -> bucket $bucket style=$raw")
                 if (raw == STEPS_VOLUME_STYLE) {
                     // STEPS: the drawn glyph for the nearest bucket at or below the current volume
                     // (falling back upward, then to plain BAR when the pack is empty) + BAR level dots
-                    AppMode.flash(stepsVolumeFrame(Settings.nearestStepIcon(context, bucket), value, max),
+                    AppMode.flash(stepsVolumeFrame(Settings.nearestStepIcon(context, bucket), bucket),
                         Settings.volumeSeconds(context) * 1000L)
                 } else if (custom != null) {
                     // a drawn custom indicator replaces the whole frame - no level dots over it
@@ -85,14 +90,10 @@ fun resolveVolumeStyle(raw: String, custom: Frame?): Pair<VolumeStyle, Frame?> {
     return (VolumeStyle.entries.firstOrNull { it.name == raw } ?: VolumeStyle.BAR) to null
 }
 
-/** Volume bucket from the volume event. Two event scales occur (Nothing OS): the extended 0..160
- *  slider scale (value > max, e.g. 160/16) maps directly in steps of 10; the classic 0..max scale
- *  (e.g. 15/15, 9/15) maps by percentage of max. Both land on the same 0..160 bucket ladder. */
-fun volumeBucket(level: Int, max: Int): Int = when {
-    max <= 0 -> (level / 10).coerceIn(0, 16) * 10
-    level > max -> ((level / 10).coerceIn(0, 16)) * 10
-    else -> ((level.toDouble() / max * 10).toInt().coerceIn(0, 10)) * 10
-}
+/** Volume bucket = the slider number rounded to tens (Nothing's 0..160 slider), capped at 160.
+ *  Max is ignored: the same press also fires a classic-scale duplicate (e.g. 10/15) that the
+ *  receiver filters by the extended-event gate. */
+fun volumeBucket(level: Int, max: Int): Int = (level / 10).coerceIn(0, 16) * 10
 
 /** Pure frame for a volume level (0..max) in the configured style; level 0 is a single dim centre dot.
  *  With a `step` glyph, the glyph renders beside the level dots; dots win where both are lit. */
@@ -106,10 +107,20 @@ fun volumeFrame(style: VolumeStyle, level: Int, max: Int, n: Int = 13, step: Fra
 }
 
 /** Pure (JVM tested): the STEPS style frame — ONLY the drawn bucket glyph. A null glyph (bucket
- *  without a saved icon) falls back to plain BAR for that render. No level dots are composited:
- *  they overdraw the drawn glyph. */
-fun stepsVolumeFrame(stepIcon: Frame?, level: Int, max: Int, n: Int = 13): Frame =
-    stepIcon ?: volumeFrame(VolumeStyle.BAR, level, max, n)
+ *  without a saved icon) falls back to the built-in ladder: a progress fill that grows with the
+ *  bucket, so every step is distinct without drawing anything. */
+fun stepsVolumeFrame(stepIcon: Frame?, bucket: Int, n: Int = 13): Frame =
+    stepIcon ?: builtInLadderFrame(bucket, n)
+
+/** Built-in STEPS pattern: the round window fills top-left to bottom-right with the bucket
+ *  (0..160). Distinct for every bucket; bucket 0 is a single dim centre dot. */
+fun builtInLadderFrame(bucket: Int, n: Int = 13): Frame {
+    val cells = (0 until n * n).filter { inCircle(n, it % n, it / n) }
+    val lit = maxOf(1, (bucket.coerceIn(0, 160) / 160.0 * cells.size).roundToInt())
+    val g = Grid(n)
+    for (i in 0 until lit) { val idx = cells[i]; g.set(idx % n, idx / n) }
+    return g.frame()
+}
 
 private fun levelFrame(style: VolumeStyle, level: Int, max: Int, n: Int): Frame {
     val g = Grid(n)

@@ -26,14 +26,14 @@ class VolumeStepTest {
         assertEquals(100, volumeBucket(100, 100))
     }
 
-    @Test fun bucketMapping_dualScale_extendedAndClassic() {
-        assertEquals(160, volumeBucket(160, 16)) // extended scale: value > max -> steps of 10
+    @Test fun bucketMapping_directSliderNumber_cappedAt160() {
+        assertEquals(160, volumeBucket(160, 16)) // slider number is the bucket, capped at 160
         assertEquals(120, volumeBucket(120, 16))
         assertEquals(100, volumeBucket(100, 16))
         assertEquals(20, volumeBucket(20, 16))
-        assertEquals(100, volumeBucket(15, 15))  // classic scale: percentage of max
-        assertEquals(60, volumeBucket(9, 15))
-        assertEquals(50, volumeBucket(8, 15))
+        assertEquals(10, volumeBucket(10, 16))
+        assertEquals(10, volumeBucket(15, 15))   // classic duplicate reports the same slider number
+        assertEquals(0, volumeBucket(9, 15))
         assertEquals(0, volumeBucket(0, 15))
         assertEquals(100, volumeBucket(100, 100))
         assertEquals(0, volumeBucket(-3, 100))

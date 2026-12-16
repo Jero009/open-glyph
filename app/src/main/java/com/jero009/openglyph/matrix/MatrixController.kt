@@ -20,6 +20,9 @@ object MatrixController {
     private var pendingPush: (() -> Unit)? = null   // frame to push once the rebuilt session is up
     private var rebuilding = false                  // a session rebuild is in flight
     private var lastAppPushAt = 0L                  // elapsedRealtime of the last app-mode push
+
+    /** elapsedRealtime of the last extended-scale volume event; classic duplicates within 1 s are dropped. */
+    var lastExtendedAtMs = 0L
     private fun nowMs(): Long = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
     val lines = mutableStateListOf<String>()          // UI log
     var live = mutableStateOf<Frame?>(null)           // last frame sent by the service, mirrored on screen

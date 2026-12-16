@@ -26,7 +26,7 @@ class StepsStyleTest {
     }
 
     @Test fun stepsFrame_showsOnlyTheDrawnGlyph_noLevelDotsOverIt() {
-        val f = stepsVolumeFrame(GLYPH, 40, 100)
+        val f = stepsVolumeFrame(GLYPH, 40)
         assertEquals(WHITE, f[2 * 13 + 3])                     // the glyph shows
         assertTrue("glyph kept its own pixels", f[3 * 13 + 4] > 0)
         val base = volumeFrame(VolumeStyle.BAR, 40, 100)
@@ -36,12 +36,14 @@ class StepsStyleTest {
     }
 
     @Test fun stepsFrame_emptyBucket_fallsBackToPlainBar() {
-        val f = stepsVolumeFrame(null, 60, 100)
-        assertTrue(f.contentEquals(volumeFrame(VolumeStyle.BAR, 60, 100)))
+        val f = stepsVolumeFrame(null, 60)   // built-in ladder: grows with the bucket
+        val lit = f.count { it > 0 }
+        assertTrue("ladder lit ~51 dots at 60", lit in 45..57)
+        for (i in f.indices) if (f[i] > 0) assertTrue(com.jero009.openglyph.matrix.inCircle(13, i % 13, i / 13))
     }
 
     @Test fun stepsFrame_level0_showsJustTheGlyph_noDots() {
-        val f = stepsVolumeFrame(GLYPH, 0, 100)
+        val f = stepsVolumeFrame(GLYPH, 0)
         assertTrue("glyph alone at level 0", f.contentEquals(GLYPH))
     }
 
@@ -54,9 +56,9 @@ class StepsStyleTest {
     }
 
     @Test fun dumps() {
-        dump("volume_steps_0_fallback_bar", stepsVolumeFrame(null, 0, 100))
-        dump("volume_steps_30_glyph", stepsVolumeFrame(GLYPH, 30, 100))
-        dump("volume_steps_70_glyph", stepsVolumeFrame(GLYPH, 70, 100))
-        dump("volume_steps_100_glyph", stepsVolumeFrame(GLYPH, 100, 100))
+        dump("volume_steps_0_fallback_bar", stepsVolumeFrame(null, 0))
+        dump("volume_steps_30_glyph", stepsVolumeFrame(GLYPH, 30))
+        dump("volume_steps_70_glyph", stepsVolumeFrame(GLYPH, 70))
+        dump("volume_steps_100_glyph", stepsVolumeFrame(GLYPH, 100))
     }
 }
