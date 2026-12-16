@@ -27,6 +27,9 @@ sealed class Screen {
     data class DesignDetail(val id: String) : Screen()
     data class ToolDetail(val id: String) : Screen()
     data class Game(val id: String) : Screen()
+
+    /** The matrix editor; glyphId null = draw new, otherwise edit a copy of that custom glyph. */
+    data class Editor(val glyphId: String?) : Screen()
 }
 
 class MainActivity : ComponentActivity() {
@@ -60,6 +63,7 @@ private fun screenKey(s: Screen): String = when (s) {
     is Screen.DesignDetail -> "design:" + s.id
     is Screen.ToolDetail -> "tool:" + s.id
     is Screen.Game -> "game:" + s.id
+    is Screen.Editor -> "editor:" + (s.glyphId ?: "new")
 }
 
 private fun screenFor(key: String): Screen = when {
@@ -68,6 +72,7 @@ private fun screenFor(key: String): Screen = when {
     key == "onboarding" -> Screen.Onboarding
     key.startsWith("design:") -> Screen.DesignDetail(key.removePrefix("design:"))
     key.startsWith("tool:") -> Screen.ToolDetail(key.removePrefix("tool:"))
+    key.startsWith("editor:") -> Screen.Editor(key.removePrefix("editor:").takeIf { it != "new" })
     else -> Screen.Game(key.removePrefix("game:"))
 }
 
@@ -85,10 +90,12 @@ fun AppRoot() {
             onOpenTool = { stack.add(Screen.ToolDetail(it)) },
             onOpenGame = { stack.add(Screen.Game(it)) },
             onOpenSettings = { stack.add(Screen.Settings) },
+            onOpenEditor = { stack.add(Screen.Editor(null)) },
         )
         is Screen.Settings -> SettingsScreen(
             onOpenDesign = { stack.add(Screen.DesignDetail(it)) },
             onOpenTool = { stack.add(Screen.ToolDetail(it)) },
+            onOpenEditor = { stack.add(Screen.Editor(it.takeIf { id -> id != "new" })) },
         )
         is Screen.Onboarding -> OnboardingScreen(onDone = {
             Settings.setOnboardingDone(ctx)
@@ -102,8 +109,13 @@ fun AppRoot() {
         is Screen.ToolDetail -> ToolDetailScreen(
             id = s.id,
             onOpenDesign = { stack.add(Screen.DesignDetail(it)) },
+            onOpenEditor = { stack.add(Screen.Editor(it.takeIf { id -> id != "new" })) },
             onBack = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.Game -> GameScreen(id = s.id, onExit = { stack.removeAt(stack.lastIndex) })
+        is Screen.Editor -> EditorScreen(
+            glyphId = s.glyphId,
+            onBack = { stack.removeAt(stack.lastIndex) },
+        )
     }
 }
