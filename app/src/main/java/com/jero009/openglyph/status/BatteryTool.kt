@@ -67,5 +67,5 @@ fun wattageFrame(watts: Double, mA: Int, n: Int = 13): Frame {
 private fun widthOf(s: String) = s.sumOf { if (it == '.') 1 else 3 }
 
 private fun drawW(g: Grid, x0: Int, y0: Int) {
-    for (r in 0 until 5) for (c in 0 until 3) if ("101101101111101"[r * 3 + c] == '1') g.set(x0 + c, y0 + r)
+    for (r in 0 until 5) for (c in 0 until 3) if ("101101101101111"[r * 3 + c] == '1') g.set(x0 + c, y0 + r)
 }

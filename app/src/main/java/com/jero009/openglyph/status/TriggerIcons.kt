@@ -13,7 +13,9 @@ object TriggerIcons {
         val g = Grid(13)
         when (id) {
             "torch" -> {
-                row(g, 4, 8, 2); row(g, 5, 7, 3)
+                row(g, 5, 7, 1)
+                row(g, 3, 9, 2)
+                row(g, 4, 8, 3)
                 for (y in 4..8) row(g, 5, 7, y)
                 row(g, 4, 8, 9)
             }
@@ -34,10 +36,10 @@ object TriggerIcons {
                 arc(g, 6.0, 9.0, 3.2); arc(g, 6.0, 9.0, 5.4)
             }
             "bluetooth" -> {
-                line(g, 6, 3, 6, 10)
-                line(g, 6, 3, 8, 5)
-                line(g, 8, 5, 6, 7)
-                line(g, 8, 5, 6, 10)
+                line(g, 6, 2, 6, 11)
+                line(g, 6, 2, 9, 5)
+                line(g, 9, 5, 6, 8)
+                line(g, 9, 5, 6, 11)
             }
             "hotspot" -> {
                 g.set(6, 6); g.set(6, 7)
@@ -96,7 +98,7 @@ private fun line(g: Grid, x0: Int, y0: Int, x1: Int, y1: Int) {
 private fun arc(g: Grid, cx: Double, cy: Double, r: Double) {
     for (y in 0 until 13) for (x in 0 until 13) {
         val d = sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy))
-        if (abs(d - r) <= 0.55 && cy - y >= 0.45 * r) g.set(x, y)
+        if (abs(d - r) <= 0.55 && abs(x - cx) <= cy - y) g.set(x, y)
     }
 }
 

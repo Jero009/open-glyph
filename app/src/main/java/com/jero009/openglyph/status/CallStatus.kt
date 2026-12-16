@@ -86,8 +86,8 @@ fun ringing(t: Int, n: Int = 13): Frame {
         val d = sqrt((x - c) * (x - c) + (y - c) * (y - c))
         if (abs(d - r) <= 0.5) g.set(x, y)
     }
-    outlineRect(g, 4, 3, 8, 9)
-    g.set(6, 4); g.set(6, 8)
+    outlineRect(g, 4, 2, 8, 8)
+    g.set(6, 3); g.set(6, 7)
     return g.frame()
 }
 
