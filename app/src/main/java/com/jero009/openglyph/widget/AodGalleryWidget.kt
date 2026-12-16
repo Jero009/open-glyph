@@ -19,8 +19,17 @@ class AodGalleryWidget : AppWidgetProvider() {
     override fun onReceive(ctx: Context, intent: Intent) {
         super.onReceive(ctx, intent)
         when (intent.action) {
-            ACTION_PREV -> step(ctx, -1)
-            ACTION_NEXT -> step(ctx, 1)
+            ACTION_PREV, ACTION_NEXT -> {
+                // The receiver is exported: PREV/NEXT are only honoured when sent by this app
+                // (our own PendingIntent broadcasts carry this app's identity as the sender).
+                val sentFrom = intent.getSentFromPackage()
+                if (sentFrom != null) {
+                    if (sentFrom != ctx.packageName) return
+                } else if (intent.`package` != null && intent.`package` != ctx.packageName) {
+                    return
+                }
+                step(ctx, if (intent.action == ACTION_PREV) -1 else 1)
+            }
         }
     }
 
