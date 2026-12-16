@@ -15,6 +15,8 @@ object MatrixController {
     private var gmm: GlyphMatrixManager? = null
     private var ready = false
     private var armed: String? = null          // which frame API the session is armed for
+    private var appCtx: Context? = null
+    private var pendingPush: (() -> Unit)? = null   // frame to push once the rebuilt session is up
     val lines = mutableStateListOf<String>()          // UI log
     var live = mutableStateOf<Frame?>(null)           // last frame sent by the service, mirrored on screen
 
@@ -37,40 +39,55 @@ object MatrixController {
     /** Binds the Glyph service once. onReady fires after a successful register. Safe to call repeatedly. */
     fun connect(context: Context, onReady: (() -> Unit)? = null) {
         val dev = device() ?: run { log("unsupported device: ${Build.MODEL}"); return }
-        if (ready) { onReady?.invoke(); return }
+        if (appCtx == null) appCtx = context.applicationContext
+        if (ready && armed != null) { onReady?.invoke(); return }
+        pendingPush = onReady
         val m = GlyphMatrixManager.getInstance(context.applicationContext)
             ?: run { log("GlyphMatrixManager unavailable"); return }
         gmm = m
         m.init(object : GlyphMatrixManager.Callback {
             override fun onServiceConnected(name: ComponentName) {
                 ready = m.register(dev)
-                armed = null                       // fresh registration, re-arm on next push
+                armed = if (ready) "app" else null   // register() opens the app-mode session
                 log("service connected, register($dev)=$ready")
-                if (ready) onReady?.invoke()
+                pendingPush?.invoke(); pendingPush = null
             }
             override fun onServiceDisconnected(name: ComponentName) { ready = false; armed = null; log("service disconnected") }
         })
     }
 
-    /** One process owns one display slot: re-register to arm the session for the frame API we are about to use. */
-    private fun arm(mode: String) {
-        if (armed == mode || gmm == null) return
-        device()?.let { dev ->
-            runCatching { gmm?.register(dev) }
-                .onSuccess { armed = mode; log("armed $mode") }
-                .onFailure { log("arm $mode failed: $it") }
-        }
+    /**
+     * One process owns one display slot, and the first registration fixes its mode: toy frames
+     * (setMatrixFrame) and app frames (setAppMatrixFrame) cannot share one session. When a push
+     * needs the other mode, rebuild the session fresh in that mode, then push.
+     */
+    private fun arm(mode: String, push: () -> Unit) {
+        if (armed == mode && ready) { push(); return }
+        val ctx = appCtx ?: return
+        val dev = device() ?: return
+        pendingPush = push
+        runCatching { gmm?.unInit() }
+        val m = GlyphMatrixManager.getInstance(ctx) ?: return
+        gmm = m
+        ready = false
+        m.init(object : GlyphMatrixManager.Callback {
+            override fun onServiceConnected(name: ComponentName) {
+                ready = runCatching { m.register(dev) }.getOrDefault(false)
+                armed = if (ready) mode else null
+                log("re-armed $mode ready=$ready")
+                pendingPush?.invoke(); pendingPush = null
+            }
+            override fun onServiceDisconnected(name: ComponentName) { ready = false; log("service disconnected") }
+        })
     }
 
     fun showToy(f: Frame) {
-        arm("toy")
-        runCatching { gmm?.setMatrixFrame(f) }.onSuccess { log("toy setMatrixFrame ok") }.onFailure { log("toy setMatrixFrame failed: $it") }
+        arm("toy") { runCatching { gmm?.setMatrixFrame(f) }.onSuccess { log("toy setMatrixFrame ok") }.onFailure { log("toy setMatrixFrame failed: $it") } }
     }
 
     fun showApp(f: Frame) {
         live.value = f
-        arm("app")
-        runCatching { gmm?.setAppMatrixFrame(f) }.onFailure { log("setAppMatrixFrame failed: $it") }
+        arm("app") { runCatching { gmm?.setAppMatrixFrame(f) }.onFailure { log("setAppMatrixFrame failed: $it") } }
     }
 
     fun closeApp() {
