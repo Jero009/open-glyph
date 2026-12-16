@@ -64,12 +64,19 @@ private data class EditorDoc(val frames: List<Frame>, val current: Int) {
 
 private val FRAME_DURATIONS = listOf(100, 200, 500, 1000)
 
-/** v3 Glyph-Museum editor: brush + eraser with brightness, undo/redo, multi-frame animation preview. */
+/** v3 Glyph-Museum editor: brush + eraser with brightness, undo/redo, multi-frame animation preview.
+ *  With [stepBucket] (opened from the volume STEP ICONS rows) the document saves into the step icon
+ *  pack for that bucket: no name, no DESIGN/ICON choice - the bucket is the identity. */
 @Composable
-fun EditorScreen(glyphId: String?, onBack: () -> Unit) {
+fun EditorScreen(glyphId: String?, stepBucket: Int? = null, onBack: () -> Unit) {
     val ctx = LocalContext.current
-    val prefill = remember(glyphId) {
-        glyphId?.let { id -> Settings.customGlyphs(ctx).firstOrNull { it.id == id } }
+    val prefill = remember(glyphId, stepBucket) {
+        when {
+            stepBucket != null -> Settings.stepIcon(ctx, stepBucket)?.let {
+                com.jero009.openglyph.data.CustomGlyph("", "", listOf(it))
+            }
+            else -> glyphId?.let { id -> Settings.customGlyphs(ctx).firstOrNull { it.id == id } }
+        }
     }
     var doc by remember(glyphId) {
         mutableStateOf(EditorDoc(prefill?.frames?.map { it.copyOf() } ?: listOf(cleared()), 0))
@@ -77,12 +84,12 @@ fun EditorScreen(glyphId: String?, onBack: () -> Unit) {
     var durMs by remember(glyphId) { mutableIntStateOf(prefill?.frameDurMs ?: 200) }
     var tool by remember { mutableStateOf(EditorTool.BRUSH) }
     var brightness by remember { mutableIntStateOf(255) }
-    var undo by remember(glyphId) { mutableStateOf(emptyList<EditorDoc>()) }
-    var redo by remember(glyphId) { mutableStateOf(emptyList<EditorDoc>()) }
+    var undo by remember(glyphId, stepBucket) { mutableStateOf(emptyList<EditorDoc>()) }
+    var redo by remember(glyphId, stepBucket) { mutableStateOf(emptyList<EditorDoc>()) }
     var strokeOpen by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var saveOpen by remember { mutableStateOf(false) }
-    var name by remember(glyphId) { mutableStateOf(prefill?.name ?: "") }
+    var name by remember(glyphId, stepBucket) { mutableStateOf(prefill?.name ?: "") }
 
     fun push(next: EditorDoc) { undo = (undo + doc).takeLast(64); redo = emptyList(); doc = next }
 
@@ -124,7 +131,8 @@ fun EditorScreen(glyphId: String?, onBack: () -> Unit) {
     }
 
     fun save() {
-        Settings.addCustomGlyph(ctx, name.trim().ifEmpty { "glyph" }, doc.frames, durMs)
+        if (stepBucket != null) Settings.setStepIcon(ctx, stepBucket, doc.frame)
+        else Settings.addCustomGlyph(ctx, name.trim().ifEmpty { "glyph" }, doc.frames, durMs)
         Toast.makeText(ctx, R.string.ui_saved, Toast.LENGTH_SHORT).show()
         onBack()
     }
@@ -211,8 +219,9 @@ fun EditorScreen(glyphId: String?, onBack: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 MatrixView(doc.frame, 13, Modifier.height(80.dp).fillMaxWidth())
-                if (doc.frames.size > 1) Kicker("${doc.frames.size} × $durMs MS")
-                OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true,
+                if (stepBucket != null) Kicker(stringResource(R.string.editor_save_step, stepBucket))
+                else if (doc.frames.size > 1) Kicker("${doc.frames.size} × $durMs MS")
+                if (stepBucket == null) OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true,
                     placeholder = { Text(stringResource(R.string.settings_name_hint), color = Dim) },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = White, unfocusedTextColor = White, cursorColor = White,
@@ -220,7 +229,11 @@ fun EditorScreen(glyphId: String?, onBack: () -> Unit) {
             }
         },
         confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (stepBucket != null) {
+                TextButton(onClick = { saveOpen = false; save() }) {
+                    Text(stringResource(R.string.settings_save).uppercase(), color = White)
+                }
+            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { saveOpen = false; save() }) {
                     Text(stringResource(R.string.editor_save_design).uppercase(), color = White)
                 }

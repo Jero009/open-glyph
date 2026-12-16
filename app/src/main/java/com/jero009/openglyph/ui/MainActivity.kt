@@ -30,6 +30,9 @@ sealed class Screen {
 
     /** The matrix editor; glyphId null = draw new, otherwise edit a copy of that custom glyph. */
     data class Editor(val glyphId: String?) : Screen()
+
+    /** The matrix editor saving into the volume step icon pack for one bucket (v2.0.2). */
+    data class EditorStep(val bucket: Int) : Screen()
 }
 
 class MainActivity : ComponentActivity() {
@@ -64,6 +67,7 @@ private fun screenKey(s: Screen): String = when (s) {
     is Screen.ToolDetail -> "tool:" + s.id
     is Screen.Game -> "game:" + s.id
     is Screen.Editor -> "editor:" + (s.glyphId ?: "new")
+    is Screen.EditorStep -> "editor:step:" + s.bucket
 }
 
 private fun screenFor(key: String): Screen = when {
@@ -72,8 +76,17 @@ private fun screenFor(key: String): Screen = when {
     key == "onboarding" -> Screen.Onboarding
     key.startsWith("design:") -> Screen.DesignDetail(key.removePrefix("design:"))
     key.startsWith("tool:") -> Screen.ToolDetail(key.removePrefix("tool:"))
+    key.startsWith("editor:step:") -> Screen.EditorStep(key.removePrefix("editor:step:").toIntOrNull() ?: 0)
     key.startsWith("editor:") -> Screen.Editor(key.removePrefix("editor:").takeIf { it != "new" })
     else -> Screen.Game(key.removePrefix("game:"))
+}
+
+/** Editor destination from a tool's DRAW NEW / step-icon row: "step:<bucket>" -> step pack editor,
+ *  "new" -> blank editor, anything else -> editing a copy of that custom glyph. */
+private fun editorScreenFor(key: String): Screen = when {
+    key.startsWith("step:") -> Screen.EditorStep(key.removePrefix("step:").toIntOrNull() ?: 0)
+    key == "new" -> Screen.Editor(null)
+    else -> Screen.Editor(key)
 }
 
 @Composable
@@ -109,12 +122,17 @@ fun AppRoot() {
         is Screen.ToolDetail -> ToolDetailScreen(
             id = s.id,
             onOpenDesign = { stack.add(Screen.DesignDetail(it)) },
-            onOpenEditor = { stack.add(Screen.Editor(it.takeIf { id -> id != "new" })) },
+            onOpenEditor = { stack.add(editorScreenFor(it)) },
             onBack = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.Game -> GameScreen(id = s.id, onExit = { stack.removeAt(stack.lastIndex) })
         is Screen.Editor -> EditorScreen(
             glyphId = s.glyphId,
+            onBack = { stack.removeAt(stack.lastIndex) },
+        )
+        is Screen.EditorStep -> EditorScreen(
+            glyphId = null,
+            stepBucket = s.bucket,
             onBack = { stack.removeAt(stack.lastIndex) },
         )
     }

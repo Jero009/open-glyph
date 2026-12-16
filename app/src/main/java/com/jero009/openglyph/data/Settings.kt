@@ -52,10 +52,49 @@ object Settings {
     fun volumeSeconds(ctx: Context): Int = p(ctx).getInt("volume_seconds", 2)
     fun setVolumeSeconds(ctx: Context, s: Int) = p(ctx).edit().putInt("volume_seconds", s.coerceIn(1, 5)).apply()
 
-    /** Custom glyph per volume bucket (0..100 in steps of 10, 11 buckets); "" = the default level indicator. */
+    /** Custom glyph per volume bucket (0..100 in steps of 10, 11 buckets); "" = the default level indicator.
+     *  v2.0.1 legacy keys - read only by [stepIcon]'s one-time migration, never written by the UI any more. */
     fun volumeStepGlyphId(ctx: Context, bucket: Int): String = p(ctx).getString("volume_step_${bucket.coerceIn(0, 100)}", "")!!
     fun setVolumeStepGlyphId(ctx: Context, bucket: Int, glyphId: String) =
         p(ctx).edit().putString("volume_step_${bucket.coerceIn(0, 100)}", glyphId).apply()
+
+    // ---- v2.0.2 step icon pack: stepicon_<bucket> holds the 169-value frame hex-encoded (2 chars per
+    // dot, same field format as the v3 animated glyph store). Dedicated storage: step icons never enter
+    // the shared custom glyph store, so CUSTOM STYLES / ALWAYS ON / trigger pickers stay clean.
+
+    internal fun stepIconKey(bucket: Int) = "stepicon_${bucket.coerceIn(0, 100)}"
+
+    /** The pack glyph for a volume bucket, or null (plain level indicator). First read of a bucket
+     *  still carrying a v2.0.1 legacy glyph id migrates its bits into the pack. */
+    fun stepIcon(ctx: Context, bucket: Int): Frame? {
+        val b = bucket.coerceIn(0, 100)
+        p(ctx).getString(stepIconKey(b), null)?.let { return decodeStepIcon(it) }
+        val legacyId = volumeStepGlyphId(ctx, b)
+        if (legacyId.isEmpty()) return null
+        val migrated = migrateStepIcons(mapOf(b to legacyId), p(ctx).getString(CUSTOMS, "")!!)[b] ?: return null
+        p(ctx).edit().putString(stepIconKey(b), hexOf(migrated)).apply()
+        return migrated
+    }
+
+    /** Saves (overwrites) the pack glyph for a bucket; the bucket is the identity, no name involved. */
+    fun setStepIcon(ctx: Context, bucket: Int, frame: Frame) =
+        p(ctx).edit().putString(stepIconKey(bucket), hexOf(frame)).apply()
+
+    /** Removes the pack glyph for a bucket; the built-in level indicator shows again. */
+    fun clearStepIcon(ctx: Context, bucket: Int) = p(ctx).edit().remove(stepIconKey(bucket)).apply()
+
+    /** Pure (JVM tested): a stored step-icon field -> frame; null unless it is a full 169-dot hex field. */
+    internal fun decodeStepIcon(hex: String): Frame? =
+        if (hex.length == 2 * 13 * 13 && hex.all { it in "0123456789abcdefABCDEF" }) frameOfHex(hex.lowercase()) else null
+
+    /** Pure (JVM tested): legacy volume_step_<bucket> glyph ids -> pack frames. Only ids that still
+     *  exist in the shared store migrate; empty or unknown ids are skipped, buckets are coerced to 0..100. */
+    internal fun migrateStepIcons(legacy: Map<Int, String>, store: String): Map<Int, Frame> {
+        val glyphs = decodeGlyphStore(store)
+        return legacy.mapNotNull { (bucket, id) ->
+            if (id.isEmpty()) null else glyphs.firstOrNull { it.id == id }?.let { bucket.coerceIn(0, 100) to it.frame }
+        }.toMap()
+    }
 
     /** Download progress style; Ring is the default. */
     fun downloadStyle(ctx: Context): VolumeStyle =

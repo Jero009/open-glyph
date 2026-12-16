@@ -33,11 +33,16 @@ object VolumeIndicator {
                 val max = context.getSystemService(AudioManager::class.java)?.getStreamMaxVolume(type) ?: 0
                 if (value < 0 || max <= 0) return
                 val glyphs = Settings.customGlyphs(context)
-                val stepId = Settings.volumeStepGlyphId(context, volumeBucket(value, max))
-                val step = if (stepId.isEmpty()) null else glyphs.firstOrNull { it.id == stepId }?.frame
                 val raw = Settings.volumeStyleRaw(context)
-                val (style, base) = resolveVolumeStyle(raw, customStyleGlyphId(raw)?.let { id -> glyphs.firstOrNull { it.id == id }?.frame })
-                AppMode.flash(volumeFrame(style, value, max, step = base ?: step), Settings.volumeSeconds(context) * 1000L)
+                val bucket = volumeBucket(value, max)
+                if (raw == STEPS_VOLUME_STYLE) {
+                    // STEPS: the bucket's pack glyph beside the BAR level dots; empty bucket -> plain BAR
+                    AppMode.flash(stepsVolumeFrame(Settings.stepIcon(context, bucket), value, max),
+                        Settings.volumeSeconds(context) * 1000L)
+                } else {
+                    val (style, base) = resolveVolumeStyle(raw, customStyleGlyphId(raw)?.let { id -> glyphs.firstOrNull { it.id == id }?.frame })
+                    AppMode.flash(volumeFrame(style, value, max, step = base), Settings.volumeSeconds(context) * 1000L)
+                }
                 if (!logged) { logged = true; MatrixController.log("volume indicator active") }
             }
         }
@@ -53,6 +58,9 @@ object VolumeIndicator {
 
 /** Prefix marking a volume style backed by a saved custom glyph; the rest is the glyph id. */
 const val CUSTOM_STYLE_PREFIX = "custom:"
+
+/** The volume style rendered from the step icon pack (v2.0.2), stored raw in volume_style. */
+const val STEPS_VOLUME_STYLE = "steps"
 
 /** The stored style string for a custom indicator built from the glyph [glyphId]. */
 fun customStyleKey(glyphId: String): String = "$CUSTOM_STYLE_PREFIX$glyphId"
@@ -79,7 +87,7 @@ fun volumeBucket(level: Int, max: Int): Int {
 }
 
 /** Pure frame for a volume level (0..max) in the configured style; level 0 is a single dim centre dot.
- *  With a `step` glyph (the bucket's custom icon), the glyph renders beside the level dots; dots win where both are lit. */
+ *  With a `step` glyph, the glyph renders beside the level dots; dots win where both are lit. */
 fun volumeFrame(style: VolumeStyle, level: Int, max: Int, n: Int = 13, step: Frame? = null): Frame {
     val base = levelFrame(style, level, max, n)
     if (step == null) return base
@@ -88,6 +96,12 @@ fun volumeFrame(style: VolumeStyle, level: Int, max: Int, n: Int = 13, step: Fra
     for (i in 0 until n * n) if (base[i] > 0) g.set(i % n, i / n, base[i])
     return g.frame()
 }
+
+/** Pure (JVM tested): the STEPS style frame — the bucket glyph from the step pack composited with
+ *  the built-in BAR level dots (the existing composite renderer). A null glyph (bucket without a
+ *  saved icon) falls back to plain BAR for that render. */
+fun stepsVolumeFrame(stepIcon: Frame?, level: Int, max: Int, n: Int = 13): Frame =
+    volumeFrame(VolumeStyle.BAR, level, max, n, step = stepIcon)
 
 private fun levelFrame(style: VolumeStyle, level: Int, max: Int, n: Int): Frame {
     val g = Grid(n)
