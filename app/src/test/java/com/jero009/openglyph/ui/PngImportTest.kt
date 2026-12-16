@@ -20,6 +20,16 @@ class PngImportTest {
     }
 
     @Test
+    fun `sampleSize keeps the decoded pixel area bounded regardless of aspect ratio`() {
+        assertEquals(1, PngImport.sampleSize(104, 104))            // exactly at the area cap
+        assertEquals(2, PngImport.sampleSize(105, 105))            // just above it
+        assertEquals(4, PngImport.sampleSize(300, 300))
+        assertEquals(64, PngImport.sampleSize(4000, 4000))
+        // extreme aspect ratio: area is what matters, not the min side (old rule left this at s=1)
+        assertEquals(128, PngImport.sampleSize(200_000, 500))
+    }
+
+    @Test
     fun `threshold keeps lit pixels inside the circle only`() {
         val px = IntArray(n * n) { if (inCircle(n, it % n, it / n)) argbWhite else 0 }
         val f = PngImport.threshold(px)
