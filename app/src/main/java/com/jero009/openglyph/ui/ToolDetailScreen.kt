@@ -218,6 +218,9 @@ private fun VolumeControls(ctx: Context, onOpenEditor: (String) -> Unit) {
             style = if (i == 3) STEPS_VOLUME_STYLE else VolumeStyle.entries[i].name
             Settings.setVolumeStyle(ctx, style)
         }
+        // v2.1 packs: the chips row manages packs; the STEP ICONS picker below edits the active pack
+        Kicker(stringResource(R.string.pack_kicker))
+        PackChipsRow(ctx)
         Kicker(stringResource(R.string.tool_custom_styles))
         if (customs.isEmpty()) Text(stringResource(R.string.tool_custom_styles_empty),
             style = MaterialTheme.typography.bodySmall, color = Dim)
@@ -249,8 +252,9 @@ private fun VolumeControls(ctx: Context, onOpenEditor: (String) -> Unit) {
     if (stepsOpen) StepIconsPicker(ctx, onOpenEditor) { stepsOpen = false }
 }
 
-/** STEP ICONS: one row per volume bucket (0..100 step 10). Preview comes from the step icon pack;
- *  a row opens the editor at "step:<bucket>" (saving overwrites that bucket), reset clears the pack slot. */
+/** STEP ICONS: one row per volume bucket (0..160 step 10) of the ACTIVE pack. Preview comes from the
+ *  active pack; a row opens the editor at "step:<bucket>" (saving overwrites that bucket), reset
+ *  clears the pack slot. */
 @Composable
 private fun StepIconsPicker(ctx: Context, onOpenEditor: (String) -> Unit, onClose: () -> Unit) {
     var refresh by remember { mutableIntStateOf(0) }
@@ -262,15 +266,8 @@ private fun StepIconsPicker(ctx: Context, onOpenEditor: (String) -> Unit, onClos
                 Text(stringResource(R.string.tool_step_icons_hint),
                     style = MaterialTheme.typography.bodySmall, color = Dim)
                 (0..160 step 10).forEach { bucket ->
-                    val icon = remember(bucket, refresh) { Settings.stepIcon(ctx, bucket) }
-                    NtRow(onClick = { onOpenEditor("step:$bucket"); onClose() }) {
-                        MatrixView(icon, 13, Modifier.size(24.dp))
-                        MainLabel(bucket.toString(),
-                            stringResource(if (icon == null) R.string.tool_icon_auto else R.string.settings_edit))
-                        TextButton(onClick = { Settings.clearStepIcon(ctx, bucket); refresh++ }) {
-                            Text(stringResource(R.string.tool_icon_reset).uppercase(), color = Dim)
-                        }
-                    }
+                    StepIconRow(ctx, bucket, refresh, onOpenEditor = { onOpenEditor(it); onClose() },
+                        onReset = { Settings.clearStepIcon(ctx, bucket); refresh++ })
                 }
             }
         },

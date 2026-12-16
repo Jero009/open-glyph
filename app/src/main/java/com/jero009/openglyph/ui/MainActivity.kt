@@ -33,6 +33,9 @@ sealed class Screen {
 
     /** The matrix editor saving into the volume step icon pack for one bucket (v2.0.2). */
     data class EditorStep(val bucket: Int) : Screen()
+
+    /** The volume pack manager (v2.1): pack chips + the active pack's step icons. */
+    data object Packs : Screen()
 }
 
 class MainActivity : ComponentActivity() {
@@ -63,6 +66,7 @@ private fun screenKey(s: Screen): String = when (s) {
     Screen.Gallery -> "gallery"
     Screen.Settings -> "settings"
     Screen.Onboarding -> "onboarding"
+    Screen.Packs -> "packs"
     is Screen.DesignDetail -> "design:" + s.id
     is Screen.ToolDetail -> "tool:" + s.id
     is Screen.Game -> "game:" + s.id
@@ -74,6 +78,7 @@ private fun screenFor(key: String): Screen = when {
     key == "gallery" -> Screen.Gallery
     key == "settings" -> Screen.Settings
     key == "onboarding" -> Screen.Onboarding
+    key == "packs" -> Screen.Packs
     key.startsWith("design:") -> Screen.DesignDetail(key.removePrefix("design:"))
     key.startsWith("tool:") -> Screen.ToolDetail(key.removePrefix("tool:"))
     key.startsWith("editor:step:") -> Screen.EditorStep(key.removePrefix("editor:step:").toIntOrNull() ?: 0)
@@ -133,6 +138,10 @@ fun AppRoot() {
         is Screen.EditorStep -> EditorScreen(
             glyphId = null,
             stepBucket = s.bucket,
+            onBack = { stack.removeAt(stack.lastIndex) },
+        )
+        is Screen.Packs -> PackManagerScreen(
+            onOpenEditor = { stack.add(editorScreenFor(it)) },
             onBack = { stack.removeAt(stack.lastIndex) },
         )
     }

@@ -91,6 +91,15 @@
     <string name="tool_custom_styles">Custom styles</string>
     <string name="tool_custom_styles_empty">No custom glyphs yet - draw one and it becomes a volume indicator.</string>
 
+    <!-- v2.1 volume packs -->
+    <string name="packs_title">Volume packs</string>
+    <string name="pack_kicker">Pack</string>
+    <string name="pack_new">New pack</string>
+    <string name="pack_name_hint">Pack name</string>
+    <string name="pack_delete">Delete pack</string>
+    <string name="pack_delete_confirm">Delete "%1$s"? Its drawn step glyphs are removed. The active pack cannot be deleted.</string>
+    <string name="pack_note">Each pack holds its own step glyphs. Switching packs changes what the STEPS volume style draws.</string>
+
     <!-- Settings -->
     <string name="settings_title">Settings</string>
     <string name="settings_brightness">Brightness</string>
