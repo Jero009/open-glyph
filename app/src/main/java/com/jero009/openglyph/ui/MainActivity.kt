@@ -18,7 +18,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.games.GameScreen
-import com.jero009.openglyph.matrix.MatrixController
 
 /** Hand-rolled navigation: one activity, a sealed screen and a back stack list. */
 sealed class Screen {
@@ -42,7 +41,8 @@ class MainActivity : ComponentActivity() {
             != PackageManager.PERMISSION_GRANTED) {
             notificationsPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        MatrixController.connect(this)
+        // The app screen holds NO glyph connection: the toy owns it while the AOD shows, and
+        // every tool/game connects on demand. A standing app-side session suppresses toy frames.
         setContent { OpenGlyphTheme { AppRoot() } }
     }
 }
