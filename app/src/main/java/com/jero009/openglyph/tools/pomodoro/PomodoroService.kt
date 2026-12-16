@@ -36,6 +36,7 @@ class PomodoroService : Service() {
 
     private val loop = object : Runnable {
         override fun run() {
+            if (!logic.running) { looping = false; return }   // paused: no ticking, no prefs/notification churn
             ticks++
             val ended = logic.tick(1)
             save()
@@ -81,6 +82,10 @@ class PomodoroService : Service() {
             ACTION_PAUSE -> {
                 if (logic.running) logic.pause() else logic.start()
                 save(); notifyProgress()
+                if (logic.running && !looping) {
+                    looping = true
+                    handler.post(loop)
+                }
                 return START_STICKY
             }
         }
