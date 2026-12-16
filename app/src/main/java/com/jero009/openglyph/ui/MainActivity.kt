@@ -119,11 +119,9 @@ fun AppRoot() {
     when (val s = stack.last()) {
         is Screen.Home -> HomeScreen(
             onOpenDesign = { stack.add(Screen.DesignDetail(it)) },
-            onOpenGallery = { stack.add(Screen.Gallery) },
-            onOpenTool = { stack.add(Screen.ToolDetail(it)) },
-            onOpenGame = { stack.add(Screen.Game(it)) },
-            onOpenEditor = { stack.add(Screen.Editor(null)) },
-            onOpenPacks = { stack.add(Screen.Packs) },
+            onOpenAod = { stack.add(Screen.Gallery) },
+            onOpenTools = { stack.add(Screen.Tools) },
+            onOpenToys = { stack.add(Screen.Toys) },
             onOpenSettings = { stack.add(Screen.Settings) },
         )
         is Screen.Gallery -> GalleryScreen(

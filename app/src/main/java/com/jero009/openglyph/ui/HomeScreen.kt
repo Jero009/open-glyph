@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,29 +38,23 @@ import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.Grid
 import com.jero009.openglyph.matrix.MatrixController
 import com.jero009.openglyph.matrix.inCircle
+import com.jero009.openglyph.tools.Tools
 
-/** The v2.1-alpha2 home ("stacked together"): header + hero phone with the live matrix, then
- *  five kicker sections of compact cards - full-width banners and 2-column grids. */
+/** The v2.2-alpha2 home ("three big panels"): header + hero phone with the live matrix, then
+ *  exactly three full-width panels - AOD, TOOLS, TOYS - each opening its own page. */
 @Composable
 fun HomeScreen(
     onOpenDesign: (String) -> Unit,
-    onOpenGallery: () -> Unit,
-    onOpenTool: (String) -> Unit,
-    onOpenGame: (String) -> Unit,
-    onOpenEditor: () -> Unit,
-    onOpenPacks: () -> Unit,
+    onOpenAod: () -> Unit,
+    onOpenTools: () -> Unit,
+    onOpenToys: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val design = remember { Designs.resolve(ctx, Settings.aodDesignId(ctx)) ?: Designs.all.first() }
-    val packName = remember {
-        val active = Settings.volumeActivePackId(ctx)
-        Settings.volumePacks(ctx).firstOrNull { it.id == active }?.name ?: "—"
-    }
-    val packSteps = remember { Settings.volumePackStepCount(ctx, Settings.volumeActivePackId(ctx)) }
+    val toolsOn = remember { Tools.all.count { Settings.toolEnabled(ctx, it.id) } }
 
-    Column(Modifier.fillMaxSize().background(Black).verticalScroll(rememberScrollState())
-        .padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().background(Black).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(24.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
@@ -78,58 +70,32 @@ fun HomeScreen(
         HeroPhone(design, Modifier.fillMaxWidth().height(300.dp)) {
             onOpenDesign(design.id)
         }
+        Spacer(Modifier.height(20.dp))
 
-        HomeSections.all.forEach { s ->
-            SectionHeader(stringResource(s.section.labelRes))
-            when (s.section) {
-                HomeSection.ALWAYSON -> BigCard(
-                    icon = homeSectionIcon(HomeSection.ALWAYSON),
-                    title = nameOf(design, ctx),
-                    sub = stringResource(R.string.home_alwayson_sub),
-                    onClick = onOpenGallery,
-                    trailing = { DesignPreview(design, 40.dp) })
-                HomeSection.TOOLS -> CardGrid(s.cards) { id ->
-                    val tool = HomeSections.tool(id)!!
-                    GridCard(homeToolIcon(id), stringResource(tool.nameRes),
-                        stringResource(tool.summaryRes), Modifier.weight(1f)) { onOpenTool(id) }
-                }
-                HomeSection.TOYS -> CardGrid(s.cards) { id ->
-                    val game = HomeSections.game(id)!!
-                    GridCard(homeGameIcon(id), stringResource(game.nameRes),
-                        stringResource(game.summaryRes), Modifier.weight(1f)) { onOpenGame(id) }
-                }
-                HomeSection.CREATE -> {
-                    BigCard(homeSectionIcon(HomeSection.CREATE),
-                        title = stringResource(R.string.home_create_draw),
-                        sub = stringResource(R.string.home_create_sub), onClick = onOpenEditor)
-                    Spacer(Modifier.height(12.dp))
-                    GhostButton(stringResource(R.string.home_create_step_packs), onOpenPacks,
-                        Modifier.fillMaxWidth())
-                }
-                HomeSection.PACKS -> BigCard(homeSectionIcon(HomeSection.PACKS),
-                    title = packName,
-                    sub = stringResource(R.string.home_packs_sub, packSteps), onClick = onOpenPacks)
-            }
-        }
+        BigCard(homeSectionIcon(HomeSection.AOD),
+            title = stringResource(R.string.home_panel_aod),
+            sub = nameOf(design, ctx),
+            onClick = onOpenAod,
+            trailing = { DesignPreview(design, 40.dp) })
+        Spacer(Modifier.height(12.dp))
+        BigCard(homeSectionIcon(HomeSection.TOOLS),
+            title = stringResource(R.string.home_panel_tools),
+            sub = stringResource(R.string.home_panel_tools_sub, toolsOn, HomeSections.toolCount),
+            onClick = onOpenTools)
+        Spacer(Modifier.height(12.dp))
+        BigCard(homeSectionIcon(HomeSection.TOYS),
+            title = stringResource(R.string.home_panel_toys),
+            sub = stringResource(R.string.home_panel_toys_sub, HomeSections.gameCount),
+            onClick = onOpenToys)
         Spacer(Modifier.height(24.dp))
     }
 }
 
-/** Kicker label of a home section. */
-private val HomeSection.labelRes: Int
-    get() = when (this) {
-        HomeSection.ALWAYSON -> R.string.gallery_section_designs
-        HomeSection.TOOLS -> R.string.gallery_section_tools
-        HomeSection.TOYS -> R.string.gallery_section_games
-        HomeSection.CREATE -> R.string.home_section_create
-        HomeSection.PACKS -> R.string.home_section_packs
-    }
-
 /** Full-width banner card (NtCard-style, 24 dp corners): dot icon left, title + one-line sub,
  *  optional trailing slot; tap opens the page. */
 @Composable
-private fun BigCard(icon: Frame, title: String, sub: String, onClick: () -> Unit,
-                    trailing: (@Composable () -> Unit)? = null) {
+internal fun BigCard(icon: Frame, title: String, sub: String, onClick: () -> Unit,
+                     trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().background(Surface, BigCardShape)
         .clickable(onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -148,8 +114,8 @@ private fun BigCard(icon: Frame, title: String, sub: String, onClick: () -> Unit
 
 /** Compact grid tile: dot icon top-left, title + one-line sub, 12 dp inner rhythm. */
 @Composable
-private fun GridCard(icon: Frame, title: String, sub: String, modifier: Modifier = Modifier,
-                     onClick: () -> Unit) {
+internal fun GridCard(icon: Frame, title: String, sub: String, modifier: Modifier = Modifier,
+                      onClick: () -> Unit) {
     Column(modifier.heightIn(min = 112.dp).background(Surface, BigCardShape)
         .clickable(onClick = onClick).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -165,7 +131,7 @@ private fun GridCard(icon: Frame, title: String, sub: String, modifier: Modifier
 
 /** 2-column grid of compact tiles: chunked rows, 12 dp gaps; an odd tail keeps its half width. */
 @Composable
-private fun CardGrid(cards: List<HomeCard>, tile: @Composable RowScope.(String) -> Unit) {
+internal fun CardGrid(cards: List<HomeCard>, tile: @Composable RowScope.(String) -> Unit) {
     cards.chunked(2).forEach { rowCards ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             rowCards.forEach { tile(it.id) }
@@ -202,9 +168,6 @@ private fun HeroPhone(design: Design, modifier: Modifier = Modifier, onOpen: () 
     }
 }
 
-/** Home sections (the card order). */
-internal enum class HomeSection { ALWAYSON, TOOLS, TOYS, CREATE, PACKS }
-
 /** The visible-circle boundary pixels of an n*n grid (dot icons). */
 private fun ringPixels(n: Int): List<Pair<Int, Int>> = buildList {
     for (y in 0 until n) for (x in 0 until n) if (inCircle(n, x, y)) {
@@ -213,10 +176,10 @@ private fun ringPixels(n: Int): List<Pair<Int, Int>> = buildList {
     }
 }
 
-/** Pure (JVM tested): the 5x5 dot icon of a home section card. */
+/** Pure (JVM tested): the 5x5 dot icon of a home panel. */
 internal fun homeSectionIcon(section: HomeSection): Frame = Grid(5).apply {
     when (section) {
-        HomeSection.ALWAYSON -> ringPixels(5).forEach { (x, y) -> set(x, y) }
+        HomeSection.AOD -> ringPixels(5).forEach { (x, y) -> set(x, y) }
         HomeSection.TOOLS -> {
             for (y in 0..4) set(2, y)
             for (x in 0..4) set(x, 2)
@@ -225,16 +188,20 @@ internal fun homeSectionIcon(section: HomeSection): Frame = Grid(5).apply {
             set(1, 1); set(3, 1)                       // eyes
             set(1, 3); set(2, 3); set(3, 3)            // mouth
         }
-        HomeSection.CREATE -> {
-            set(0, 3); set(1, 2); set(2, 1); set(3, 0)   // pencil diagonal
-            set(1, 3)                                     // heel
-        }
-        HomeSection.PACKS -> {
-            set(1, 3); set(1, 4)
-            set(2, 2); set(2, 3); set(2, 4)
-            set(3, 1); set(3, 2); set(3, 3); set(3, 4)
-        }
     }
+}.frame()
+
+/** Pure (JVM tested): the pencil of the draw-new card (the CREATE entry, folded into the AOD page). */
+internal fun homeDrawIcon(): Frame = Grid(5).apply {
+    set(0, 3); set(1, 2); set(2, 1); set(3, 0)   // pencil diagonal
+    set(1, 3)                                     // heel
+}.frame()
+
+/** Pure (JVM tested): the bar chart of the volume packs banner (bottom of the TOOLS page). */
+internal fun homePacksIcon(): Frame = Grid(5).apply {
+    set(1, 3); set(1, 4)
+    set(2, 2); set(2, 3); set(2, 4)
+    set(3, 1); set(3, 2); set(3, 3); set(3, 4)
 }.frame()
 
 /** Pure (JVM tested): the little gear in the header pill: ring + centre dot. */

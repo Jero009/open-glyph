@@ -101,12 +101,16 @@
     <string name="pack_note">Each pack holds its own step glyphs. Switching packs changes what the STEPS volume style draws.</string>
 
     <!-- v2.1 home -->
+    <!-- v2.2 home: three big panels, one page each -->
+    <string name="home_panel_aod">AOD</string>
+    <string name="home_panel_tools">Tools</string>
+    <string name="home_panel_toys">Toys</string>
+    <string name="home_panel_tools_sub">%1$d of %2$d on</string>
+    <string name="home_panel_toys_sub">%1$d games</string>
     <string name="home_title">Open Glyph</string>
     <string name="home_section_create">Create</string>
     <string name="home_section_packs">Volume packs</string>
-    <string name="home_alwayson_sub">On the Glyph when the screen is off</string>
     <string name="home_create_draw">Draw new glyph</string>
-    <string name="home_create_step_packs">Step packs</string>
     <string name="home_create_sub">New glyphs save into your design gallery</string>
     <string name="home_packs_sub">%1$d steps drawn</string>
     <string name="create_note">Drawings save into your design gallery; volume steps live in the packs.</string>
