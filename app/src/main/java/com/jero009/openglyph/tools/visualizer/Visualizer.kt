@@ -102,3 +102,61 @@ fun customFrame(frames: List<Frame>, level: Int, n: Int = 13): Frame? {
         if (v > 0) maxOf(CUSTOM_PULSE_FLOOR, v * lv / 255) else 0
     }
 }
+
+// ---- v2.3.1 no-mic mode: synthetic frames driven by the media session, not the audio ----
+
+/** Brightness period of the no-mic single-frame pulse (one sine cycle, floor..full). */
+const val NO_MIC_PULSE_MS = 600L
+
+/** Frame duration fallback for cycling a multi-frame glyph without a stored duration. */
+const val NO_MIC_DEFAULT_FRAME_MS = 250L
+
+/** Peak band level of the synthetic playback envelope: lively but gentle (never full-white). */
+const val NO_MIC_SYNTHETIC_MAX = 150
+
+/** Static band level while paused: built-ins show a dim idle instead of going fully dark. */
+const val NO_MIC_PAUSED_LEVEL = 48
+
+/**
+ * Gentle synthetic band envelope for no-mic playback: [VIS_BANDS] sine bands, each at a slightly
+ * different rate and phase so the pattern breathes without matching the actual audio. Pure and
+ * deterministic in [tick] (frames at [fps]); every level stays within [max].
+ */
+fun syntheticLevels(tick: Int, fps: Int = 15, max: Int = NO_MIC_SYNTHETIC_MAX): IntArray =
+    IntArray(VIS_BANDS) { i ->
+        val s = 0.5 - 0.5 * cos(2.0 * PI * tick / fps * (1.0 + 0.13 * i) + i * 0.9)
+        (s * max).roundToInt().coerceIn(0, 255)
+    }
+
+/** The paused band pattern for built-in styles: constant dim levels, never animating. */
+fun syntheticPausedLevels(level: Int = NO_MIC_PAUSED_LEVEL): IntArray =
+    IntArray(VIS_BANDS) { level.coerceIn(0, 255) }
+
+/** Frame index at [elapsedMs] for a multi-frame glyph cycling at [frameDurMs] (no-mic playback). */
+fun noMicFrameIndex(count: Int, elapsedMs: Long, frameDurMs: Long = NO_MIC_DEFAULT_FRAME_MS): Int =
+    if (count <= 1) 0
+    else (elapsedMs.coerceAtLeast(0) / frameDurMs.coerceAtLeast(1) % count).toInt()
+
+/** Brightness [CUSTOM_PULSE_FLOOR]..255 of the no-mic single-frame pulse: one sine over [periodMs]. */
+fun noMicPulseLevel(elapsedMs: Long, periodMs: Long = NO_MIC_PULSE_MS): Int {
+    val s = 0.5 - 0.5 * cos(2.0 * PI * elapsedMs.coerceAtLeast(0) / periodMs.coerceAtLeast(1))
+    return (CUSTOM_PULSE_FLOOR + (255 - CUSTOM_PULSE_FLOOR) * s).roundToInt().coerceIn(0, 255)
+}
+
+/**
+ * The "custom" style without a mic: a multi-frame glyph cycles at its own [frameDurMs] (250 ms
+ * default); a single-frame glyph pulses brightness over [NO_MIC_PULSE_MS]. Paused ([playing]
+ * false) -> static frame at level 0. Null when [frames] is empty (deleted glyph -> caller idles).
+ */
+fun customNoMicFrame(
+    frames: List<Frame>, elapsedMs: Long, frameDurMs: Long = NO_MIC_DEFAULT_FRAME_MS,
+    playing: Boolean = true, n: Int = 13,
+): Frame? {
+    if (frames.isEmpty()) return null
+    if (!playing) return customFrame(frames, 0, n)
+    return if (frames.size > 1) {
+        frames[noMicFrameIndex(frames.size, elapsedMs, frameDurMs)].let { if (it.size == n * n) it else IntArray(n * n) }.copyOf()
+    } else {
+        customFrame(frames, noMicPulseLevel(elapsedMs), n)
+    }
+}
