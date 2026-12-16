@@ -84,7 +84,9 @@
         </receiver>
         <!-- /wp:status -->
         <!-- wp:media -->
-        <service android:name=".tools.visualizer.VisualizerService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />
+        <service android:name=".tools.visualizer.VisualizerService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone|specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Renders music visualizer frames on the Glyph Matrix (no-mic mode)" />
+        </service>
         <service android:name=".tools.pomodoro.PomodoroService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Renders Pomodoro frames on the Glyph Matrix" />
         </service>

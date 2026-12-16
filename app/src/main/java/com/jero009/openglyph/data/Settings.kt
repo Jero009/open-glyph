@@ -279,6 +279,11 @@ object Settings {
     fun musicIncludeApps(ctx: Context): Set<String> = p(ctx).getStringSet("music_include_apps", emptySet())!!
     fun setMusicIncludeApps(ctx: Context, apps: Set<String>) = p(ctx).edit().putStringSet("music_include_apps", apps).apply()
 
+    /** v2.3.1 no-mic mode: the visualizer never captures audio (no RECORD_AUDIO use, no mic
+     *  indicator); frames follow the media session synthetically. Default false = capture. */
+    fun musicNoMic(ctx: Context): Boolean = p(ctx).getBoolean("music_no_mic", false)
+    fun setMusicNoMic(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("music_no_mic", on).apply()
+
     /** Pomodoro end sound, 1..7. */
     fun pomodoroSound(ctx: Context): Int = p(ctx).getInt("pomodoro_sound", 1).coerceIn(1, 7)
     fun setPomodoroSound(ctx: Context, n: Int) = p(ctx).edit().putInt("pomodoro_sound", n.coerceIn(1, 7)).apply()
