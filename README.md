@@ -1,13 +1,12 @@
 # Open Glyph
 
-Free, open source Glyph Matrix toys and tools for the Nothing Phone (4a) Pro.
-Open Glyph recreates the Glyph Toybox feature set for Nothing's round 13x13
-Glyph Matrix: always-on designs, status glyphs, tools, arcade games and home
-screen widgets. MIT licensed, no ads, no purchases, no account, and no
-INTERNET permission — the app never touches the network, has no analytics,
-and captures audio only while the visualizer is running. English and
-Slovenian (slovenščina) UI. Phone (3) support (25x25, Glyph Button) is
-planned after 1.0.
+Free, open source Glyph Matrix toys and tools for the Nothing Phone (4a) Pro,
+version 1.0. Open Glyph recreates the Glyph Toybox feature set for Nothing's
+round 13x13 Glyph Matrix: always-on designs, status glyphs, tools, arcade
+games and home screen widgets. MIT licensed, no ads, no purchases, no
+account, and no INTERNET permission — the app never touches the network, has
+no analytics, and captures audio only while the visualizer is running.
+English UI. Phone (3) support (25x25, Glyph Button) is planned after 1.0.
 
 Not affiliated with, endorsed by, or connected to Nothing Technology Ltd.
 "Nothing" and "Glyph" are trademarks of Nothing Technology Limited.
@@ -96,19 +95,33 @@ before publishing the release post.
 |---|---|---|---|---|
 | `docs/screenshots/gallery.png` | `docs/screenshots/design.png` | `docs/screenshots/tool.png` | `docs/screenshots/game.png` | `docs/screenshots/widget.png` |
 
-## Install
+## Install (adb debug build)
 
-- **Release APK (recommended, verified on the (4a) Pro):** download the
-  signed APK from [GitHub Releases](https://github.com/Jero009/open-glyph/releases)
-  and install it directly on the phone (docs/spikes.md, spike S9).
-- **adb:** enable USB debugging, then
-  `adb install -r app/build/outputs/apk/release/app-release.apk`
-  (or the debug APK from `app/build/outputs/apk/debug/`).
-- **Glyph debug flag** if your build hides third-party toys:
-  `adb shell settings put global nt_glyph_interface_debug_enable 1`
-  (auto-off after 48 hours; re-run when needed).
-- Then pick the toy: Settings > Glyph Interface > Flip to Glyph >
-  Always-on Glyph Toy > "Open Glyph".
+1. Enable USB debugging on the phone (Settings > About phone > tap Build
+   number 7 times, then Settings > System > Developer options > USB
+   debugging).
+2. Build or grab a debug APK (see *Build from source* below); the debug APK
+   lands at `app/build/outputs/apk/debug/app-debug.apk`.
+3. Install over USB or wireless debugging:
+
+   ```
+   adb install -r app/build/outputs/apk/debug/app-debug.apk
+   ```
+
+4. If your Nothing build hides third-party toys, flip the debug flag
+   (auto-off after 48 hours; re-run when needed):
+
+   ```
+   adb shell settings put global nt_glyph_interface_debug_enable 1
+   ```
+
+5. Pick the toy: Settings > Glyph Interface > Flip to Glyph >
+   Always-on Glyph Toy > "Open Glyph".
+
+A signed release APK (`app/build/outputs/apk/release/app-release.apk`) is
+built the same way when `keystore/keystore.properties` exists; releases are
+published on
+[GitHub Releases](https://github.com/Jero009/open-glyph/releases).
 
 ## Build from source
 
@@ -120,8 +133,10 @@ scripts/fetch-sdk.sh        # downloads Nothing's Glyph Matrix SDK 2.0 AAR, veri
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-Unit tests are pure JVM (JUnit 4) and run without a device; frame tests also
-dump PPM previews to `build/reports/frames/` for visual review.
+`scripts/fetch-sdk.sh` writes the SDK to `app/libs/` (gitignored): the AAR
+is never committed to this repo. Unit tests are pure JVM (JUnit 4) and run
+without a device; frame tests also dump PPM previews to
+`build/reports/frames/` for visual review.
 
 ## Licence and redistribution
 

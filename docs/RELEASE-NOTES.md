@@ -25,7 +25,7 @@ Signed APK on GitHub Releases; install it directly on the phone (spike S9).
   AOD Gallery (3x1).
 - **Custom glyphs:** import any PNG; auto-crop, threshold and clip to the
   round 13x13 window; usable as design, trigger icon and widget motif.
-- **Slovenian:** the whole UI is translated (system language: slovenščina).
+- **English UI:** English-only strings in 1.0 (no translations; decision Q8).
 - **Nothing OS style UI:** dark theme, Geist/Geist Mono/Doto fonts (OFL),
   onboarding, gallery that works on any Android 14+ device as a simulator.
 
