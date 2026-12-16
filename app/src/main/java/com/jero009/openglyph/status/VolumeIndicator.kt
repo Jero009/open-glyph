@@ -36,8 +36,9 @@ object VolumeIndicator {
                 val raw = Settings.volumeStyleRaw(context)
                 val bucket = volumeBucket(value, max)
                 if (raw == STEPS_VOLUME_STYLE) {
-                    // STEPS: the bucket's pack glyph beside the BAR level dots; empty bucket -> plain BAR
-                    AppMode.flash(stepsVolumeFrame(Settings.stepIcon(context, bucket), value, max),
+                    // STEPS: the drawn glyph for the nearest bucket at or below the current volume
+                    // (falling back upward, then to plain BAR when the pack is empty) + BAR level dots
+                    AppMode.flash(stepsVolumeFrame(Settings.nearestStepIcon(context, bucket), value, max),
                         Settings.volumeSeconds(context) * 1000L)
                 } else {
                     val (style, base) = resolveVolumeStyle(raw, customStyleGlyphId(raw)?.let { id -> glyphs.firstOrNull { it.id == id }?.frame })

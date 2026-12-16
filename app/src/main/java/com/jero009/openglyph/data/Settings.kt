@@ -83,6 +83,23 @@ object Settings {
     /** Removes the pack glyph for a bucket; the built-in level indicator shows again. */
     fun clearStepIcon(ctx: Context, bucket: Int) = p(ctx).edit().remove(stepIconKey(bucket)).apply()
 
+    /** All drawn pack glyphs: bucket -> frame (migrating legacy ids on the way). */
+    fun stepPack(ctx: Context): Map<Int, Frame> =
+        (0..100 step 10).associateWith { stepIcon(ctx, it) }.filterValues { it != null }.mapValues { it.value!! }
+
+    /** The drawn glyph for the nearest bucket at or below [bucket] (then nearest above); null when the pack is empty. */
+    fun nearestStepIcon(ctx: Context, bucket: Int): Frame? {
+        val pack = stepPack(ctx)
+        val b = nearestBucket(pack.keys, bucket) ?: return null
+        return pack[b]
+    }
+
+    /** Pure (JVM tested): nearest drawn bucket at or below [bucket], else the lowest drawn one. */
+    internal fun nearestBucket(packKeys: Collection<Int>, bucket: Int): Int? {
+        if (packKeys.isEmpty()) return null
+        return packKeys.filter { it <= bucket }.maxOrNull() ?: packKeys.minOrNull()
+    }
+
     /** Pure (JVM tested): a stored step-icon field -> frame; null unless it is a full 169-dot hex field. */
     internal fun decodeStepIcon(hex: String): Frame? =
         if (hex.length == 2 * 13 * 13 && hex.all { it in "0123456789abcdefABCDEF" }) frameOfHex(hex.lowercase()) else null

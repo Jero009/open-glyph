@@ -104,4 +104,29 @@ class StepIconPackTest {
         assertNotEquals(first, second)
         assertEquals(SHADED.toList(), Settings.decodeStepIcon(second)!!.toList())
     }
+
+// ---- nearest-bucket fallback (what STEPS uses for volumes between drawn steps) ----
+
+    @Test fun nearestBucket_picksTheDrawnBucketAtOrBelowTheLevel() {
+        val pack = listOf(10, 20, 50)
+        assertEquals(20, Settings.nearestBucket(pack, 20))
+        assertEquals(20, Settings.nearestBucket(pack, 29))
+        assertEquals(10, Settings.nearestBucket(pack, 19))
+        assertEquals(50, Settings.nearestBucket(pack, 100))
+    }
+
+    @Test fun nearestBucket_fallsBackUpward_thenNullOnEmptyPack() {
+        val pack = listOf(50, 60)
+        assertEquals(50, Settings.nearestBucket(pack, 20))
+        assertNull(Settings.nearestBucket(emptyList(), 40))
+    }
+
+    @Test fun stepIconHex_roundTripsBrightnessLevels() {
+        // a frame with mixed intensities must survive encode/decode bit-exact
+        val frame = IntArray(169) { i -> when (i % 3) { 0 -> 255; 1 -> 120; else -> 60 } }
+        val hex = com.jero009.openglyph.matrix.hexOf(frame)
+        val back = Settings.decodeStepIcon(hex)!!
+        assertEquals(frame.toList(), back.toList())
+        assertEquals(120, back[1]); assertEquals(60, back[2]); assertEquals(255, back[0])
+    }
 }

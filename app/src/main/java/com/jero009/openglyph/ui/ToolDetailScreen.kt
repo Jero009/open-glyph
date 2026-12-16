@@ -258,13 +258,13 @@ private fun StepIconsPicker(ctx: Context, onOpenEditor: (String) -> Unit, onClos
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.tool_step_icons), color = White) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(stringResource(R.string.tool_step_icons_hint),
                     style = MaterialTheme.typography.bodySmall, color = Dim)
                 (0..100 step 10).forEach { bucket ->
                     val icon = remember(bucket, refresh) { Settings.stepIcon(ctx, bucket) }
                     NtRow(onClick = { onOpenEditor("step:$bucket"); onClose() }) {
-                        MatrixView(icon, 13, Modifier.size(32.dp))
+                        MatrixView(icon, 13, Modifier.size(24.dp))
                         MainLabel(bucket.toString(),
                             stringResource(if (icon == null) R.string.tool_icon_auto else R.string.settings_edit))
                         TextButton(onClick = { Settings.clearStepIcon(ctx, bucket); refresh++ }) {
