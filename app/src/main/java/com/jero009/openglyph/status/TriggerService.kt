@@ -64,6 +64,11 @@ class TriggerService : Service() {
             VolumeIndicator.start(this)
             handler.post(renderLoop); handler.post(secondLoop); handler.post(voiceLoop)
         }
+        // Nothing needs the matrix (e.g. START_STICKY restart after all tools were disabled): do not idle forever.
+        if (!Settings.anyToolEnabled(this) && !AppMode.holdsActive()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         return START_STICKY
     }
 
