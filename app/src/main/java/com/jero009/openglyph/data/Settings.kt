@@ -58,30 +58,163 @@ object Settings {
     fun setVolumeStepGlyphId(ctx: Context, bucket: Int, glyphId: String) =
         p(ctx).edit().putString("volume_step_${bucket.coerceIn(0, 100)}", glyphId).apply()
 
-    // ---- v2.0.2 step icon pack: stepicon_<bucket> holds the 169-value frame hex-encoded (2 chars per
-    // dot, same field format as the v3 animated glyph store). Dedicated storage: step icons never enter
-    // the shared custom glyph store, so CUSTOM STYLES / ALWAYS ON / trigger pickers stay clean.
+    // ---- v2.0.2 step icon pack, v2.1 packs: stepicon_<pack>_<bucket> holds the 169-value frame
+    // hex-encoded (2 chars per dot, same field format as the v3 animated glyph store). Dedicated
+    // storage: step icons never enter the shared custom glyph store, so CUSTOM STYLES / ALWAYS ON /
+    // trigger pickers stay clean. The pack registry lives in volume_packs (lines "id|name", id =
+    // sanitized name), the active pack id in volume_active_pack.
 
-    internal fun stepIconKey(bucket: Int) = "stepicon_${bucket.coerceIn(0, 160)}"
+    /** One named set of volume step glyphs. */
+    data class VolumePack(val id: String, val name: String)
 
-    /** The pack glyph for a volume bucket, or null (plain level indicator). First read of a bucket
-     *  still carrying a v2.0.1 legacy glyph id migrates its bits into the pack. */
+    private const val PACKS = "volume_packs"
+    private const val ACTIVE_PACK = "volume_active_pack"
+    internal const val DEFAULT_PACK_ID = "Default"
+
+    /** Names cannot break the pipe-separated registry format: no '|', no line breaks, trimmed, at most 24 chars. */
+    internal fun sanitizePackName(name: String): String = name.replace(Regex("[|\r\n]"), "").trim().take(24)
+
+    /** Pure store ops (JVM tested): registry lines "id|name"; corrupt lines are skipped. */
+    internal fun decodePacks(store: String): List<VolumePack> = store.split('\n').filter { it.contains('|') }
+        .mapNotNull { line ->
+            val parts = line.split('|')
+            val id = parts.getOrNull(0) ?: ""
+            val name = parts.getOrNull(1) ?: ""
+            if (id.isEmpty() || name.isEmpty()) null else VolumePack(id, name)
+        }
+
+    internal fun encodePacks(packs: List<VolumePack>): String = packs.joinToString("\n") { "${it.id}|${it.name}" }
+
+    /** Pure (JVM tested): the desired id, or the first free "id_2", "id_3", ... variant. */
+    internal fun uniquePackId(existing: Collection<String>, desired: String): String {
+        if (desired !in existing) return desired
+        var n = 2
+        while ("${desired}_$n" in existing) n++
+        return "${desired}_$n"
+    }
+
+    /** Pure (JVM tested): appends a pack under a unique sanitized id; null when the name sanitizes away. */
+    internal fun createPackOp(store: String, name: String): Pair<String, VolumePack>? {
+        val safe = sanitizePackName(name)
+        if (safe.isEmpty()) return null
+        val packs = decodePacks(store)
+        val pack = VolumePack(uniquePackId(packs.map { it.id }, safe), safe)
+        val body = encodePacks(packs)
+        return Pair(if (body.isEmpty()) encodePacks(listOf(pack)) else "$body\n${encodePacks(listOf(pack))}", pack)
+    }
+
+    /** Pure (JVM tested): removes a pack; when it was the active one the first remaining pack becomes
+     *  active (null when none is left). Deleting a non-active pack keeps the active pack. */
+    internal fun deletePackOp(store: String, id: String, active: String): Pair<String, String?> {
+        val kept = decodePacks(store).filter { it.id != id }
+        val newActive = when {
+            id != active -> active
+            kept.isEmpty() -> null
+            else -> kept.first().id
+        }
+        return Pair(encodePacks(kept), newActive)
+    }
+
+    /** The step icon key of one bucket inside a pack; bucket coerced to 0..160. */
+    internal fun packStepIconKey(packId: String, bucket: Int) = "stepicon_${packId}_${bucket.coerceIn(0, 160)}"
+
+    /** Pure (JVM tested): "stepicon_40" is a v2.0 global key -> (null, 40); "stepicon_<pack>_<n>" ->
+     *  (pack, bucket); not a step icon key -> null. The bucket is always the last numeric segment. */
+    internal fun parseStepIconKey(key: String): Pair<String?, Int>? {
+        if (!key.startsWith("stepicon_")) return null
+        val rest = key.removePrefix("stepicon_")
+        val bucket = rest.substringAfterLast('_').toIntOrNull() ?: return null
+        val pack = rest.substringBeforeLast('_', "")
+        return if (pack.isEmpty()) null to bucket else pack to bucket
+    }
+
+    /** Pure (JVM tested): the first-read bootstrap — the v2.0 global stepicon_<bucket> keys become the
+     *  "Default" pack. Returns the fresh registry store plus the key moves to apply (old -> new). */
+    internal fun bootstrapPackMigration(all: Map<String, *>): Pair<String, List<Pair<String, String>>> {
+        val moves = all.keys.mapNotNull { key ->
+            val parsed = parseStepIconKey(key) ?: return@mapNotNull null
+            if (parsed.first != null) return@mapNotNull null   // already a pack-scoped key
+            key to packStepIconKey(DEFAULT_PACK_ID, parsed.second)
+        }
+        return Pair(encodePacks(listOf(VolumePack(DEFAULT_PACK_ID, DEFAULT_PACK_ID))), moves)
+    }
+
+    /** Creates the registry + active pack on first read and folds the global stepicon keys into "Default". */
+    private fun ensurePacks(ctx: Context) {
+        if (p(ctx).getString(PACKS, null) != null) return
+        val snapshot = p(ctx).all
+        val (store, moves) = bootstrapPackMigration(snapshot)
+        p(ctx).edit().apply {
+            putString(PACKS, store)
+            putString(ACTIVE_PACK, DEFAULT_PACK_ID)
+            moves.forEach { (from, to) -> (snapshot[from] as? String)?.let { v -> putString(to, v); remove(from) } }
+        }.apply()
+    }
+
+    /** Every saved pack, in registry order (bootstrapping the "Default" pack on first read). */
+    fun volumePacks(ctx: Context): List<VolumePack> { ensurePacks(ctx); return decodePacks(p(ctx).getString(PACKS, "")!!) }
+
+    /** The active pack id; falls back to the first pack when the stored id is gone (deleted store). */
+    fun volumeActivePackId(ctx: Context): String {
+        val packs = volumePacks(ctx)
+        if (packs.isEmpty()) return ""
+        val stored = p(ctx).getString(ACTIVE_PACK, null)
+        val id = stored?.takeIf { s -> packs.any { it.id == s } } ?: packs.first().id
+        if (id != stored) p(ctx).edit().putString(ACTIVE_PACK, id).apply()
+        return id
+    }
+
+    fun setVolumeActivePack(ctx: Context, id: String) { ensurePacks(ctx); p(ctx).edit().putString(ACTIVE_PACK, id).apply() }
+
+    /** Creates a pack from a display name (unique sanitized id) and activates it; null on an empty name. */
+    fun createVolumePack(ctx: Context, name: String): String? {
+        ensurePacks(ctx)
+        val (store, pack) = createPackOp(p(ctx).getString(PACKS, "")!!, name) ?: return null
+        p(ctx).edit().putString(PACKS, store).putString(ACTIVE_PACK, pack.id).apply()
+        return pack.id
+    }
+
+    /** Deletes a pack and its step icons; the last remaining pack cannot go. When the deleted pack was
+     *  active, the first remaining pack becomes active (fallback). */
+    fun deleteVolumePack(ctx: Context, id: String) {
+        ensurePacks(ctx)
+        val packs = decodePacks(p(ctx).getString(PACKS, "")!!)
+        if (packs.size <= 1) return
+        val active = volumeActivePackId(ctx)
+        val (store, newActive) = deletePackOp(p(ctx).getString(PACKS, "")!!, id, active)
+        p(ctx).edit().apply {
+            putString(PACKS, store)
+            newActive?.let { putString(ACTIVE_PACK, it) } ?: remove(ACTIVE_PACK)
+            p(ctx).all.keys.filter { parseStepIconKey(it)?.first == id }.forEach { remove(it) }
+        }.apply()
+    }
+
+    /** How many buckets of a pack carry a drawn glyph (home card subtitle). */
+    fun volumePackStepCount(ctx: Context, packId: String): Int =
+        p(ctx).all.keys.count { parseStepIconKey(it)?.first == packId }
+
+    /** The pack glyph for a volume bucket in the ACTIVE pack, or null (plain level indicator). Buckets
+     *  still carrying a v2.0.1 legacy glyph id migrate their bits into the active pack. */
     fun stepIcon(ctx: Context, bucket: Int): Frame? {
         val b = bucket.coerceIn(0, 160)
-        p(ctx).getString(stepIconKey(b), null)?.let { return decodeStepIcon(it) }
+        val key = packStepIconKey(volumeActivePackId(ctx), b)
+        p(ctx).getString(key, null)?.let { return decodeStepIcon(it) }
         val legacyId = volumeStepGlyphId(ctx, b)
         if (legacyId.isEmpty()) return null
         val migrated = migrateStepIcons(mapOf(b to legacyId), p(ctx).getString(CUSTOMS, "")!!)[b] ?: return null
-        p(ctx).edit().putString(stepIconKey(b), hexOf(migrated)).apply()
+        p(ctx).edit().putString(key, hexOf(migrated)).apply()
         return migrated
     }
 
-    /** Saves (overwrites) the pack glyph for a bucket; the bucket is the identity, no name involved. */
-    fun setStepIcon(ctx: Context, bucket: Int, frame: Frame) =
-        p(ctx).edit().putString(stepIconKey(bucket), hexOf(frame)).apply()
+    /** Saves (overwrites) the active pack's glyph for a bucket; the bucket is the identity, no name involved. */
+    fun setStepIcon(ctx: Context, bucket: Int, frame: Frame) {
+        p(ctx).edit().putString(packStepIconKey(volumeActivePackId(ctx), bucket), hexOf(frame)).apply()
+    }
 
-    /** Removes the pack glyph for a bucket; the built-in level indicator shows again. */
-    fun clearStepIcon(ctx: Context, bucket: Int) = p(ctx).edit().remove(stepIconKey(bucket)).apply()
+    /** Removes the active pack's glyph for a bucket; the built-in level indicator shows again. */
+    fun clearStepIcon(ctx: Context, bucket: Int) {
+        p(ctx).edit().remove(packStepIconKey(volumeActivePackId(ctx), bucket)).apply()
+    }
 
     /** The drawn glyph of the nearest other bucket, to prefill a new step icon as a template. */
     fun stepTemplate(ctx: Context, bucket: Int): Frame? {
