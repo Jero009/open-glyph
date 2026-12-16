@@ -83,6 +83,15 @@ object Settings {
     /** Removes the pack glyph for a bucket; the built-in level indicator shows again. */
     fun clearStepIcon(ctx: Context, bucket: Int) = p(ctx).edit().remove(stepIconKey(bucket)).apply()
 
+    /** The drawn glyph of the nearest other bucket, to prefill a new step icon as a template. */
+    fun stepTemplate(ctx: Context, bucket: Int): Frame? {
+        val pack = stepPack(ctx)
+        val below = pack.keys.filter { it < bucket }.maxOrNull()
+        val above = pack.keys.filter { it > bucket }.minOrNull()
+        val b = below ?: above ?: return null
+        return pack[b]
+    }
+
     /** All drawn pack glyphs: bucket -> frame (migrating legacy ids on the way). */
     fun stepPack(ctx: Context): Map<Int, Frame> =
         (0..160 step 10).associateWith { stepIcon(ctx, it) }.filterValues { it != null }.mapValues { it.value!! }

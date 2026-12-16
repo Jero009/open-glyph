@@ -72,8 +72,8 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, onBack: () -> Unit) 
     val ctx = LocalContext.current
     val prefill = remember(glyphId, stepBucket) {
         when {
-            // step buckets start BLANK: the bucket is the identity, nothing to inherit
-            stepBucket != null -> Settings.stepIcon(ctx, stepBucket)?.let {
+            // step buckets: your saved drawing, or the nearest drawn step as a template to extend
+            stepBucket != null -> (Settings.stepIcon(ctx, stepBucket) ?: Settings.stepTemplate(ctx, stepBucket))?.let {
                 com.jero009.openglyph.data.CustomGlyph("", "", listOf(it))
             }
             else -> glyphId?.let { id -> Settings.customGlyphs(ctx).firstOrNull { it.id == id } }
