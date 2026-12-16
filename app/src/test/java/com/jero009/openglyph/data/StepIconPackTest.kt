@@ -63,12 +63,12 @@ class StepIconPackTest {
 
     // ---- keys ----
 
-    @Test fun stepIconKey_isStepiconBucket_coercedInto0to100() {
-        assertEquals("stepicon_0", Settings.stepIconKey(0))
-        assertEquals("stepicon_40", Settings.stepIconKey(40))
-        assertEquals("stepicon_100", Settings.stepIconKey(100))
-        assertEquals("stepicon_0", Settings.stepIconKey(-10))
-        assertEquals("stepicon_110", Settings.stepIconKey(110))
+    @Test fun packStepIconKey_isStepiconPackBucket_coercedInto0to160() {
+        assertEquals("stepicon_Default_0", Settings.packStepIconKey("Default", 0))
+        assertEquals("stepicon_Default_40", Settings.packStepIconKey("Default", 40))
+        assertEquals("stepicon_Default_160", Settings.packStepIconKey("Default", 160))
+        assertEquals("stepicon_Default_0", Settings.packStepIconKey("Default", -10))
+        assertEquals("stepicon_Default_160", Settings.packStepIconKey("Default", 170))
     }
 
     // ---- legacy migration: volume_step_<bucket> glyph-id keys -> pack frames ----

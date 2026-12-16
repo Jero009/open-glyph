@@ -91,6 +91,26 @@
     <string name="tool_custom_styles">Custom styles</string>
     <string name="tool_custom_styles_empty">No custom glyphs yet - draw one and it becomes a volume indicator.</string>
 
+    <!-- v2.1 volume packs -->
+    <string name="packs_title">Volume packs</string>
+    <string name="pack_kicker">Pack</string>
+    <string name="pack_new">New pack</string>
+    <string name="pack_name_hint">Pack name</string>
+    <string name="pack_delete">Delete pack</string>
+    <string name="pack_delete_confirm">Delete "%1$s"? Its drawn step glyphs are removed. The active pack cannot be deleted.</string>
+    <string name="pack_note">Each pack holds its own step glyphs. Switching packs changes what the STEPS volume style draws.</string>
+
+    <!-- v2.1 home -->
+    <string name="home_title">Open Glyph</string>
+    <string name="home_section_create">Create</string>
+    <string name="home_section_packs">Volume packs</string>
+    <string name="home_alwayson_sub">Current: %1$s</string>
+    <string name="home_tools_sub">%1$d of %2$d enabled</string>
+    <string name="home_toys_sub">%1$d games on the matrix</string>
+    <string name="home_create_sub">Draw new glyphs and step packs</string>
+    <string name="home_packs_sub">%1$s · %2$d steps drawn</string>
+    <string name="create_note">Drawings save into your design gallery; volume steps live in the packs.</string>
+
     <!-- Settings -->
     <string name="settings_title">Settings</string>
     <string name="settings_brightness">Brightness</string>

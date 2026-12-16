@@ -21,6 +21,7 @@ import com.jero009.openglyph.games.GameScreen
 
 /** Hand-rolled navigation: one activity, a sealed screen and a back stack list. */
 sealed class Screen {
+    data object Home : Screen()
     data object Gallery : Screen()
     data object Settings : Screen()
     data object Onboarding : Screen()
@@ -33,6 +34,14 @@ sealed class Screen {
 
     /** The matrix editor saving into the volume step icon pack for one bucket (v2.0.2). */
     data class EditorStep(val bucket: Int) : Screen()
+
+    /** The volume pack manager (v2.1): pack chips + the active pack's step icons. */
+    data object Packs : Screen()
+
+    /** The v2.1 home pages behind the section cards. */
+    data object Tools : Screen()
+    data object Toys : Screen()
+    data object Create : Screen()
 }
 
 class MainActivity : ComponentActivity() {
@@ -60,9 +69,14 @@ private val screenSaver = listSaver<SnapshotStateList<Screen>, String>(
 )
 
 private fun screenKey(s: Screen): String = when (s) {
+    Screen.Home -> "home"
     Screen.Gallery -> "gallery"
     Screen.Settings -> "settings"
     Screen.Onboarding -> "onboarding"
+    Screen.Packs -> "packs"
+    Screen.Tools -> "tools"
+    Screen.Toys -> "toys"
+    Screen.Create -> "create"
     is Screen.DesignDetail -> "design:" + s.id
     is Screen.ToolDetail -> "tool:" + s.id
     is Screen.Game -> "game:" + s.id
@@ -71,9 +85,14 @@ private fun screenKey(s: Screen): String = when (s) {
 }
 
 private fun screenFor(key: String): Screen = when {
+    key == "home" -> Screen.Home
     key == "gallery" -> Screen.Gallery
     key == "settings" -> Screen.Settings
     key == "onboarding" -> Screen.Onboarding
+    key == "packs" -> Screen.Packs
+    key == "tools" -> Screen.Tools
+    key == "toys" -> Screen.Toys
+    key == "create" -> Screen.Create
     key.startsWith("design:") -> Screen.DesignDetail(key.removePrefix("design:"))
     key.startsWith("tool:") -> Screen.ToolDetail(key.removePrefix("tool:"))
     key.startsWith("editor:step:") -> Screen.EditorStep(key.removePrefix("editor:step:").toIntOrNull() ?: 0)
@@ -92,18 +111,24 @@ private fun editorScreenFor(key: String): Screen = when {
 @Composable
 fun AppRoot() {
     val ctx = LocalContext.current
-    val start = remember { if (Settings.onboardingDone(ctx)) Screen.Gallery else Screen.Onboarding }
+    val start = remember { if (Settings.onboardingDone(ctx)) Screen.Home else Screen.Onboarding }
     val stack = rememberSaveable(saver = screenSaver) { mutableStateListOf(start) }
 
     BackHandler(enabled = stack.size > 1) { stack.removeAt(stack.lastIndex) }
 
     when (val s = stack.last()) {
+        is Screen.Home -> HomeScreen(
+            onOpenDesign = { stack.add(Screen.DesignDetail(it)) },
+            onOpenGallery = { stack.add(Screen.Gallery) },
+            onOpenTools = { stack.add(Screen.Tools) },
+            onOpenToys = { stack.add(Screen.Toys) },
+            onOpenCreate = { stack.add(Screen.Create) },
+            onOpenPacks = { stack.add(Screen.Packs) },
+            onOpenSettings = { stack.add(Screen.Settings) },
+        )
         is Screen.Gallery -> GalleryScreen(
             onOpenDesign = { stack.add(Screen.DesignDetail(it)) },
-            onOpenTool = { stack.add(Screen.ToolDetail(it)) },
-            onOpenGame = { stack.add(Screen.Game(it)) },
-            onOpenSettings = { stack.add(Screen.Settings) },
-            onOpenEditor = { stack.add(Screen.Editor(null)) },
+            onBack = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.Settings -> SettingsScreen(
             onOpenDesign = { stack.add(Screen.DesignDetail(it)) },
@@ -112,7 +137,7 @@ fun AppRoot() {
         )
         is Screen.Onboarding -> OnboardingScreen(onDone = {
             Settings.setOnboardingDone(ctx)
-            stack.clear(); stack.add(Screen.Gallery)
+            stack.clear(); stack.add(Screen.Home)
         })
         is Screen.DesignDetail -> DesignDetailScreen(
             id = s.id,
@@ -133,6 +158,23 @@ fun AppRoot() {
         is Screen.EditorStep -> EditorScreen(
             glyphId = null,
             stepBucket = s.bucket,
+            onBack = { stack.removeAt(stack.lastIndex) },
+        )
+        is Screen.Packs -> PackManagerScreen(
+            onOpenEditor = { stack.add(editorScreenFor(it)) },
+            onBack = { stack.removeAt(stack.lastIndex) },
+        )
+        is Screen.Tools -> ToolsScreen(
+            onOpenTool = { stack.add(Screen.ToolDetail(it)) },
+            onBack = { stack.removeAt(stack.lastIndex) },
+        )
+        is Screen.Toys -> ToysScreen(
+            onOpenGame = { stack.add(Screen.Game(it)) },
+            onBack = { stack.removeAt(stack.lastIndex) },
+        )
+        is Screen.Create -> CreateScreen(
+            onOpenEditor = { stack.add(Screen.Editor(null)) },
+            onOpenPacks = { stack.add(Screen.Packs) },
             onBack = { stack.removeAt(stack.lastIndex) },
         )
     }
