@@ -32,9 +32,12 @@ object VolumeIndicator {
                 val value = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1)
                 val max = context.getSystemService(AudioManager::class.java)?.getStreamMaxVolume(type) ?: 0
                 if (value < 0 || max <= 0) return
+                val glyphs = Settings.customGlyphs(context)
                 val stepId = Settings.volumeStepGlyphId(context, volumeBucket(value, max))
-                val step = if (stepId.isEmpty()) null else Settings.customGlyphs(context).firstOrNull { it.id == stepId }?.frame
-                AppMode.flash(volumeFrame(Settings.volumeStyle(context), value, max, step = step), Settings.volumeSeconds(context) * 1000L)
+                val step = if (stepId.isEmpty()) null else glyphs.firstOrNull { it.id == stepId }?.frame
+                val raw = Settings.volumeStyleRaw(context)
+                val (style, base) = resolveVolumeStyle(raw, customStyleGlyphId(raw)?.let { id -> glyphs.firstOrNull { it.id == id }?.frame })
+                AppMode.flash(volumeFrame(style, value, max, step = base ?: step), Settings.volumeSeconds(context) * 1000L)
                 if (!logged) { logged = true; MatrixController.log("volume indicator active") }
             }
         }
@@ -46,6 +49,26 @@ object VolumeIndicator {
         receiver?.let { runCatching { ctx.unregisterReceiver(it) } }
         receiver = null
     }
+}
+
+/** Prefix marking a volume style backed by a saved custom glyph; the rest is the glyph id. */
+const val CUSTOM_STYLE_PREFIX = "custom:"
+
+/** The stored style string for a custom indicator built from the glyph [glyphId]. */
+fun customStyleKey(glyphId: String): String = "$CUSTOM_STYLE_PREFIX$glyphId"
+
+/** Pure (JVM tested): the glyph id inside a "custom:<glyphId>" style string, null for built-in styles. */
+internal fun customStyleGlyphId(raw: String): String? =
+    if (raw.length > CUSTOM_STYLE_PREFIX.length && raw.startsWith(CUSTOM_STYLE_PREFIX))
+        raw.removePrefix(CUSTOM_STYLE_PREFIX)
+    else null
+
+/** Pure resolution (JVM tested): "custom:<glyphId>" renders the glyph composited with the level dots
+ *  (the BAR dot row, same composite renderer as the step icons); a deleted glyph falls back to plain BAR.
+ *  Built-in style names pass through, unknown strings fall back to BAR. */
+fun resolveVolumeStyle(raw: String, custom: Frame?): Pair<VolumeStyle, Frame?> {
+    if (customStyleGlyphId(raw) != null) return VolumeStyle.BAR to custom
+    return (VolumeStyle.entries.firstOrNull { it.name == raw } ?: VolumeStyle.BAR) to null
 }
 
 /** Volume 0..100 in steps of 10 (11 buckets 0, 10, ... 100); clamped, max <= 0 maps to bucket 0. */

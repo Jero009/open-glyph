@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +52,7 @@ import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.status.StatusTools
 import com.jero009.openglyph.status.TriggerIcons
 import com.jero009.openglyph.status.TriggerService
+import com.jero009.openglyph.status.customStyleKey
 import com.jero009.openglyph.tools.Tool
 import com.jero009.openglyph.tools.Tools
 import com.jero009.openglyph.tools.pomodoro.PomodoroService
@@ -100,10 +103,11 @@ fun ToolDetailScreen(id: String, onOpenDesign: (String) -> Unit, onOpenEditor: (
 @Composable
 private fun TriggersControls(ctx: Context, onOpenEditor: (String) -> Unit) {
     var expanded by remember { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
     SectionHeader(stringResource(R.string.tool_triggers))
     TriggerIcons.ids.forEach { tid ->
         val open = expanded == tid
-        val mode = Settings.triggerMode(ctx, tid)
+        val mode = if (tid == "torch") TriggerMode.HOLD else Settings.triggerMode(ctx, tid)
         val icon = Settings.triggerIcon(ctx, tid)
         NtRow(onClick = { expanded = if (open) null else tid }) {
             MatrixView(TriggerIcons.resolve(ctx, tid), 13, Modifier.size(32.dp))
@@ -114,7 +118,7 @@ private fun TriggersControls(ctx: Context, onOpenEditor: (String) -> Unit) {
                    else Settings.customGlyphs(ctx).firstOrNull { it.id == icon }?.name ?: stringResource(R.string.tool_icon_auto)))
             Kicker(if (open) "-" else "+", color = White)
         }
-        if (open) TriggerControls(ctx, tid, onOpenEditor)
+        if (open) TriggerControls(ctx, tid, onOpenEditor, onChanged = { refresh++ })
     }
 }
 
@@ -134,17 +138,22 @@ private fun triggerName(tid: String): String = when (tid) {
 }
 
 @Composable
-private fun TriggerControls(ctx: Context, tid: String, onOpenEditor: (String) -> Unit) {
+private fun TriggerControls(ctx: Context, tid: String, onOpenEditor: (String) -> Unit, onChanged: () -> Unit) {
     val customs = Settings.customGlyphs(ctx)
     var pickerOpen by remember { mutableStateOf(false) }
-    val mode = Settings.triggerMode(ctx, tid)
-    val icon = Settings.triggerIcon(ctx, tid)
+    var mode by remember { mutableStateOf(Settings.triggerMode(ctx, tid)) }
+    var icon by remember { mutableStateOf(Settings.triggerIcon(ctx, tid)) }
+    var invert by remember { mutableStateOf(Settings.triggerInvert(ctx, tid)) }
 
     NtCard {
-        Kicker(stringResource(R.string.tool_mode))
-        Segmented(listOf(stringResource(R.string.tool_mode_flash), stringResource(R.string.tool_mode_hold)),
-            if (mode == TriggerMode.FLASH) 0 else 1) { i ->
-            Settings.setTriggerMode(ctx, tid, if (i == 0) TriggerMode.FLASH else TriggerMode.HOLD)
+        // torch is always a hold in v2.0.1: no FLASH/HOLD picker for it
+        if (tid != "torch") {
+            Kicker(stringResource(R.string.tool_mode))
+            Segmented(listOf(stringResource(R.string.tool_mode_flash), stringResource(R.string.tool_mode_hold)),
+                if (mode == TriggerMode.FLASH) 0 else 1) { i ->
+                mode = if (i == 0) TriggerMode.FLASH else TriggerMode.HOLD
+                Settings.setTriggerMode(ctx, tid, mode); onChanged()
+            }
         }
         NtRow(onClick = { pickerOpen = true }) {
             MainLabel(stringResource(R.string.tool_icon))
@@ -153,26 +162,28 @@ private fun TriggerControls(ctx: Context, tid: String, onOpenEditor: (String) ->
                 style = MaterialTheme.typography.labelMedium, color = White)
         }
         SwitchRow(stringResource(R.string.tool_invert),
-            checked = Settings.triggerInvert(ctx, tid), onChecked = { Settings.setTriggerInvert(ctx, tid, it) })
+            checked = invert, onChecked = { invert = it; Settings.setTriggerInvert(ctx, tid, it) })
     }
-    if (pickerOpen) IconPicker(ctx, tid, customs, onOpenEditor) { pickerOpen = false }
+    if (pickerOpen) IconPicker(ctx, tid, customs, onOpenEditor,
+        onPick = { picked -> icon = picked; Settings.setTriggerIcon(ctx, tid, picked); onChanged() },
+        onClose = { pickerOpen = false })
 }
 
 /** Icon picker: the built-in icon (reset), every saved custom glyph, and DRAW NEW. */
 @Composable
 private fun IconPicker(ctx: Context, tid: String, customs: List<com.jero009.openglyph.data.CustomGlyph>,
-                       onOpenEditor: (String) -> Unit, onClose: () -> Unit) {
+                       onOpenEditor: (String) -> Unit, onPick: (String) -> Unit, onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.tool_icon), color = White) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                NtRow(onClick = { Settings.setTriggerIcon(ctx, tid, TriggerIcons.AUTO); onClose() }) {
+                NtRow(onClick = { onPick(TriggerIcons.AUTO); onClose() }) {
                     MatrixView(TriggerIcons.frame(tid), 13, Modifier.size(32.dp))
                     MainLabel(stringResource(R.string.tool_icon_auto), stringResource(R.string.tool_icon_reset))
                 }
                 customs.forEach { g ->
-                    NtRow(onClick = { Settings.setTriggerIcon(ctx, tid, g.id); onClose() }) {
+                    NtRow(onClick = { onPick(g.id); onClose() }) {
                         MatrixView(g.frame, 13, Modifier.size(32.dp))
                         MainLabel(g.name)
                     }
@@ -192,18 +203,36 @@ private fun IconPicker(ctx: Context, tid: String, customs: List<com.jero009.open
 
 @Composable
 private fun VolumeControls(ctx: Context, onOpenEditor: (String) -> Unit) {
-    val style = Settings.volumeStyle(ctx)
-    val seconds = Settings.volumeSeconds(ctx)
+    var style by remember { mutableStateOf(Settings.volumeStyleRaw(ctx)) }
+    var seconds by remember { mutableIntStateOf(Settings.volumeSeconds(ctx)) }
     var stepsOpen by remember { mutableStateOf(false) }
+    val customs = remember { Settings.customGlyphs(ctx) }
     SectionHeader(stringResource(R.string.tool_volume))
     NtCard {
         Kicker(stringResource(R.string.tool_style))
-        Segmented(listOf("BAR", "RING", "NUMBER"), style.ordinal.coerceAtMost(2)) { i ->
-            Settings.setVolumeStyle(ctx, VolumeStyle.entries[i])
+        val builtIn = when (style) { "BAR" -> 0; "RING" -> 1; "NUMBER" -> 2; else -> -1 }
+        Segmented(listOf("BAR", "RING", "NUMBER"), builtIn) { i ->
+            style = VolumeStyle.entries[i].name
+            Settings.setVolumeStyle(ctx, style)
+        }
+        Kicker(stringResource(R.string.tool_custom_styles))
+        if (customs.isEmpty()) Text(stringResource(R.string.tool_custom_styles_empty),
+            style = MaterialTheme.typography.bodySmall, color = Dim)
+        customs.forEach { g ->
+            val selected = style == customStyleKey(g.id)
+            NtRow(onClick = { style = customStyleKey(g.id); Settings.setVolumeStyle(ctx, style) },
+                modifier = Modifier.background(if (selected) SurfaceHigh else Color.Transparent, RoundedCornerShape(8.dp))) {
+                MatrixView(g.frame, 13, Modifier.size(32.dp))
+                MainLabel(g.name)
+                if (selected) Kicker("●", color = White)
+            }
+        }
+        NtRow(onClick = { style = VolumeStyle.BAR.name; Settings.setVolumeStyle(ctx, style) }) {
+            MainLabel(stringResource(R.string.tool_icon_auto), stringResource(R.string.tool_icon_reset))
         }
         SliderRow(stringResource(R.string.ui_show_for), seconds.toFloat(), 1f..5f, steps = 3,
             valueText = stringResource(R.string.tool_seconds, seconds)) {
-            Settings.setVolumeSeconds(ctx, it.roundToInt())
+            seconds = it.roundToInt(); Settings.setVolumeSeconds(ctx, seconds)
         }
         NtRow(onClick = { stepsOpen = true }) {
             MainLabel(stringResource(R.string.tool_step_icons), stringResource(R.string.tool_step_icons_hint))
@@ -269,13 +298,14 @@ private fun StepIconsPicker(ctx: Context, onOpenEditor: (String) -> Unit, onClos
 
 @Composable
 private fun DownloadsControls(ctx: Context) {
-    val style = Settings.downloadStyle(ctx)
+    var style by remember { mutableStateOf(Settings.downloadStyle(ctx)) }
     SectionHeader(stringResource(R.string.tool_downloads))
     NtCard {
         Kicker(stringResource(R.string.tool_style))
         val options = listOf("RING", "FILL", "BAR", "NUMBER")
         Segmented(options, options.indexOf(style.name)) { i ->
-            Settings.setDownloadStyle(ctx, VolumeStyle.valueOf(options[i]))
+            style = VolumeStyle.valueOf(options[i])
+            Settings.setDownloadStyle(ctx, style)
         }
     }
 }
@@ -285,12 +315,13 @@ private fun DownloadsControls(ctx: Context) {
 @Composable
 private fun VisualizerControls(ctx: Context) {
     val styles = listOf("bars", "eq", "pulse", "radial", "wave")
-    val style = Settings.visualizerStyle(ctx)
+    var style by remember { mutableStateOf(Settings.visualizerStyle(ctx)) }
     SectionHeader(stringResource(R.string.tool_visualizer))
     NtCard {
         Kicker(stringResource(R.string.tool_style))
         Segmented(styles.map { it.uppercase() }, styles.indexOf(style).coerceAtLeast(0)) { i ->
-            Settings.setVisualizerStyle(ctx, styles[i])
+            style = styles[i]
+            Settings.setVisualizerStyle(ctx, style)
         }
         Spacer(Modifier.height(4.dp))
         val capture = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
