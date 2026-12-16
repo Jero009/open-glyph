@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_title">Igre</string>
+    <string name="game_pause">PREMOR</string>
+    <string name="game_resume">NADALJUJ</string>
+    <string name="game_exit">IZHOD</string>
+
+    <string name="game_pong_name">Pong</string>
+    <string name="game_pong_summary">Dvoboj z nagibanjem proti matriki, prvi do 5</string>
+    <string name="game_pong_controls">NAGIBAJ LEVO IN DESNO, DA PREMIKAŠ LOPARKO</string>
+
+    <string name="game_labyrinth_name">Labirint z nagibanjem</string>
+    <string name="game_labyrinth_summary">Kotali žogo mimo temnih sten v ciljno luknjo</string>
+    <string name="game_labyrinth_controls">NAGIBAJ SE, DA ŽOGO KOTALIŠ V LUKNJO</string>
+
+    <string name="game_hotpotato_name">Vroč krompir</string>
+    <string name="game_hotpotato_summary">Otresi ga naprej, preden zgori fitilj</string>
+    <string name="game_hotpotato_controls">STRESENI, DA PODAŠ KROMPIR · TAPNI ZA PONOVNO IGRO PO EKSPLOZIJI</string>
+
+    <string name="game_brick_name">Razbijalec opek</string>
+    <string name="game_brick_summary">Razbi dve vrsti opek s tremi življenji</string>
+    <string name="game_brick_controls">Z NAGIBANJEM VODI LOPARKO</string>
+
+    <string name="game_asteroid_name">Beg pred asteroidi</string>
+    <string name="game_asteroid_summary">Preživi padajoče skale, čim dlje znaš</string>
+    <string name="game_asteroid_controls">Z NAGIBANJEM VODI LADJO</string>
+
+    <string name="game_reaction_name">Dvoboj refleksov</string>
+    <string name="game_reaction_summary">Dva igralca, en blisk — zmaga hitrejši tap</string>
+    <string name="game_reaction_controls">PO BLISKU TAPNI SVOJO POLOVICO ZASLONA · PREZGODNJI TAP IZGUBI</string>
+
+    <string name="game_coin_name">Met kovanca</string>
+    <string name="game_coin_summary">Glava ali grba na glifni matriki</string>
+    <string name="game_coin_controls">STRESENI ALI TAPNI ZA MET</string>
+</resources>

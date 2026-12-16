@@ -1,0 +1,93 @@
+<resources>
+    <!-- Navigacija / lupine -->
+    <string name="ui_back">Nazaj</string>
+    <string name="ui_enabled">Vklopljeno</string>
+    <string name="ui_show_for">Prikaži za</string>
+    <string name="ui_saved">Shranjeno na Glyphu.</string>
+    <string name="ui_unavailable">Zahteva posodobitev medijskih orodij.</string>
+    <string name="ui_import_failed">Slike ni bilo mogoče prebrati.</string>
+
+    <!-- Uvod -->
+    <string name="onboarding_title">Open Glyph</string>
+    <string name="onboarding_kicker">Dobrodošli</string>
+    <string name="onboarding_step1_title">Izberi vzorec</string>
+    <string name="onboarding_step1_body">Izberi, kaj prikazuje matrika Glyph, ko je zaslon ugasnjen: ure, vzorce za vzdušje, sezonske glife ali lastne slike.</string>
+    <string name="onboarding_step2_title">Vklopi igračko</string>
+    <string name="onboarding_step2_body">Pojdi v sistemske Nastavitve > Glyph Interface > Toys in vklopi »Open Glyph«, da bo vedno vklopljen vzorec prišel do LED-matrike.</string>
+    <string name="onboarding_step3_title">Vklopi orodja</string>
+    <string name="onboarding_step3_body">Prikaži svetilko, Wi-Fi, baterijo in še več na Glyphu — ali pa igraj igro na 169 LED lučkah.</string>
+    <string name="onboarding_done">Končano</string>
+
+    <!-- Galerija -->
+    <string name="gallery_tagline">Vzorci, orodja in igračke za matriko Glyph</string>
+    <string name="gallery_search">Išči</string>
+    <string name="gallery_no_matches">Ni zadetkov</string>
+    <string name="gallery_section_designs">Vedno vklopljeno</string>
+    <string name="gallery_section_tools">Orodja</string>
+    <string name="gallery_section_games">Igračke</string>
+    <string name="gallery_section_widgets">Pripomočki</string>
+    <string name="gallery_widgets_note">Oba pripomočka dodaš iz izbirnika pripomočkov zaganjalnika: galerija vedno vklopljenih (3x1) preklaplja vzorce, »Glyph« (2x2) pokaže en vzorec kot okrogle pike.</string>
+    <string name="gallery_section_custom">Glifi po meri</string>
+    <string name="gallery_live">V živo</string>
+
+    <!-- Podrobnost vzorca -->
+    <string name="design_kicker">Vzorec</string>
+    <string name="design_set_aod">Nastavi kot vedno vklopljen glif</string>
+    <string name="design_now_aod">Trenutno na Glyphu: %1$s</string>
+    <string name="design_hint">Da se vzorec pokaže ob ugasnjenem zaslonu, v nastavitvah Glyph Interface vklopi igračko Open Glyph.</string>
+    <string name="design_open_glyph_settings">Nastavitve Glyph Interface</string>
+    <string name="design_open_toy_manager">Upravitelj igračk</string>
+
+    <!-- Podrobnost orodja -->
+    <string name="tool_kicker">Orodje</string>
+    <string name="tool_mode">Način</string>
+    <string name="tool_mode_flash">Blisk</string>
+    <string name="tool_mode_hold">Držanje</string>
+    <string name="tool_icon">Ikona</string>
+    <string name="tool_icon_auto">Vgrajena</string>
+    <string name="tool_invert">Obrni</string>
+    <string name="tool_style">Slog</string>
+    <string name="tool_volume_note">Nothingov lastni indikator glasnosti prikazuje isto. Izklopiš ga lahko v nastavitvah zvoka.</string>
+    <string name="tool_open_sound_settings">Odpri nastavitve zvoka</string>
+    <string name="tool_visualizer_start">Začni zajem zvoka</string>
+    <string name="tool_visualizer_mic">Raje uporabi mikrofon</string>
+    <string name="tool_pomodoro_work">Delo</string>
+    <string name="tool_pomodoro_break">Odmor</string>
+    <string name="tool_minutes">%1$d min</string>
+    <string name="tool_seconds">%1$d s</string>
+    <string name="tool_sound">Zvok</string>
+    <string name="tool_sound_preview">Predvajaj</string>
+    <string name="tool_pomodoro_start">Začni</string>
+    <string name="tool_pomodoro_pause">Premor</string>
+    <string name="tool_pomodoro_reset">Ponastavi</string>
+    <string name="tool_pomodoro_phase_work">Delo</string>
+    <string name="tool_pomodoro_phase_break">Odmor</string>
+
+    <!-- Imena sprožilcev so v strings_status.xml (trigger_torch ... trigger_charging) -->
+
+    <!-- Nastavitve -->
+    <string name="settings_title">Nastavitve</string>
+    <string name="settings_brightness">Svetlost</string>
+    <string name="settings_aod_glyph">Vedno vklopljen glif</string>
+    <string name="settings_volume">Indikator glasnosti</string>
+    <string name="settings_pomodoro">Pomodoro</string>
+    <string name="settings_custom_glyphs">Glifi po meri</string>
+    <string name="settings_import_png">Uvozi PNG</string>
+    <string name="settings_name_hint">Ime</string>
+    <string name="settings_save">Shrani</string>
+    <string name="settings_cancel">Prekliči</string>
+    <string name="settings_delete">Izbriši</string>
+    <string name="settings_no_custom">Glifov po meri še ni. Uvozi PNG — dobiš vzorec in ikono za sprožilce.</string>
+    <string name="settings_about">O aplikaciji</string>
+    <string name="settings_about_body">Open Glyph %1$s za Nothing Phone (4a) Pro. Brezplačna in odprtokodna pod licenco MIT. Ni povezano z Nothing Technology Ltd. in ga tega podjetja ne podpira. Matrika Glyph deluje prek Nothingovega javnega razvojnega kompleta (Glyph SDK).</string>
+    <string name="settings_about_eula">Podano »kot je«, brez vsakršnega jamstva. Uporaba na lastno odgovornost, samo v necomercialne namene. Pisave (Geist, Geist Mono, Doto) so vključene pod licenco SIL Open Font License 1.1 — glej THIRD_PARTY_FONTS.md.</string>
+
+    <!-- Pripomoček Glyph -->
+    <string name="glyph_widget_label">Glyph</string>
+    <string name="glyph_widget_description">En vedno vklopljen vzorec kot okrogle pike</string>
+    <string name="glyph_widget_design">Vzorec</string>
+    <string name="glyph_widget_invert">Obrni</string>
+    <string name="glyph_widget_dark">Črno ozadje</string>
+    <string name="glyph_widget_light">Belo ozadje</string>
+    <string name="glyph_widget_save">Shrani</string>
+</resources>

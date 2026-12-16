@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="status_notification_title">Open Glyph je aktiven</string>
+    <string name="trigger_torch">Svetilka</string>
+    <string name="trigger_dnd">Ne moti</string>
+    <string name="trigger_ringer">Zvonenje</string>
+    <string name="trigger_wifi">Wi-Fi</string>
+    <string name="trigger_bluetooth">Bluetooth</string>
+    <string name="trigger_hotspot">Dostopna točka</string>
+    <string name="trigger_airplane">Letalski način</string>
+    <string name="trigger_data">Mobilni podatki</string>
+    <string name="trigger_battery_low">Nizka baterija</string>
+    <string name="trigger_alarm">Alarm</string>
+    <string name="trigger_charging">Polnjenje</string>
+</resources>

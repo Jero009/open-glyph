@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_visualizer_notification">Glasbeni vizualizer</string>
+    <string name="media_visualizer_stop">Ustavi</string>
+    <string name="media_pomodoro_notification">Pomodoro</string>
+    <string name="media_pomodoro_work">Delo</string>
+    <string name="media_pomodoro_break">Odmor</string>
+    <string name="media_pomodoro_paused">V premoru</string>
+    <string name="media_pomodoro_done">Zaključeno</string>
+    <string name="media_pomodoro_pause">Premor</string>
+    <string name="media_pomodoro_resume">Nadaljuj</string>
+    <string name="media_pomodoro_reset">Ponastavi</string>
+</resources>
