@@ -42,6 +42,11 @@ object Settings {
     fun volumeSeconds(ctx: Context): Int = p(ctx).getInt("volume_seconds", 2)
     fun setVolumeSeconds(ctx: Context, s: Int) = p(ctx).edit().putInt("volume_seconds", s.coerceIn(1, 5)).apply()
 
+    /** Custom glyph per volume bucket (0..100 in steps of 10, 11 buckets); "" = the default level indicator. */
+    fun volumeStepGlyphId(ctx: Context, bucket: Int): String = p(ctx).getString("volume_step_${bucket.coerceIn(0, 100)}", "")!!
+    fun setVolumeStepGlyphId(ctx: Context, bucket: Int, glyphId: String) =
+        p(ctx).edit().putString("volume_step_${bucket.coerceIn(0, 100)}", glyphId).apply()
+
     /** Download progress style; Ring is the default. */
     fun downloadStyle(ctx: Context): VolumeStyle =
         p(ctx).getString("download_style", "RING")!!.let { s -> VolumeStyle.entries.firstOrNull { it.name == s } ?: VolumeStyle.RING }
