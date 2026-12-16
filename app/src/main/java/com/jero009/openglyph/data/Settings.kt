@@ -203,6 +203,7 @@ object Settings {
         if (legacyId.isEmpty()) return null
         val migrated = migrateStepIcons(mapOf(b to legacyId), p(ctx).getString(CUSTOMS, "")!!)[b] ?: return null
         p(ctx).edit().putString(key, hexOf(migrated)).apply()
+        if (b <= 100) p(ctx).edit().remove("volume_step_$b").apply()   // migrated: never resurrect after reset
         return migrated
     }
 
@@ -211,9 +212,17 @@ object Settings {
         p(ctx).edit().putString(packStepIconKey(volumeActivePackId(ctx), bucket), hexOf(frame)).apply()
     }
 
-    /** Removes the active pack's glyph for a bucket; the built-in level indicator shows again. */
+    /** Removes the active pack's glyph for a bucket; the built-in level indicator shows again.
+     *  Also clears the v2.0-era sources (legacy glyph-id key and the pre-v2.1 global key) so the
+     *  one-time migration cannot resurrect the glyph on the next read. */
     fun clearStepIcon(ctx: Context, bucket: Int) {
-        p(ctx).edit().remove(packStepIconKey(volumeActivePackId(ctx), bucket)).apply()
+        val b = bucket.coerceIn(0, 160)
+        p(ctx).edit().apply {
+            remove(packStepIconKey(volumeActivePackId(ctx), b))
+            remove(packStepIconKey(DEFAULT_PACK_ID, b))
+            if (b <= 100) remove("volume_step_$b")            // v2.0.1 legacy glyph-id key
+            if (b <= 100) remove("stepicon_$b")               // pre-v2.1 global key
+        }.apply()
     }
 
     /** The drawn glyph of the nearest other bucket, to prefill a new step icon as a template. */
