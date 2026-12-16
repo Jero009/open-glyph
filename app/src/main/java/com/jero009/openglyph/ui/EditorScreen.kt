@@ -1,6 +1,8 @@
 package com.jero009.openglyph.ui
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,6 +30,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,11 +53,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.jero009.openglyph.R
 import com.jero009.openglyph.data.Settings
+import com.jero009.openglyph.import.GifImport
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.cleared
 import com.jero009.openglyph.matrix.inCircle
 import com.jero009.openglyph.matrix.inverted
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private enum class EditorTool { BRUSH, ERASER }
@@ -91,6 +99,9 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, onBack: () -> Unit) 
     var playing by remember { mutableStateOf(false) }
     var saveOpen by remember { mutableStateOf(false) }
     var name by remember(glyphId, stepBucket) { mutableStateOf(prefill?.name ?: "") }
+    var gifError by remember { mutableStateOf<GifImport.Result?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     fun push(next: EditorDoc) { undo = (undo + doc).takeLast(64); redo = emptyList(); doc = next }
 
@@ -131,6 +142,23 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, onBack: () -> Unit) 
         redo = redo.dropLast(1)
     }
 
+    /** GIF import: system file picker (image/gif), decode off the main thread, frames land in the
+     *  document with the GIF's durations folded into FRAME TIME; errors open a dialog. */
+    val gifPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && stepBucket == null) scope.launch(Dispatchers.IO) {
+            val bytes = runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            when (val r = bytes?.let { GifImport().decode(it) } ?: GifImport.Result.Failed) {
+                is GifImport.Result.TooManyFrames -> gifError = r
+                is GifImport.Result.Failed -> gifError = r
+                is GifImport.Result.Ok -> {
+                    push(EditorDoc(r.frames.map { it.copyOf() }, 0))
+                    durMs = GifImport.averageFrameTime(r.durationsMs)
+                    snackbar.showSnackbar(ctx.getString(R.string.editor_gif_imported, r.frames.size, r.totalMs))
+                }
+            }
+        }
+    }
+
     fun save() {
         if (stepBucket != null) Settings.setStepIcon(ctx, stepBucket, doc.frame)
         else Settings.addCustomGlyph(ctx, name.trim().ifEmpty { "glyph" }, doc.frames, durMs)
@@ -142,8 +170,9 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, onBack: () -> Unit) 
         while (true) { delay(durMs.toLong()); doc = doc.copy(current = (doc.current + 1) % doc.frames.size) }
     }
 
-    Column(Modifier.fillMaxSize().background(Black).verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(Black).verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Kicker(stringResource(R.string.editor_kicker))
             GhostButton(stringResource(R.string.ui_back), onBack)
@@ -162,6 +191,9 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, onBack: () -> Unit) 
                 valueText = brightness.toString(), steps = 254) { brightness = it.roundToInt() }
         }
 
+        if (stepBucket == null)
+            GhostButton(stringResource(R.string.editor_import_gif),
+                { gifPicker.launch(arrayOf("image/gif")) }, Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GhostButton(stringResource(R.string.editor_clear), { push(EditorDoc(doc.frames.mapIndexed { i, f ->
                 if (i == doc.current) cleared() else f
@@ -212,6 +244,8 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, onBack: () -> Unit) 
 
         PrimaryButton(stringResource(R.string.settings_save), { saveOpen = true }, Modifier.fillMaxWidth())
         Spacer(Modifier.height(16.dp))
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
     if (saveOpen) AlertDialog(
@@ -244,6 +278,19 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, onBack: () -> Unit) 
             }
         },
         dismissButton = { TextButton(onClick = { saveOpen = false }) { Text(stringResource(R.string.settings_cancel).uppercase(), color = Dim) } },
+        containerColor = Surface,
+    )
+
+    if (gifError != null) AlertDialog(
+        onDismissRequest = { gifError = null },
+        title = { Text(stringResource(R.string.editor_gif_title), color = White) },
+        text = {
+            Text(when (val e = gifError) {
+                is GifImport.Result.TooManyFrames -> stringResource(R.string.editor_gif_too_many, e.count)
+                else -> stringResource(R.string.editor_gif_failed)
+            }, color = Dim)
+        },
+        confirmButton = { TextButton(onClick = { gifError = null }) { Text("OK", color = White) } },
         containerColor = Surface,
     )
 }
