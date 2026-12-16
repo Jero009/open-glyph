@@ -30,9 +30,9 @@ object Settings {
         p(ctx).getString("trigger_mode_$id", "FLASH")!!.let { s -> TriggerMode.entries.firstOrNull { it.name == s } ?: TriggerMode.FLASH }
     fun setTriggerMode(ctx: Context, id: String, mode: TriggerMode) = p(ctx).edit().putString("trigger_mode_$id", mode.name).apply()
 
-    /** "auto" = the built-in icon for the trigger; otherwise a custom glyph id. */
-    fun triggerIcon(ctx: Context, id: String): String = p(ctx).getString("trigger_icon_$id", "auto")!!
-    fun setTriggerIcon(ctx: Context, id: String, glyphId: String) = p(ctx).edit().putString("trigger_icon_$id", glyphId).apply()
+    /** "auto" = the built-in icon for the trigger; otherwise a custom glyph id. Key: "icon:<triggerId>". */
+    fun triggerIcon(ctx: Context, id: String): String = p(ctx).getString("icon:$id", "auto")!!
+    fun setTriggerIcon(ctx: Context, id: String, glyphId: String) = p(ctx).edit().putString("icon:$id", glyphId).apply()
     fun triggerInvert(ctx: Context, id: String): Boolean = p(ctx).getBoolean("trigger_invert_$id", false)
     fun setTriggerInvert(ctx: Context, id: String, on: Boolean) = p(ctx).edit().putBoolean("trigger_invert_$id", on).apply()
 
