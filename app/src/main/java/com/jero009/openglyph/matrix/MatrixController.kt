@@ -50,6 +50,10 @@ object MatrixController {
         })
     }
 
+    fun showToy(f: Frame) {
+        runCatching { gmm?.setMatrixFrame(f) }.onSuccess { log("toy setMatrixFrame ok") }.onFailure { log("toy setMatrixFrame failed: $it") }
+    }
+
     fun showApp(f: Frame) {
         live.value = f
         runCatching { gmm?.setAppMatrixFrame(f) }.onFailure { log("setAppMatrixFrame failed: $it") }
