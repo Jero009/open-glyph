@@ -14,24 +14,32 @@ class DownloadsTest {
     @Test fun parseProgressFromProgressBarExtras() {
         val extras = mapOf("android.progress" to 450, "android.progressMax" to 900L)
         assertEquals(50, parseProgress(extras, "Downloading"))
-        assertEquals(100, parseProgress(mapOf("android.progress" to 7, "android.progressMax" to 7), "t"))
-        assertEquals(0, parseProgress(mapOf("android.progress" to 0, "android.progressMax" to 900), "t"))
+        assertEquals(100, parseProgress(mapOf("android.progress" to 7, "android.progressMax" to 7), "Downloading"))
+        assertEquals(0, parseProgress(mapOf("android.progress" to 0, "android.progressMax" to 900), "Downloading"))
+        // ProgressBar extras are authoritative even when the title also carries a percent
+        assertEquals(33, parseProgress(mapOf("android.progress" to 1, "android.progressMax" to 3), "Downloading 7%"))
     }
 
     @Test fun parseProgressIgnoresIndeterminateAndBrokenExtras() {
         assertNull(parseProgress(mapOf("android.progress" to 450, "android.progressMax" to 900,
             "android.progressIndeterminate" to true), "Installing…"))
-        assertNull(parseProgress(mapOf("android.progress" to 450, "android.progressMax" to 0), "t"))
+        assertNull(parseProgress(mapOf("android.progress" to 450, "android.progressMax" to 0), "Downloading"))
         assertNull(parseProgress(emptyMap<String, Any?>(), "Checking for updates"))
     }
 
     @Test fun parseProgressFromTitleAndTextPercent() {
         assertEquals(45, parseProgress(emptyMap<String, Any?>(), "Downloading… 45%"))
-        assertEquals(100, parseProgress(emptyMap<String, Any?>(), "t", "100% done"))
-        // ProgressBar extras are authoritative even when the title also carries a percent
-        assertEquals(33, parseProgress(mapOf("android.progress" to 1, "android.progressMax" to 3), "Title 7%"))
+        assertEquals(100, parseProgress(emptyMap<String, Any?>(), "Downloading", "100% done"))
         assertNull(parseProgress(emptyMap<String, Any?>(), "Downloading 12.4 MB of 45 MB"))
         assertEquals(33, parseProgress(emptyMap<String, Any?>(), "Download (33%)"))
+        assertEquals(80, parseProgress(emptyMap<String, Any?>(), "Installing 80%"))
+    }
+
+    @Test fun parseProgressIgnoresNonDownloadNotifications() {
+        // no download-ish hint in title/text: never a download, even with progress extras or a percent
+        assertNull(parseProgress(mapOf("android.progress" to 45, "android.progressMax" to 100), "Scanning file"))
+        assertNull(parseProgress(emptyMap<String, Any?>(), "Battery at 45%"))
+        assertNull(parseProgress(emptyMap<String, Any?>(), "Playing 45%", "Volume 100%"))
     }
 
     private fun lit(f: IntArray) = f.count { it > 0 }
