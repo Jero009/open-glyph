@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -28,8 +29,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.jero009.openglyph.R
 import com.jero009.openglyph.data.CustomGlyph
@@ -98,11 +101,19 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit)
 
         SectionHeader("DIAGNOSTICS")
         NtCard {
+            val clipboard = LocalClipboardManager.current
+            val log = MatrixController.lines.takeLast(30).joinToString("\n")
             if (MatrixController.lines.isEmpty())
                 Text("no log lines yet — select the toy, flip face down, come back", style = MaterialTheme.typography.bodySmall, color = Dim)
-            MatrixController.lines.takeLast(30).forEach { line ->
-                Text(line, style = MaterialTheme.typography.bodySmall, color = Dim)
+            SelectionContainer {
+                Column {
+                    MatrixController.lines.takeLast(30).forEach { line ->
+                        Text(line, style = MaterialTheme.typography.bodySmall, color = Dim)
+                    }
+                }
             }
+            if (MatrixController.lines.isNotEmpty())
+                GhostButton("COPY LOG", { clipboard.setText(AnnotatedString(log)) })
         }
 
         SectionHeader(stringResource(R.string.settings_about))
