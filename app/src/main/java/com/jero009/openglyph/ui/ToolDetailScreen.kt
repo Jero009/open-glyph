@@ -61,8 +61,10 @@ fun ToolDetailScreen(id: String, onOpenDesign: (String) -> Unit, onBack: () -> U
     val ctx = LocalContext.current
     val tool = remember(id) { Tools.byId(id)!! }
     var enabled by remember(id) { mutableStateOf(Settings.toolEnabled(ctx, id)) }
-    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        enabled = true; Settings.setToolEnabled(ctx, id, true); TriggerService.update(ctx)
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result.values.all { it }) {
+            enabled = true; Settings.setToolEnabled(ctx, id, true); TriggerService.update(ctx)
+        }
     }
     fun setEnabled(on: Boolean) { enabled = on; Settings.setToolEnabled(ctx, id, on); TriggerService.update(ctx) }
 

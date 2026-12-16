@@ -1,14 +1,18 @@
 package com.jero009.openglyph.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.games.GameScreen
 import com.jero009.openglyph.matrix.MatrixController
@@ -24,9 +28,17 @@ sealed class Screen {
 }
 
 class MainActivity : ComponentActivity() {
+    private val notificationsPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Status/notification-driven tools need the notification channel; ask before any service can start.
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED) {
+            notificationsPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         MatrixController.connect(this)
         setContent { OpenGlyphTheme { AppRoot() } }
     }
