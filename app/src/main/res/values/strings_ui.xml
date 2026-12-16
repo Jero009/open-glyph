@@ -68,12 +68,20 @@
     <!-- v2 matrix editor -->
     <string name="gallery_draw">Draw</string>
     <string name="editor_kicker">Editor</string>
-    <string name="editor_hint">Tap the dots to draw — outside the round window stays dark.</string>
+    <string name="editor_hint">Brush paints the brightness, eraser clears. Tap or drag on the grid — outside the round window stays dark.</string>
     <string name="editor_clear">Clear</string>
     <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_brush">Brush</string>
+    <string name="editor_eraser">Eraser</string>
     <string name="editor_save_as">Save as</string>
     <string name="editor_save_design">Design</string>
     <string name="editor_save_icon">Icon</string>
+    <string name="editor_frames">Frames</string>
+    <string name="editor_frames_hint">Tap a frame to edit it, X deletes it, + duplicates the current frame.</string>
+    <string name="editor_play">Play</string>
+    <string name="editor_stop">Stop</string>
+    <string name="editor_frame_time">Frame time</string>
     <string name="settings_draw_new">Draw new</string>
     <string name="settings_edit">Edit</string>
     <string name="tool_icon_reset">Reset</string>

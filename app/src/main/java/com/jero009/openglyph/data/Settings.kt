@@ -2,14 +2,21 @@ package com.jero009.openglyph.data
 
 import android.content.Context
 import com.jero009.openglyph.matrix.Frame
-import com.jero009.openglyph.matrix.WHITE
 import com.jero009.openglyph.matrix.frameOf
-import com.jero009.openglyph.matrix.bitsOf
+import com.jero009.openglyph.matrix.frameOfHex
+import com.jero009.openglyph.matrix.hexOf
 
 enum class TriggerMode { FLASH, HOLD }
 enum class VolumeStyle { BAR, RING, NUMBER, FILL }
 
-class CustomGlyph(val id: String, val name: String, val frame: Frame)
+/**
+ * One saved glyph. Animated glyphs carry [frames] (at least one) and one [frameDurMs] for all frames;
+ * [frame] is frame 0, the only frame trigger/volume icons ever show.
+ */
+class CustomGlyph(val id: String, val name: String, val frames: List<Frame>, val frameDurMs: Int = DEFAULT_FRAME_MS) {
+    val frame: Frame get() = frames.first()
+    companion object { const val DEFAULT_FRAME_MS = 200 }
+}
 
 /** Every user setting lives in one SharedPreferences file ("open_glyph"). Getters take a Context. */
 object Settings {
@@ -71,41 +78,71 @@ object Settings {
     fun onboardingDone(ctx: Context): Boolean = p(ctx).getBoolean("onboarding_done", false)
     fun setOnboardingDone(ctx: Context) = p(ctx).edit().putBoolean("onboarding_done", true).apply()
 
-    // Custom glyphs: one line per glyph "name|bits", bits = n*n chars of '0'/'1' for n = 13.
+    // Custom glyphs: one line per glyph. v3 animated format "name|durMs|frame|frame..." (frame fields are
+    // 2 hex digits per dot so brush brightness survives); legacy v2 lines "name|bits" read as 1 frame @200 ms.
     private const val CUSTOMS = "custom_glyphs"
 
     fun customGlyphs(ctx: Context): List<CustomGlyph> = decodeGlyphStore(p(ctx).getString(CUSTOMS, "")!!)
 
-    /** Names cannot break the "name|bits" store format: no '|', no line breaks, trimmed, at most 24 chars. */
+    /** Names cannot break the pipe-separated store format: no '|', no line breaks, trimmed, at most 24 chars. */
     internal fun sanitizeGlyphName(name: String): String =
         name.replace(Regex("[|\r\n]"), "").trim().take(24)
 
     /** Pure store ops (JVM tested, used by the editor): parse, serialise, add or replace (same name). */
     internal fun decodeGlyphStore(store: String): List<CustomGlyph> = store.split('\n').filter { it.contains('|') }
-        .map { line ->
-            val (name, bits) = line.split('|', limit = 2)
-            CustomGlyph("custom:$name", name, frameOf(bits))
+        .mapNotNull(::decodeGlyphLine)
+
+    /** One store line -> glyph, or null when the line is corrupt (skipped, never crashes the reader). */
+    internal fun decodeGlyphLine(line: String): CustomGlyph? {
+        val parts = line.split('|')
+        val name = parts.first()
+        if (name.isEmpty()) return null
+        return when {
+            parts.size == 2 -> CustomGlyph("custom:$name", name, listOf(frameOf(parts[1])))   // legacy v2
+            parts.size >= 3 -> {
+                val dur = parts[1].toIntOrNull()?.coerceIn(MIN_FRAME_MS, MAX_FRAME_MS) ?: return null
+                val frames = parts.drop(2).mapNotNull(::frameField)
+                if (frames.isEmpty()) null else CustomGlyph("custom:$name", name, frames, dur)
+            }
+            else -> null
         }
+    }
+
+    /** A frame field: v3 hex brightness (2*n*n chars) or a legacy v2 bits string (thresholded). */
+    private fun frameField(s: String): Frame? = when {
+        s.isEmpty() -> null
+        s.length == 2 * 13 * 13 && s.all { it in "0123456789abcdefABCDEF" } -> frameOfHex(s.lowercase())
+        else -> frameOf(s)
+    }
 
     internal fun encodeGlyphStore(glyphs: List<CustomGlyph>): String =
-        glyphs.joinToString("\n") { "${it.name}|${bitsOf(it.frame)}" }
+        glyphs.joinToString("\n") { g ->
+            (listOf(g.name, g.frameDurMs.toString()) + g.frames.map { hexOf(it) }).joinToString("|")
+        }
 
-    /** Adds or replaces (same name); the frame is thresholded at 50%. Empty/sanitized-away names keep the store. */
-    internal fun upsertGlyph(store: String, name: String, frame: Frame): String {
+    /** Adds or replaces (same name); every save writes the v3 format. Empty/sanitized-away names keep the store. */
+    internal fun upsertGlyph(store: String, name: String, frames: List<Frame>, frameDurMs: Int = CustomGlyph.DEFAULT_FRAME_MS): String {
         val safe = sanitizeGlyphName(name)
-        if (safe.isEmpty()) return store
+        if (safe.isEmpty() || frames.isEmpty()) return store
         val kept = decodeGlyphStore(store).filter { it.name != safe }
         val body = encodeGlyphStore(kept)
-        val next = if (body.isEmpty()) "$safe|${bitsOf(frame)}" else "$body\n$safe|${bitsOf(frame)}"
-        return next
+        val line = (listOf(safe, frameDurMs.coerceIn(MIN_FRAME_MS, MAX_FRAME_MS).toString()) + frames.map { hexOf(it) }).joinToString("|")
+        return if (body.isEmpty()) line else "$body\n$line"
     }
 
-    fun addCustomGlyph(ctx: Context, name: String, frame: Frame) {
-        p(ctx).edit().putString(CUSTOMS, upsertGlyph(p(ctx).getString(CUSTOMS, "")!!, name, frame)).apply()
+    internal fun upsertGlyph(store: String, name: String, frame: Frame): String = upsertGlyph(store, name, listOf(frame))
+
+    fun addCustomGlyph(ctx: Context, name: String, frames: List<Frame>, frameDurMs: Int = CustomGlyph.DEFAULT_FRAME_MS) {
+        p(ctx).edit().putString(CUSTOMS, upsertGlyph(p(ctx).getString(CUSTOMS, "")!!, name, frames, frameDurMs)).apply()
     }
+
+    fun addCustomGlyph(ctx: Context, name: String, frame: Frame) = addCustomGlyph(ctx, name, listOf(frame))
 
     fun deleteCustomGlyph(ctx: Context, id: String) {
         val kept = decodeGlyphStore(p(ctx).getString(CUSTOMS, "")!!).filter { it.id != id }
         p(ctx).edit().putString(CUSTOMS, encodeGlyphStore(kept)).apply()
     }
+
+    private const val MIN_FRAME_MS = 50
+    private const val MAX_FRAME_MS = 10000
 }

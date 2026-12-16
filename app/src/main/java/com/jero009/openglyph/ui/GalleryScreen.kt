@@ -37,6 +37,7 @@ import com.jero009.openglyph.R
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.designs.Design
 import com.jero009.openglyph.designs.Designs
+import com.jero009.openglyph.designs.animationDelayMs
 import com.jero009.openglyph.games.Games
 import com.jero009.openglyph.matrix.MatrixController
 import com.jero009.openglyph.status.TriggerService
@@ -136,11 +137,11 @@ private fun matches(name: String, query: String) = query.isEmpty() || name.conta
 fun nameOf(d: Design, ctx: android.content.Context): String =
     if (d.nameRes != 0) ctx.getString(d.nameRes) else d.id.removePrefix("custom:")
 
-/** Round 2 fps preview: re-renders the design every 500 ms (clocks stay current, animations move). */
+/** Round preview: re-renders at the design's own cadence (built-ins 1 fps, animated customs their duration). */
 @Composable
 fun DesignPreview(design: Design, size: Dp, modifier: Modifier = Modifier) {
     var tick by remember(design.id) { mutableIntStateOf(0) }
-    LaunchedEffect(design.id) { while (true) { delay(500); tick++ } }
+    LaunchedEffect(design.id, design.frames, design.frameDurMs) { while (true) { delay(animationDelayMs(design)); tick++ } }
     val frame = remember(tick) { design.render(13, tick, LocalDateTime.now()) }
     Box(modifier.size(size)) { MatrixView(frame, 13, Modifier.fillMaxSize()) }
 }

@@ -41,6 +41,7 @@ import com.jero009.openglyph.R
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.designs.Design
 import com.jero009.openglyph.designs.Designs
+import com.jero009.openglyph.designs.animationDelayMs
 import com.jero009.openglyph.aod.AodGalleryToyService
 import com.jero009.openglyph.widget.AodGalleryWidget
 import java.time.LocalDateTime
@@ -101,11 +102,11 @@ fun DesignDetailScreen(id: String, onSelect: (String) -> Unit, onBack: () -> Uni
     }
 }
 
-/** Large preview of the detail screen; animated at 2 fps for multi-frame designs. */
+/** Large preview of the detail screen; animated at the design's own cadence. */
 @Composable
 private fun BigPreview(d: Design) {
     var tick by remember(d.id) { mutableIntStateOf(0) }
-    LaunchedEffect(d.id) { while (true) { kotlinx.coroutines.delay(500); tick++ } }
+    LaunchedEffect(d.id, d.frames, d.frameDurMs) { while (true) { kotlinx.coroutines.delay(animationDelayMs(d)); tick++ } }
     val frame = remember(tick) { d.render(13, tick, LocalDateTime.now()) }
     androidx.compose.foundation.layout.Box(Modifier.padding(vertical = 8.dp)) {
         MatrixView(frame, 13, Modifier.size(280.dp))

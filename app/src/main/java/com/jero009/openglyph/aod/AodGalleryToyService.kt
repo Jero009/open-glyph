@@ -8,6 +8,7 @@ import android.os.Looper
 import android.os.Messenger
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.designs.Designs
+import com.jero009.openglyph.designs.animationDelayMs
 import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.MatrixController
 import com.nothing.ketchum.GlyphToy
@@ -25,9 +26,10 @@ class AodGalleryToyService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val animator = object : Runnable {
         override fun run() {
-            // ambient designs animate at 1 fps; yield while a tool owns the matrix
-            if (!AppMode.holdsActive()) { tick++; render() }
-            handler.postDelayed(this, 1000)
+            // each tick re-reads the design, so switching designs changes the cadence without a restart:
+            // animated custom glyphs step at their own frameDurMs, built-ins stay at 1 fps
+            val delay = if (!AppMode.holdsActive()) { tick++; render() } else 1000L
+            handler.postDelayed(this, delay)
         }
     }
 
@@ -56,14 +58,16 @@ class AodGalleryToyService : Service() {
         return false
     }
 
-    private fun render() {
+    /** Pushes the current design frame; returns the delay for the next animation step. */
+    private fun render(): Long {
         val ctx = applicationContext
         val d = Designs.resolve(ctx, Settings.aodDesignId(ctx))
-        if (d == null) { MatrixController.log("toy render: no design resolved"); return }
+        if (d == null) { MatrixController.log("toy render: no design resolved"); return 1000L }
         val n = MatrixController.matrixLength()
-        val f = d.render(n, tick, LocalDateTime.now())   // clocks use now, ambient/seasonal use tick
+        val f = d.render(n, tick, LocalDateTime.now())   // clocks use now, ambient/seasonal/custom use tick
         MatrixController.log("toy render id=${d.id} n=$n lit=${f.count { it > 0 }}")
         MatrixController.showToy(f)
+        return animationDelayMs(d)
     }
 
     companion object { const val ACTION_REFRESH = "com.jero009.openglyph.aod.ACTION_REFRESH" }

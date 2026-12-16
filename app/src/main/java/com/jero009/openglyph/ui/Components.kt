@@ -54,9 +54,9 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 
 /** Ghost button: transparent + 1 px hairline, dim ink, pill. */
 @Composable
-fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
-    OutlinedButton(onClick, modifier.heightIn(min = 46.dp), shape = PillShape,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = White),
+fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
+    OutlinedButton(onClick, modifier.heightIn(min = 46.dp), enabled = enabled, shape = PillShape,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = White, disabledContentColor = Dim),
         border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)) {
         Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, color = Dim, textAlign = TextAlign.Center)
     }
@@ -129,14 +129,22 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
         }
     }
 
-/** Labelled slider with the value in Geist Mono. */
+/** Value chip: Geist Mono digits in a SurfaceHigh pill (slider values, frame durations). */
+@Composable
+fun Chip(text: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) =
+    Text(text, style = MaterialTheme.typography.labelMedium, color = White,
+        modifier = modifier.background(SurfaceHigh, PillShape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 10.dp, vertical = 4.dp))
+
+/** Labelled slider with the value in a chip. */
 @Composable
 fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, valueText: String,
               modifier: Modifier = Modifier, steps: Int = 0, onChange: (Float) -> Unit) =
     Column(modifier.fillMaxWidth()) {
         NtRow(Modifier.padding(vertical = 0.dp)) {
             MainLabel(label)
-            Text(valueText, style = MaterialTheme.typography.labelMedium, color = White)
+            Chip(valueText)
         }
         Slider(value, onChange, valueRange = range, steps = steps, modifier = Modifier.fillMaxWidth(),
             colors = SliderDefaults.colors(
