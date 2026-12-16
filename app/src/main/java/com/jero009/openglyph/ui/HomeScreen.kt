@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -28,32 +30,31 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jero009.openglyph.R
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.designs.Design
 import com.jero009.openglyph.designs.Designs
-import com.jero009.openglyph.games.Games
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.Grid
 import com.jero009.openglyph.matrix.MatrixController
 import com.jero009.openglyph.matrix.inCircle
-import com.jero009.openglyph.tools.Tools
 
-/** The v2.1 home: header + hero phone with the live matrix, then five section cards into the pages. */
+/** The v2.1-alpha2 home ("stacked together"): header + hero phone with the live matrix, then
+ *  five kicker sections of compact cards - full-width banners and 2-column grids. */
 @Composable
 fun HomeScreen(
     onOpenDesign: (String) -> Unit,
     onOpenGallery: () -> Unit,
-    onOpenTools: () -> Unit,
-    onOpenToys: () -> Unit,
-    onOpenCreate: () -> Unit,
+    onOpenTool: (String) -> Unit,
+    onOpenGame: (String) -> Unit,
+    onOpenEditor: () -> Unit,
     onOpenPacks: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val design = remember { Designs.resolve(ctx, Settings.aodDesignId(ctx)) ?: Designs.all.first() }
-    val enabledTools = remember { Tools.all.count { Settings.toolEnabled(ctx, it.id) } }
     val packName = remember {
         val active = Settings.volumeActivePackId(ctx)
         Settings.volumePacks(ctx).firstOrNull { it.id == active }?.name ?: "—"
@@ -78,37 +79,99 @@ fun HomeScreen(
             onOpenDesign(design.id)
         }
 
-        SectionHeader(stringResource(R.string.gallery_section_designs))
-        SectionCard(homeSectionIcon(HomeSection.ALWAYSON),
-            title = stringResource(R.string.gallery_section_designs),
-            sub = stringResource(R.string.home_alwayson_sub, nameOf(design, ctx)),
-            onClick = onOpenGallery,
-            preview = { DesignPreview(design, 40.dp) })
-
-        SectionHeader(stringResource(R.string.gallery_section_tools))
-        SectionCard(homeSectionIcon(HomeSection.TOOLS),
-            title = stringResource(R.string.gallery_section_tools),
-            sub = stringResource(R.string.home_tools_sub, enabledTools, Tools.all.size),
-            onClick = onOpenTools)
-
-        SectionHeader(stringResource(R.string.gallery_section_games))
-        SectionCard(homeSectionIcon(HomeSection.TOYS),
-            title = stringResource(R.string.gallery_section_games),
-            sub = stringResource(R.string.home_toys_sub, Games.all.size),
-            onClick = onOpenToys)
-
-        SectionHeader(stringResource(R.string.home_section_create))
-        SectionCard(homeSectionIcon(HomeSection.CREATE),
-            title = stringResource(R.string.home_section_create),
-            sub = stringResource(R.string.home_create_sub),
-            onClick = onOpenCreate)
-
-        SectionHeader(stringResource(R.string.home_section_packs))
-        SectionCard(homeSectionIcon(HomeSection.PACKS),
-            title = stringResource(R.string.home_section_packs),
-            sub = stringResource(R.string.home_packs_sub, packName, packSteps),
-            onClick = onOpenPacks)
+        HomeSections.all.forEach { s ->
+            SectionHeader(stringResource(s.section.labelRes))
+            when (s.section) {
+                HomeSection.ALWAYSON -> BigCard(
+                    icon = homeSectionIcon(HomeSection.ALWAYSON),
+                    title = nameOf(design, ctx),
+                    sub = stringResource(R.string.home_alwayson_sub),
+                    onClick = onOpenGallery,
+                    trailing = { DesignPreview(design, 40.dp) })
+                HomeSection.TOOLS -> CardGrid(s.cards) { id ->
+                    val tool = HomeSections.tool(id)!!
+                    GridCard(homeToolIcon(id), stringResource(tool.nameRes),
+                        stringResource(tool.summaryRes), Modifier.weight(1f)) { onOpenTool(id) }
+                }
+                HomeSection.TOYS -> CardGrid(s.cards) { id ->
+                    val game = HomeSections.game(id)!!
+                    GridCard(homeGameIcon(id), stringResource(game.nameRes),
+                        stringResource(game.summaryRes), Modifier.weight(1f)) { onOpenGame(id) }
+                }
+                HomeSection.CREATE -> {
+                    BigCard(homeSectionIcon(HomeSection.CREATE),
+                        title = stringResource(R.string.home_create_draw),
+                        sub = stringResource(R.string.home_create_sub), onClick = onOpenEditor)
+                    Spacer(Modifier.height(12.dp))
+                    GhostButton(stringResource(R.string.home_create_step_packs), onOpenPacks,
+                        Modifier.fillMaxWidth())
+                }
+                HomeSection.PACKS -> BigCard(homeSectionIcon(HomeSection.PACKS),
+                    title = packName,
+                    sub = stringResource(R.string.home_packs_sub, packSteps), onClick = onOpenPacks)
+            }
+        }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Kicker label of a home section. */
+private val HomeSection.labelRes: Int
+    get() = when (this) {
+        HomeSection.ALWAYSON -> R.string.gallery_section_designs
+        HomeSection.TOOLS -> R.string.gallery_section_tools
+        HomeSection.TOYS -> R.string.gallery_section_games
+        HomeSection.CREATE -> R.string.home_section_create
+        HomeSection.PACKS -> R.string.home_section_packs
+    }
+
+/** Full-width banner card (NtCard-style, 24 dp corners): dot icon left, title + one-line sub,
+ *  optional trailing slot; tap opens the page. */
+@Composable
+private fun BigCard(icon: Frame, title: String, sub: String, onClick: () -> Unit,
+                    trailing: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().background(Surface, BigCardShape)
+        .clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        MatrixView(icon, 5, Modifier.size(32.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, color = White,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = Dim,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        trailing?.invoke()
+        Text(">", style = MaterialTheme.typography.labelLarge, color = Dim)
+    }
+}
+
+/** Compact grid tile: dot icon top-left, title + one-line sub, 12 dp inner rhythm. */
+@Composable
+private fun GridCard(icon: Frame, title: String, sub: String, modifier: Modifier = Modifier,
+                     onClick: () -> Unit) {
+    Column(modifier.heightIn(min = 112.dp).background(Surface, BigCardShape)
+        .clickable(onClick = onClick).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        MatrixView(icon, 5, Modifier.size(28.dp))
+        Column {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = White,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = Dim,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** 2-column grid of compact tiles: chunked rows, 12 dp gaps; an odd tail keeps its half width. */
+@Composable
+private fun CardGrid(cards: List<HomeCard>, tile: @Composable RowScope.(String) -> Unit) {
+    cards.chunked(2).forEach { rowCards ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            rowCards.forEach { tile(it.id) }
+            if (rowCards.size == 1) Spacer(Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -135,23 +198,6 @@ private fun HeroPhone(design: Design, modifier: Modifier = Modifier, onOpen: () 
             MatrixView(live, 13, Modifier.size(185.dp).padding(top = 10.dp))
         } else {
             DesignPreview(design, 185.dp, Modifier.padding(top = 10.dp))
-        }
-    }
-}
-
-/** Big rounded card: dot icon + title + one-line subtitle (+ optional live preview), tap opens the page. */
-@Composable
-private fun SectionCard(icon: Frame, title: String, sub: String, onClick: () -> Unit,
-                        preview: (@Composable () -> Unit)? = null) {
-    NtCard(Modifier.clickable(onClick = onClick)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            MatrixView(icon, 5, Modifier.size(36.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title.uppercase(), style = MaterialTheme.typography.titleLarge, color = White)
-                Text(sub, style = MaterialTheme.typography.bodySmall, color = Dim)
-            }
-            preview?.invoke()
-            Text(">", style = MaterialTheme.typography.labelLarge, color = Dim)
         }
     }
 }
