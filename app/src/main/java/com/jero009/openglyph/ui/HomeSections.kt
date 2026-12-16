@@ -4,36 +4,39 @@ import com.jero009.openglyph.games.Games
 import com.jero009.openglyph.tools.Tool
 import com.jero009.openglyph.tools.Tools
 
-/** Card width inside a home section: full-width banner or half-width grid tile. */
+/** Card width on a home panel page: full-width banner or half-width grid tile. */
 internal enum class HomeCardSpan { FULL, HALF }
 
-/** One tappable card of the v2.1-alpha2 home: id drives the icon/sub/destination. */
+/** One tappable card on a panel page: id drives the icon/sub/destination. */
 internal data class HomeCard(val id: String, val span: HomeCardSpan)
 
-/** One kicker section of the home stack with its compact cards; [secondary] renders
- *  as the smaller row under the section's main card (CREATE: step packs). */
-internal data class HomeSectionModel(
-    val section: HomeSection,
-    val cards: List<HomeCard>,
-    val secondary: List<HomeCard> = emptyList(),
-)
+/** The three home panels; each opens its own page. */
+internal enum class HomeSection { AOD, TOOLS, TOYS }
 
-/** Pure (JVM tested): the home card model. Tools/games mirror the registry order so the
- *  grid tiles always match the TOOLS/TOYS pages. */
+/** Pure (JVM tested): the v2.2-alpha2 home — three big panels on home, the item grids
+ *  on one page per panel. Tools/games mirror the registry order so the page grids
+ *  always match. */
 internal object HomeSections {
-    val all: List<HomeSectionModel> = listOf(
-        HomeSectionModel(HomeSection.ALWAYSON, listOf(HomeCard("alwayson", HomeCardSpan.FULL))),
-        HomeSectionModel(HomeSection.TOOLS, Tools.all.map { HomeCard(it.id, HomeCardSpan.HALF) }),
-        HomeSectionModel(HomeSection.TOYS, Games.all.map { HomeCard(it.id, HomeCardSpan.HALF) }),
-        HomeSectionModel(HomeSection.CREATE,
-            listOf(HomeCard("create", HomeCardSpan.FULL)),
-            listOf(HomeCard("step_packs", HomeCardSpan.FULL))),
-        HomeSectionModel(HomeSection.PACKS, listOf(HomeCard("packs", HomeCardSpan.FULL))),
-    )
+    /** The home panels, top to bottom. */
+    val panels: List<HomeSection> = listOf(HomeSection.AOD, HomeSection.TOOLS, HomeSection.TOYS)
 
-    fun section(section: HomeSection): HomeSectionModel = all.first { it.section == section }
+    /** Enabled-tool count for the TOOLS panel subtitle. */
+    val toolCount: Int = Tools.all.size
 
-    /** The tool behind a TOOLS grid card, or null for the non-tool cards. */
+    /** Games count for the TOYS panel subtitle. */
+    val gameCount: Int = Games.all.size
+
+    /** The AOD page opens with the CREATE entry folded in: one full-width draw-new card. */
+    val aodPageCards: List<HomeCard> = listOf(HomeCard("draw_new", HomeCardSpan.FULL))
+
+    /** The TOOLS page: the 8 tool tiles, then the volume packs banner. */
+    val toolsPageCards: List<HomeCard> =
+        Tools.all.map { HomeCard(it.id, HomeCardSpan.HALF) } + HomeCard("packs", HomeCardSpan.FULL)
+
+    /** The TOYS page: the 7 game tiles. */
+    val toysPageCards: List<HomeCard> = Games.all.map { HomeCard(it.id, HomeCardSpan.HALF) }
+
+    /** The tool behind a TOOLS grid card, or null for the packs banner. */
     fun tool(id: String): Tool? = Tools.byId(id)
 
     /** The game behind a TOYS grid card, or null for the other cards. */

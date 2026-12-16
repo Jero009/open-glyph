@@ -8,7 +8,7 @@ import org.junit.Test
 import java.io.File
 import java.time.LocalDateTime
 
-/** v2.1 finish gate: PPM snapshots of the home hero frames and the section chip icons
+/** v2.2 finish gate: PPM snapshots of the home panels and the three panel pages
  *  (converted to PNG with PIL on the PC). Pure Kotlin only. */
 class HomeDumpTest {
     companion object {
@@ -55,25 +55,36 @@ class HomeDumpTest {
         dump("home_hero_halo", halo)
     }
 
-    @Test fun homeSectionChips_areFivePlusGear() {
+    /** v2.2: the three home panels (gear header pill first), then the 13x13 design
+     *  preview that the AOD panel renders on the card. */
+    @Test fun homePanels_dumpGearPlusThreePanels() {
         val gear = gearIcon()
         assertEquals(25, gear.size)
         assertEquals(13, gear.count { it > 0 })   // 12-dot ring + centre
-        dumpStrip("home_chips", listOf(chipTile(gear)) +
-            HomeSection.entries.map { chipTile(homeSectionIcon(it)) })
-        // every icon lights up and stays within its 5x5 grid
-        HomeSection.entries.forEach { s -> assertTrue(homeSectionIcon(s).any { it > 0 }) }
+        dumpStrip("home_panels", listOf(chipTile(gear)) +
+            HomeSections.panels.map { chipTile(homeSectionIcon(it)) })
+        HomeSections.panels.forEach { s -> assertTrue(homeSectionIcon(s).any { it > 0 }) }
+        dump("home_panel_aod_preview", Designs.byId("classic")!!.render(13, 0, NOW))
     }
 
-    /** v2.1-alpha2: the compact grid cards - one strip per section's tile icons. */
-    @Test fun homeCardGrids_dumpToolAndGameTiles() {
-        dumpStrip("home_cards_tools", HomeSections.section(HomeSection.TOOLS).cards
-            .map { chipTile(homeToolIcon(it.id)) })
-        dumpStrip("home_cards_toys", HomeSections.section(HomeSection.TOYS).cards
-            .map { chipTile(homeGameIcon(it.id)) })
-        HomeSections.section(HomeSection.TOOLS).cards.forEach { c ->
-            assertTrue(homeToolIcon(c.id).any { it > 0 }) }
-        HomeSections.section(HomeSection.TOYS).cards.forEach { c ->
+    /** v2.2: one strip per panel page - the cards that live there. */
+    @Test fun aodPage_dumpsTheDrawNewCard() {
+        assertEquals(1, HomeSections.aodPageCards.size)
+        dumpStrip("page_aod", HomeSections.aodPageCards.map { chipTile(homeDrawIcon()) })
+        assertTrue(homeDrawIcon().any { it > 0 })
+    }
+
+    @Test fun toolsPage_dumpsEightToolsPlusThePacksBanner() {
+        dumpStrip("page_tools", HomeSections.toolsPageCards.map { c ->
+            chipTile(if (c.id == "packs") homePacksIcon() else homeToolIcon(c.id))
+        })
+        HomeSections.toolsPageCards.forEach { c ->
+            assertTrue((if (c.id == "packs") homePacksIcon() else homeToolIcon(c.id)).any { it > 0 }) }
+    }
+
+    @Test fun toysPage_dumpsTheSevenGameTiles() {
+        dumpStrip("page_toys", HomeSections.toysPageCards.map { chipTile(homeGameIcon(it.id)) })
+        HomeSections.toysPageCards.forEach { c ->
             assertTrue(homeGameIcon(c.id).any { it > 0 }) }
     }
 }

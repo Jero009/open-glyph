@@ -29,9 +29,17 @@ class HomeIconsTest {
     }
 
     @Test fun sectionAndCardIcons_areDistinctEnough() {
-        // coin (solid disc) must differ from the always-on ring, pomodoro clock from the gear
-        assertTrue(homeGameIcon("coin").count { it > 0 } > homeSectionIcon(HomeSection.ALWAYSON).count { it > 0 })
+        // coin (solid disc) must differ from the AOD ring, pomodoro clock from the gear
+        assertTrue(homeGameIcon("coin").count { it > 0 } > homeSectionIcon(HomeSection.AOD).count { it > 0 })
         assertTrue(!homeToolIcon("pomodoro").contentEquals(gearIcon()))
+    }
+
+    @Test fun drawAndPacksIcons_lightWithinFiveByFive() {
+        listOf(homeDrawIcon(), homePacksIcon()).forEach {
+            assertEquals(25, it.size)
+            assertEquals(5, sideOf(it))
+            assertTrue(it.any { v -> v > 0 })
+        }
     }
 
     @Test fun unknownIds_fallBackToTheSectionGlyph() {

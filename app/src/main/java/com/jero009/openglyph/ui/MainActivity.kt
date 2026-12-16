@@ -41,7 +41,6 @@ sealed class Screen {
     /** The v2.1 home pages behind the section cards. */
     data object Tools : Screen()
     data object Toys : Screen()
-    data object Create : Screen()
 }
 
 class MainActivity : ComponentActivity() {
@@ -76,7 +75,6 @@ private fun screenKey(s: Screen): String = when (s) {
     Screen.Packs -> "packs"
     Screen.Tools -> "tools"
     Screen.Toys -> "toys"
-    Screen.Create -> "create"
     is Screen.DesignDetail -> "design:" + s.id
     is Screen.ToolDetail -> "tool:" + s.id
     is Screen.Game -> "game:" + s.id
@@ -92,7 +90,7 @@ private fun screenFor(key: String): Screen = when {
     key == "packs" -> Screen.Packs
     key == "tools" -> Screen.Tools
     key == "toys" -> Screen.Toys
-    key == "create" -> Screen.Create
+    key == "create" -> Screen.Gallery   // pre-v2.2 stacks: the CREATE entry now lives on the AOD page
     key.startsWith("design:") -> Screen.DesignDetail(key.removePrefix("design:"))
     key.startsWith("tool:") -> Screen.ToolDetail(key.removePrefix("tool:"))
     key.startsWith("editor:step:") -> Screen.EditorStep(key.removePrefix("editor:step:").toIntOrNull() ?: 0)
@@ -119,15 +117,15 @@ fun AppRoot() {
     when (val s = stack.last()) {
         is Screen.Home -> HomeScreen(
             onOpenDesign = { stack.add(Screen.DesignDetail(it)) },
-            onOpenGallery = { stack.add(Screen.Gallery) },
-            onOpenTool = { stack.add(Screen.ToolDetail(it)) },
-            onOpenGame = { stack.add(Screen.Game(it)) },
-            onOpenEditor = { stack.add(Screen.Editor(null)) },
-            onOpenPacks = { stack.add(Screen.Packs) },
+            onOpenAod = { stack.add(Screen.Gallery) },
+            onOpenTools = { stack.add(Screen.Tools) },
+            onOpenToys = { stack.add(Screen.Toys) },
             onOpenSettings = { stack.add(Screen.Settings) },
         )
         is Screen.Gallery -> GalleryScreen(
             onOpenDesign = { stack.add(Screen.DesignDetail(it)) },
+            onOpenEditor = { stack.add(Screen.Editor(null)) },
+            onOpenPacks = { stack.add(Screen.Packs) },
             onBack = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.Settings -> SettingsScreen(
@@ -166,15 +164,11 @@ fun AppRoot() {
         )
         is Screen.Tools -> ToolsScreen(
             onOpenTool = { stack.add(Screen.ToolDetail(it)) },
+            onOpenPacks = { stack.add(Screen.Packs) },
             onBack = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.Toys -> ToysScreen(
             onOpenGame = { stack.add(Screen.Game(it)) },
-            onBack = { stack.removeAt(stack.lastIndex) },
-        )
-        is Screen.Create -> CreateScreen(
-            onOpenEditor = { stack.add(Screen.Editor(null)) },
-            onOpenPacks = { stack.add(Screen.Packs) },
             onBack = { stack.removeAt(stack.lastIndex) },
         )
     }
