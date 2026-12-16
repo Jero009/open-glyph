@@ -164,6 +164,7 @@ fun AppRoot() {
         )
         is Screen.Tools -> ToolsScreen(
             onOpenTool = { stack.add(Screen.ToolDetail(it)) },
+            onOpenPacks = { stack.add(Screen.Packs) },
             onBack = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.Toys -> ToysScreen(

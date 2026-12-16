@@ -108,7 +108,6 @@
     <string name="home_panel_tools_sub">%1$d of %2$d on</string>
     <string name="home_panel_toys_sub">%1$d games</string>
     <string name="home_title">Open Glyph</string>
-    <string name="home_section_packs">Volume packs</string>
     <string name="home_create_draw">Draw new glyph</string>
     <string name="home_create_sub">New glyphs save into your design gallery</string>
     <string name="home_packs_sub">%1$d steps drawn</string>
