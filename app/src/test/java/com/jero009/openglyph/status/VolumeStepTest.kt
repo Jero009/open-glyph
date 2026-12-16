@@ -26,12 +26,13 @@ class VolumeStepTest {
         assertEquals(100, volumeBucket(100, 100))
     }
 
-    @Test fun bucketMapping_clamps_andSurvivesOddMax() {
+    @Test fun bucketMapping_clamps_andFollowsTheSliderNumber() {
         assertEquals(100, volumeBucket(120, 100))
         assertEquals(0, volumeBucket(-3, 100))
-        assertEquals(0, volumeBucket(50, 0))
-        assertEquals(50, volumeBucket(8, 15))   // 53.3% -> bucket 50
-        assertEquals(100, volumeBucket(15, 15))
+        assertEquals(50, volumeBucket(50, 0))    // max is informational only
+        assertEquals(30, volumeBucket(30, 160))  // Nothing slider: 0..160 -> glyph 30
+        assertEquals(0, volumeBucket(8, 15))     // slider below 10: the STEPS nearest-fallback picks a drawn glyph
+        assertEquals(10, volumeBucket(15, 15))   // slider numbers map directly: 15 -> bucket 10
     }
 
     @Test fun withoutStepGlyph_theLevelBarIsUnchanged() {

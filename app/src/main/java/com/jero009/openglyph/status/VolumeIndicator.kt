@@ -81,12 +81,9 @@ fun resolveVolumeStyle(raw: String, custom: Frame?): Pair<VolumeStyle, Frame?> {
     return (VolumeStyle.entries.firstOrNull { it.name == raw } ?: VolumeStyle.BAR) to null
 }
 
-/** Volume 0..100 in steps of 10 (11 buckets 0, 10, ... 100); clamped, max <= 0 maps to bucket 0. */
-fun volumeBucket(level: Int, max: Int): Int {
-    if (max <= 0) return 0
-    val pct = level.coerceIn(0, max) * 100.0 / max
-    return (pct / 10).toInt().coerceIn(0, 10) * 10
-}
+/** Volume buckets follow the phone's own volume number directly: slider 30 -> bucket 30, slider
+ *  160 (Nothing's 160-step volume) caps at bucket 100. Max is kept for callers but not used. */
+fun volumeBucket(level: Int, max: Int): Int = (level / 10).coerceIn(0, 10) * 10
 
 /** Pure frame for a volume level (0..max) in the configured style; level 0 is a single dim centre dot.
  *  With a `step` glyph, the glyph renders beside the level dots; dots win where both are lit. */
