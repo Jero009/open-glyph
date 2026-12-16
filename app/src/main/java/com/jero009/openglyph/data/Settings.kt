@@ -62,7 +62,7 @@ object Settings {
     // dot, same field format as the v3 animated glyph store). Dedicated storage: step icons never enter
     // the shared custom glyph store, so CUSTOM STYLES / ALWAYS ON / trigger pickers stay clean.
 
-    internal fun stepIconKey(bucket: Int) = "stepicon_${bucket.coerceIn(0, 100)}"
+    internal fun stepIconKey(bucket: Int) = "stepicon_${bucket.coerceIn(0, 160)}"
 
     /** The pack glyph for a volume bucket, or null (plain level indicator). First read of a bucket
      *  still carrying a v2.0.1 legacy glyph id migrates its bits into the pack. */
@@ -83,9 +83,18 @@ object Settings {
     /** Removes the pack glyph for a bucket; the built-in level indicator shows again. */
     fun clearStepIcon(ctx: Context, bucket: Int) = p(ctx).edit().remove(stepIconKey(bucket)).apply()
 
+    /** The drawn glyph of the nearest other bucket, to prefill a new step icon as a template. */
+    fun stepTemplate(ctx: Context, bucket: Int): Frame? {
+        val pack = stepPack(ctx)
+        val below = pack.keys.filter { it < bucket }.maxOrNull()
+        val above = pack.keys.filter { it > bucket }.minOrNull()
+        val b = below ?: above ?: return null
+        return pack[b]
+    }
+
     /** All drawn pack glyphs: bucket -> frame (migrating legacy ids on the way). */
     fun stepPack(ctx: Context): Map<Int, Frame> =
-        (0..100 step 10).associateWith { stepIcon(ctx, it) }.filterValues { it != null }.mapValues { it.value!! }
+        (0..160 step 10).associateWith { stepIcon(ctx, it) }.filterValues { it != null }.mapValues { it.value!! }
 
     /** The drawn glyph for the nearest bucket at or below [bucket] (then nearest above); null when the pack is empty. */
     fun nearestStepIcon(ctx: Context, bucket: Int): Frame? {

@@ -34,6 +34,7 @@ object VolumeIndicator {
                 if (value < 0 || max <= 0) return
                 val glyphs = Settings.customGlyphs(context)
                 val raw = Settings.volumeStyleRaw(context)
+                val custom = customStyleGlyphId(raw)?.let { id -> glyphs.firstOrNull { it.id == id }?.frame }
                 val bucket = volumeBucket(value, max)
                 MatrixController.log("volume $value/$max -> bucket $bucket style=$raw")
                 if (raw == STEPS_VOLUME_STYLE) {
@@ -41,9 +42,12 @@ object VolumeIndicator {
                     // (falling back upward, then to plain BAR when the pack is empty) + BAR level dots
                     AppMode.flash(stepsVolumeFrame(Settings.nearestStepIcon(context, bucket), value, max),
                         Settings.volumeSeconds(context) * 1000L)
+                } else if (custom != null) {
+                    // a drawn custom indicator replaces the whole frame - no level dots over it
+                    AppMode.flash(custom, Settings.volumeSeconds(context) * 1000L)
                 } else {
-                    val (style, base) = resolveVolumeStyle(raw, customStyleGlyphId(raw)?.let { id -> glyphs.firstOrNull { it.id == id }?.frame })
-                    AppMode.flash(volumeFrame(style, value, max, step = base), Settings.volumeSeconds(context) * 1000L)
+                    val (style, _) = resolveVolumeStyle(raw, null)
+                    AppMode.flash(volumeFrame(style, value, max), Settings.volumeSeconds(context) * 1000L)
                 }
                 if (!logged) { logged = true; MatrixController.log("volume indicator active") }
             }
@@ -82,8 +86,8 @@ fun resolveVolumeStyle(raw: String, custom: Frame?): Pair<VolumeStyle, Frame?> {
 }
 
 /** Volume buckets follow the phone's own volume number directly: slider 30 -> bucket 30, slider
- *  160 (Nothing's 160-step volume) caps at bucket 100. Max is kept for callers but not used. */
-fun volumeBucket(level: Int, max: Int): Int = (level / 10).coerceIn(0, 10) * 10
+ *  160 (Nothing's 160-step volume) -> bucket 160, buckets drawn per 10. Max is informational. */
+fun volumeBucket(level: Int, max: Int): Int = (level.coerceIn(0, 160) / 10) * 10
 
 /** Pure frame for a volume level (0..max) in the configured style; level 0 is a single dim centre dot.
  *  With a `step` glyph, the glyph renders beside the level dots; dots win where both are lit. */

@@ -74,6 +74,9 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, onBack: () -> Unit) 
         when {
             stepBucket != null -> Settings.stepIcon(ctx, stepBucket)?.let {
                 com.jero009.openglyph.data.CustomGlyph("", "", listOf(it))
+            } ?: Settings.stepTemplate(ctx, stepBucket)?.let {
+                // new bucket: start from the nearest drawn step as a template you can extend
+                com.jero009.openglyph.data.CustomGlyph("", "", listOf(it))
             }
             else -> glyphId?.let { id -> Settings.customGlyphs(ctx).firstOrNull { it.id == id } }
         }

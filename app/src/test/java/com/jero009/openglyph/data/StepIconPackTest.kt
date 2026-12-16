@@ -68,7 +68,7 @@ class StepIconPackTest {
         assertEquals("stepicon_40", Settings.stepIconKey(40))
         assertEquals("stepicon_100", Settings.stepIconKey(100))
         assertEquals("stepicon_0", Settings.stepIconKey(-10))
-        assertEquals("stepicon_100", Settings.stepIconKey(110))
+        assertEquals("stepicon_110", Settings.stepIconKey(110))
     }
 
     // ---- legacy migration: volume_step_<bucket> glyph-id keys -> pack frames ----
