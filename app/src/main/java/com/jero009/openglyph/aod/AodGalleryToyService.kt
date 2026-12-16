@@ -38,19 +38,19 @@ class AodGalleryToyService : Service() {
     private val messenger = Messenger(Handler(Looper.getMainLooper()) { msg ->
         val data = msg.data?.getString(GlyphToy.MSG_GLYPH_TOY_DATA)
         MatrixController.log("toy msg what=${msg.what} data=$data")
-        if (msg.what == GlyphToy.MSG_GLYPH_TOY && data == GlyphToy.EVENT_AOD) { tick++; render() }
+        if (msg.what == GlyphToy.MSG_GLYPH_TOY && data == GlyphToy.EVENT_AOD && !TriggerService.RUNNING) { tick++; render() }
         true
     })
 
     override fun onBind(intent: Intent?): IBinder {
         MatrixController.log("AOD toy bound")
-        handler.post(animator)
-        MatrixController.connect(applicationContext) { render() }
+        handler.post(animator)   // animator yields per tick while the status service owns the session
+        if (!TriggerService.RUNNING) MatrixController.connect(applicationContext) { render() }
         return messenger.binder
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_REFRESH) { tick++; render() }
+        if (intent?.action == ACTION_REFRESH && !TriggerService.RUNNING) { tick++; render() }
         return START_NOT_STICKY
     }
 

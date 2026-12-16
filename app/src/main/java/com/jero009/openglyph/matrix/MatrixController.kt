@@ -18,6 +18,7 @@ object MatrixController {
     private var armed: String? = null          // which frame API the session is armed for
     private var appCtx: Context? = null
     private var pendingPush: (() -> Unit)? = null   // frame to push once the rebuilt session is up
+    private var rebuilding = false                  // a session rebuild is in flight
     private var lastAppPushAt = 0L                  // elapsedRealtime of the last app-mode push
     private fun nowMs(): Long = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
     val lines = mutableStateListOf<String>()          // UI log
@@ -43,8 +44,8 @@ object MatrixController {
     fun connect(context: Context, onReady: (() -> Unit)? = null) {
         val dev = device() ?: run { log("unsupported device: ${Build.MODEL}"); return }
         if (appCtx == null) appCtx = context.applicationContext
+        if (rebuilding) { pendingPush = onReady; return }
         if (ready && armed != null) { onReady?.invoke(); return }
-        pendingPush = onReady
         val m = GlyphMatrixManager.getInstance(context.applicationContext)
             ?: run { log("GlyphMatrixManager unavailable"); return }
         gmm = m
@@ -65,18 +66,21 @@ object MatrixController {
      * needs the other mode, rebuild the session fresh in that mode, then push.
      */
     private fun arm(mode: String, push: () -> Unit) {
+        if (rebuilding) { pendingPush = push; return }   // one rebuild at a time; latest frame wins
         if (armed == mode && ready) { push(); return }
         val ctx = appCtx ?: return
         val dev = device() ?: return
         pendingPush = push
+        rebuilding = true
         runCatching { gmm?.unInit() }
-        val m = GlyphMatrixManager.getInstance(ctx) ?: return
+        val m = GlyphMatrixManager.getInstance(ctx) ?: run { rebuilding = false; return }
         gmm = m
         ready = false
         m.init(object : GlyphMatrixManager.Callback {
             override fun onServiceConnected(name: ComponentName) {
                 ready = runCatching { m.register(dev) }.getOrDefault(false)
                 armed = if (ready) mode else null
+                rebuilding = false
                 log("re-armed $mode ready=$ready")
                 pendingPush?.invoke(); pendingPush = null
             }

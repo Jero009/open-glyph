@@ -35,6 +35,7 @@ object VolumeIndicator {
                 val glyphs = Settings.customGlyphs(context)
                 val raw = Settings.volumeStyleRaw(context)
                 val bucket = volumeBucket(value, max)
+                MatrixController.log("volume $value/$max -> bucket $bucket style=$raw")
                 if (raw == STEPS_VOLUME_STYLE) {
                     // STEPS: the drawn glyph for the nearest bucket at or below the current volume
                     // (falling back upward, then to plain BAR when the pack is empty) + BAR level dots
