@@ -2,6 +2,16 @@
 <resources>
     <string name="media_visualizer_notification">Music visualizer</string>
     <string name="media_visualizer_stop">Stop</string>
+    <!-- v2.2.1 app awareness + custom glyph style -->
+    <string name="media_visualizer_playing">Playing app</string>
+    <string name="media_visualizer_playing_none">Nothing detected</string>
+    <string name="media_visualizer_include">Include apps</string>
+    <string name="media_visualizer_all_apps">All apps</string>
+    <string name="media_visualizer_listener_needed">Notification access is needed to detect the playing app</string>
+    <string name="media_visualizer_listener_settings">Notification access settings</string>
+    <string name="media_visualizer_custom_glyphs">Custom glyphs</string>
+    <string name="media_visualizer_custom_empty">Draw a glyph and it will dance to the music</string>
+    <string name="media_visualizer_custom_hint">Audio picks the frame · single-frame glyphs pulse</string>
     <string name="media_pomodoro_notification">Pomodoro</string>
     <string name="media_pomodoro_work">Work</string>
     <string name="media_pomodoro_break">Break</string>
