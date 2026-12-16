@@ -44,6 +44,9 @@ object AppMode {
     /** An in-app toy takes the matrix (games, coin); the service loop stops drawing until release. */
     fun own(id: String?) { synchronized(lock) { owner = id } }
 
+    /** True while a game or other in-app screen owns the matrix. */
+    fun owned(): Boolean = synchronized(lock) { owner != null }
+
     /** Called by the service loop. Returns true while something is on the matrix. */
     fun render(): Boolean {
         var f: Frame? = null

@@ -10,6 +10,7 @@ import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.designs.Designs
 import com.jero009.openglyph.designs.animationDelayMs
 import com.jero009.openglyph.matrix.MatrixController
+import com.jero009.openglyph.status.TriggerService
 import com.nothing.ketchum.GlyphToy
 import java.time.LocalDateTime
 
@@ -27,9 +28,9 @@ class AodGalleryToyService : Service() {
         override fun run() {
             // each tick re-reads the design, so switching designs changes the cadence without a restart:
             // animated custom glyphs step at their own frameDurMs, built-ins stay at 1 fps.
-            // Yield fully while tools or flashes own the matrix (plus cooldown) - the rebuild
-            // churn otherwise wipes their frames.
-            val delay = if (!MatrixController.appRecentlyActive()) { tick++; render() } else 1000L
+            // While the status service is up it owns the process session in app mode (it composes
+            // the AOD design itself); the toy only pushes when no tools are running.
+            val delay = if (!TriggerService.RUNNING) { tick++; render() } else 1000L
             handler.postDelayed(this, delay)
         }
     }

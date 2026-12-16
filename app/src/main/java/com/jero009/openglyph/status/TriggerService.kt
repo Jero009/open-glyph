@@ -15,17 +15,39 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.jero009.openglyph.R
 import com.jero009.openglyph.data.Settings
+import com.jero009.openglyph.designs.Designs
 import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.MatrixController
+import java.time.LocalDateTime
 
-/** The one background service: renders flashes and holds on the Glyph matrix for every enabled status tool. */
+/**
+ * The one background service: renders flashes and holds on the Glyph matrix for every enabled
+ * status tool, plus the selected AOD design whenever nothing else is showing.
+ *
+ * While this service is up it owns the process's Glyph session in app mode (RUNNING = true and
+ * the AOD toy animator yields); when all tools are disabled it stops and the toy session takes
+ * the matrix back. Tool frames and the design are composed in one render loop, so they never
+ * fight over the session.
+ */
 class TriggerService : Service() {
     private lateinit var handler: Handler
     private val thread = HandlerThread("Trigger").apply { start() }
     private var tools = false
+    private var aodTick = 0
 
     private val renderLoop = object : Runnable {
-        override fun run() { AppMode.render(); handler.postDelayed(this, 250) }
+        override fun run() {
+            // flash > holds > selected AOD design (animated designs step at the 250 ms loop)
+            val toolFrame = AppMode.render()
+            if (!toolFrame && !AppMode.owned()) {
+                val d = Designs.resolve(this@TriggerService, Settings.aodDesignId(this@TriggerService))
+                if (d != null) {
+                    aodTick++
+                    MatrixController.showApp(d.render(MatrixController.matrixLength(), aodTick, LocalDateTime.now()))
+                }
+            }
+            handler.postDelayed(this, 250)
+        }
     }
     private val secondLoop = object : Runnable {
         override fun run() {
@@ -44,6 +66,7 @@ class TriggerService : Service() {
     override fun onCreate() {
         super.onCreate()
         handler = Handler(thread.looper)
+        RUNNING = true
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, "Open Glyph", NotificationManager.IMPORTANCE_LOW))
         val n: Notification = NotificationCompat.Builder(this, CHANNEL)
@@ -81,11 +104,14 @@ class TriggerService : Service() {
         VolumeIndicator.stop(this)
         AppMode.clear()
         MatrixController.closeApp()
+        RUNNING = false
         thread.quitSafely()
         super.onDestroy()
     }
 
     companion object {
+        /** True while this service renders app frames - the AOD toy yields while it is up. */
+        @Volatile var RUNNING = false
         const val CHANNEL = "open_glyph"
         const val ID = 1
 
