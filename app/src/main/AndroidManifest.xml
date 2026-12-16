@@ -16,6 +16,7 @@
 
     <!-- wp:media -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- /wp:media -->
 
@@ -83,7 +84,7 @@
         </receiver>
         <!-- /wp:status -->
         <!-- wp:media -->
-        <service android:name=".tools.visualizer.VisualizerService" android:exported="false" android:foregroundServiceType="mediaProjection" />
+        <service android:name=".tools.visualizer.VisualizerService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />
         <service android:name=".tools.pomodoro.PomodoroService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Renders Pomodoro frames on the Glyph Matrix" />
         </service>
