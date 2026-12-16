@@ -1,0 +1,137 @@
+package com.jero009.openglyph.ui
+
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.jero009.openglyph.R
+import com.jero009.openglyph.data.CustomGlyph
+import com.jero009.openglyph.data.Settings
+import com.jero009.openglyph.designs.Designs
+import com.jero009.openglyph.import.PngImport
+import com.jero009.openglyph.matrix.Frame
+import kotlin.math.roundToInt
+
+@Composable
+fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit) {
+    val ctx = LocalContext.current
+    var brightness by remember { mutableFloatStateOf(Settings.brightness(ctx).toFloat()) }
+    var customs by remember { mutableStateOf(Settings.customGlyphs(ctx)) }
+    var pending by remember { mutableStateOf<Frame?>(null) }
+    var name by remember { mutableStateOf("") }
+
+    Column(Modifier.fillMaxSize().background(Black).verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Kicker(stringResource(R.string.settings_title))
+            Text("OPEN GLYPH", style = MaterialTheme.typography.labelLarge, color = Dim)
+        }
+        PageTitle(stringResource(R.string.settings_title))
+
+        NtCard {
+            SliderRow(stringResource(R.string.settings_brightness), brightness, 20f..255f,
+                valueText = brightness.roundToInt().toString()) {
+                brightness = it
+                Settings.setBrightness(ctx, it.roundToInt())
+            }
+        }
+
+        SectionHeader(stringResource(R.string.settings_title))
+        val aod = Designs.resolve(ctx, Settings.aodDesignId(ctx)) ?: Designs.all.first()
+        NavRow(stringResource(R.string.settings_aod_glyph),
+            value = if (aod.nameRes != 0) stringResource(aod.nameRes) else aod.id.removePrefix("custom:"),
+            onClick = { onOpenDesign(Settings.aodDesignId(ctx)) })
+        NavRow(stringResource(R.string.settings_volume), onClick = { onOpenTool("volume") })
+        NavRow(stringResource(R.string.settings_pomodoro), onClick = { onOpenTool("pomodoro") })
+
+        SectionHeader(stringResource(R.string.settings_custom_glyphs))
+        NtCard {
+            val import = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+                if (uri != null) {
+                    val f = PngImport.fromUri(ctx, uri)
+                    if (f == null) Toast.makeText(ctx, R.string.ui_import_failed, Toast.LENGTH_SHORT).show()
+                    else { name = ""; pending = f }
+                }
+            }
+            PrimaryButton(stringResource(R.string.settings_import_png), { import.launch("image/*") }, Modifier.fillMaxWidth())
+            if (customs.isEmpty())
+                Text(stringResource(R.string.settings_no_custom), style = MaterialTheme.typography.bodySmall, color = Dim)
+            customs.forEach { g ->
+                NtRow {
+                    MatrixView(g.frame, 13, Modifier.padding(vertical = 4.dp).height(36.dp))
+                    MainLabel(g.name)
+                    TextButton(onClick = {
+                        Settings.deleteCustomGlyph(ctx, g.id)
+                        customs = Settings.customGlyphs(ctx)
+                    }) { Text(stringResource(R.string.settings_delete).uppercase(), color = SignalRed) }
+                }
+            }
+        }
+
+        SectionHeader(stringResource(R.string.settings_about))
+        NtCard {
+            Text(stringResource(R.string.settings_about_body, version(ctx)), style = MaterialTheme.typography.bodySmall, color = White)
+            Text(stringResource(R.string.settings_about_eula), style = MaterialTheme.typography.bodySmall, color = Dim)
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+
+    pending?.let { frame ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text(stringResource(R.string.settings_name_hint), color = White) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MatrixView(frame, 13, Modifier.height(80.dp).fillMaxWidth())
+                    OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true,
+                        placeholder = { Text(stringResource(R.string.settings_name_hint), color = Dim) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = White, unfocusedTextColor = White, cursorColor = White,
+                            focusedBorderColor = Dim, unfocusedBorderColor = Hairline))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    Settings.addCustomGlyph(ctx, name.trim().ifEmpty { "glyph" }, frame)
+                    customs = Settings.customGlyphs(ctx)
+                    pending = null
+                }) { Text(stringResource(R.string.settings_save).uppercase(), color = White) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pending = null }) { Text(stringResource(R.string.settings_cancel).uppercase(), color = Dim) }
+            },
+            containerColor = Surface,
+        )
+    }
+}
+
+private fun version(ctx: android.content.Context): String = runCatching {
+    ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
+}.getOrDefault("?")
