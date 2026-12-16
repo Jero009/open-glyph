@@ -52,6 +52,7 @@ import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.status.StatusTools
 import com.jero009.openglyph.status.TriggerIcons
 import com.jero009.openglyph.status.TriggerService
+import com.jero009.openglyph.status.STEPS_VOLUME_STYLE
 import com.jero009.openglyph.status.customStyleKey
 import com.jero009.openglyph.tools.Tool
 import com.jero009.openglyph.tools.Tools
@@ -210,9 +211,11 @@ private fun VolumeControls(ctx: Context, onOpenEditor: (String) -> Unit) {
     SectionHeader(stringResource(R.string.tool_volume))
     NtCard {
         Kicker(stringResource(R.string.tool_style))
-        val builtIn = when (style) { "BAR" -> 0; "RING" -> 1; "NUMBER" -> 2; else -> -1 }
-        Segmented(listOf("BAR", "RING", "NUMBER"), builtIn) { i ->
-            style = VolumeStyle.entries[i].name
+        // BAR / RING / NUM / STEPS (v2.0.2): four compact pills; STEPS renders the step icon pack
+        val pills = listOf("BAR", "RING", "NUM", "STEPS")
+        val selected = when (style) { "BAR" -> 0; "RING" -> 1; "NUMBER" -> 2; STEPS_VOLUME_STYLE -> 3; else -> -1 }
+        Segmented(pills, selected) { i ->
+            style = if (i == 3) STEPS_VOLUME_STYLE else VolumeStyle.entries[i].name
             Settings.setVolumeStyle(ctx, style)
         }
         Kicker(stringResource(R.string.tool_custom_styles))
