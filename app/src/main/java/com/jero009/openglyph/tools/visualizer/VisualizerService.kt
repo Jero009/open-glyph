@@ -82,16 +82,22 @@ class VisualizerService : Service() {
                 MicAction.STOP_CAPTURE -> releaseRecorder()
                 MicAction.KEEP -> {}
             }
-            val f = when (frameSource(noMic, musicPlaying, included)) {
-                FrameSource.CAPTURED -> capturedFrame(raw, glyphId)
-                FrameSource.SYNTHETIC_PLAYING -> playingFrame(raw, glyphId)
-                FrameSource.SYNTHETIC_PAUSED -> pausedFrame(raw, glyphId)
-                FrameSource.DARK -> darkFrame()
+            val source = frameSource(noMic, musicPlaying, included)
+            if (source == FrameSource.SYNTHETIC_PAUSED || source == FrameSource.DARK) {
+                // Music stopped: release the matrix entirely so the AOD design returns
+                // (a held dark frame would leave the glyph black, Jernej bug 2.3.1).
+                AppMode.hold("visualizer", null)
+                AppMode.render()
+            } else {
+                lastFrame = when (source) {
+                    FrameSource.CAPTURED -> capturedFrame(raw, glyphId)
+                    FrameSource.SYNTHETIC_PLAYING -> playingFrame(raw, glyphId)
+                    else -> darkFrame()
+                }
+                AppMode.hold("visualizer", null)
+                AppMode.hold("visualizer") { lastFrame }
+                AppMode.render()
             }
-            lastFrame = f
-            AppMode.hold("visualizer", null)
-            AppMode.hold("visualizer") { lastFrame }
-            AppMode.render()
             handler.postDelayed(this, 1000L / FPS)
         }
     }
