@@ -67,7 +67,7 @@ object Settings {
     /** The pack glyph for a volume bucket, or null (plain level indicator). First read of a bucket
      *  still carrying a v2.0.1 legacy glyph id migrates its bits into the pack. */
     fun stepIcon(ctx: Context, bucket: Int): Frame? {
-        val b = bucket.coerceIn(0, 100)
+        val b = bucket.coerceIn(0, 160)
         p(ctx).getString(stepIconKey(b), null)?.let { return decodeStepIcon(it) }
         val legacyId = volumeStepGlyphId(ctx, b)
         if (legacyId.isEmpty()) return null
