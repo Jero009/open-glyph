@@ -180,14 +180,13 @@ internal fun homeSectionIcon(section: HomeSection): Frame = Grid(5).apply {
             set(1, 3); set(2, 3); set(3, 3)            // mouth
         }
         HomeSection.CREATE -> {
-            set(0, 4); set(1, 3); set(2, 2); set(3, 1); set(4, 0)   // pencil diagonal
-            set(1, 4)                                   // heel
+            set(0, 3); set(1, 2); set(2, 1); set(3, 0)   // pencil diagonal
+            set(1, 3)                                     // heel
         }
         HomeSection.PACKS -> {
-            set(0, 4)
             set(1, 3); set(1, 4)
             set(2, 2); set(2, 3); set(2, 4)
-            set(3, 1); set(3, 2); set(3, 3)
+            set(3, 1); set(3, 2); set(3, 3); set(3, 4)
         }
     }
 }.frame()
