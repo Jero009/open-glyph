@@ -24,6 +24,7 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.jero009.openglyph.R
+import com.jero009.openglyph.data.CustomGlyph
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.Frame
@@ -33,7 +34,16 @@ import com.jero009.openglyph.status.customStyleGlyphId
 import com.jero009.openglyph.tools.downloads.DownloadListenerService
 import kotlin.math.roundToInt
 
-/** Music visualizer on the Glyph: captures system audio (or the mic) and renders 8 Goertzel bands at 15 fps. */
+/**
+ * Music visualizer on the Glyph: renders 8 Goertzel bands at 15 fps.
+ *
+ * v2.3.1 lazy mic capture: the recorder (AudioRecord) is open only while music is actually
+ * audible - tool enabled, a session playing, playing app on the include list - and is
+ * stopped + released otherwise, so Android 12+'s mic indicator only appears while music
+ * plays. Starts/stops are debounced ([MicPolicy], [MIC_DEBOUNCE_MS]) so track skips do not
+ * flap. In no-mic mode ([Settings.musicNoMic]) nothing is ever captured: frames follow the
+ * media session synthetically ([frameSource]).
+ */
 class VisualizerService : Service() {
     private lateinit var handler: Handler
     private val thread = HandlerThread("Visualizer").apply { start() }
@@ -44,26 +54,39 @@ class VisualizerService : Service() {
     private var looping = false
     private val samples = ShortArray(WINDOW)
     private var playingPkg: String? = null
+    private var sessionsKnown = false // getActiveSessions answered at least once (listener access)
     private var sessionsAt = 0L
-    private var glyphCache: Pair<String, List<Frame>?>? = null
+    private var glyphCache: Pair<String, CustomGlyph?>? = null
+    private var kind = ACTION_PROJECTION // capture kind this run was started with
+    private val micPolicy = MicPolicy(MIC_DEBOUNCE_MS)
 
     private val loop = object : Runnable {
         override fun run() {
             if (!Settings.toolEnabled(this@VisualizerService, "visualizer")) { stopSelf(); return }
-            val rec = record
-            if (rec != null) runCatching { rec.read(samples, 0, samples.size, AudioRecord.READ_BLOCKING) }
             tick++
             val raw = Settings.visualizerStyle(this@VisualizerService)
             val glyphId = customStyleGlyphId(raw)
             val include = Settings.musicIncludeApps(this@VisualizerService)
-            // App awareness: only with a non-empty include list; without listener access nothing
-            // is detected, so a picked list idles the visualizer instead of rendering everything.
-            if (include.isNotEmpty()) refreshPlayingPackage()
-            val levels = bands(samples)
-            val f = when {
-                include.isNotEmpty() && !appIncluded(include, playingPkg) -> darkFrame()
-                glyphId != null -> customFrame(glyphFrames(glyphId).orEmpty(), levels.overallLevel()) ?: darkFrame()
-                else -> visualizerFrame(raw, levels, tick)
+            val noMic = Settings.musicNoMic(this@VisualizerService)
+            // App awareness: polled even with an empty include list - lazy capture needs the
+            // playback state. Without listener access sessions are unknown and the run falls
+            // back to legacy "assume playing".
+            refreshPlayingPackage()
+            val musicPlaying = playingPkg != null || !sessionsKnown
+            val included = appIncluded(include, playingPkg)
+            // Lazy capture: open/release the recorder only on debounced desired-state changes.
+            // No-mic mode feeds toolEnabled=false so the policy never opens (and releases any
+            // recorder still open from before the toggle).
+            when (micPolicy.evaluate(!noMic, musicPlaying, included, SystemClock.elapsedRealtime())) {
+                MicAction.START_CAPTURE -> openRecorder()
+                MicAction.STOP_CAPTURE -> releaseRecorder()
+                MicAction.KEEP -> {}
+            }
+            val f = when (frameSource(noMic, musicPlaying, included)) {
+                FrameSource.CAPTURED -> capturedFrame(raw, glyphId)
+                FrameSource.SYNTHETIC_PLAYING -> playingFrame(raw, glyphId)
+                FrameSource.SYNTHETIC_PAUSED -> pausedFrame(raw, glyphId)
+                FrameSource.DARK -> darkFrame()
             }
             lastFrame = f
             AppMode.hold("visualizer", null)
@@ -78,26 +101,57 @@ class VisualizerService : Service() {
 
     private fun darkFrame(): Frame = Frame(GRID * GRID)
 
-    /** The picked glyph's frames, cached per raw store version (decoding every tick would re-parse hex). */
-    private fun glyphFrames(id: String): List<Frame>? {
+    /** The frame from this tick's captured audio (no-op read while the recorder is closed). */
+    private fun capturedFrame(raw: String, glyphId: String?): Frame {
+        record?.let { rec -> runCatching { rec.read(samples, 0, samples.size, AudioRecord.READ_BLOCKING) } }
+        val levels = bands(samples)
+        return when {
+            glyphId != null -> customFrame(glyph(glyphId)?.frames.orEmpty(), levels.overallLevel()) ?: darkFrame()
+            else -> visualizerFrame(raw, levels, tick)
+        }
+    }
+
+    /** No-mic playback: the chosen style animates from a synthetic level, not the audio. */
+    private fun playingFrame(raw: String, glyphId: String?): Frame {
+        if (glyphId != null) {
+            val g = glyph(glyphId)
+            return customNoMicFrame(g?.frames.orEmpty(), elapsedMs(), g?.frameDurMs?.toLong() ?: NO_MIC_DEFAULT_FRAME_MS)
+                ?: darkFrame()
+        }
+        return visualizerFrame(raw, syntheticLevels(tick), tick)
+    }
+
+    /** No-mic (and released-capture) idle: static frame at level 0 for custom, dim static for built-ins. */
+    private fun pausedFrame(raw: String, glyphId: String?): Frame {
+        if (glyphId != null) return customNoMicFrame(glyph(glyphId)?.frames.orEmpty(), 0, playing = false) ?: darkFrame()
+        return visualizerFrame(raw, syntheticPausedLevels(), 0)
+    }
+
+    /** Wall-clock within the run at 15 fps; drives the synthetic cycle/pulse timing. */
+    private fun elapsedMs(): Long = tick * 1000L / FPS
+
+    /** The picked glyph, cached per raw store version (decoding every tick would re-parse hex). */
+    private fun glyph(id: String): CustomGlyph? {
         val store = Settings.customGlyphStore(this)
         glyphCache?.takeIf { it.first == store }?.let { return it.second }
-        val frames = Settings.customGlyphs(this).firstOrNull { it.id == id }?.frames
-        glyphCache = store to frames
-        return frames
+        val g = Settings.customGlyphs(this).firstOrNull { it.id == id }
+        glyphCache = store to g
+        return g
     }
 
     /** The package of the app playing right now, via the app's notification listener binding
-     *  (DownloadListenerService) + MediaSessionManager; throttled, null without listener access. */
+     *  (DownloadListenerService) + MediaSessionManager; throttled; [sessionsKnown] false without
+     *  listener access. */
     private fun refreshPlayingPackage() {
         val now = SystemClock.elapsedRealtime()
         if (now - sessionsAt < SESSION_THROTTLE_MS) return
         sessionsAt = now
-        playingPkg = runCatching {
-            val msm = getSystemService(MediaSessionManager::class.java) ?: return@runCatching null
+        runCatching {
+            val msm = getSystemService(MediaSessionManager::class.java) ?: return@runCatching
             val sessions = msm.getActiveSessions(ComponentName(this, DownloadListenerService::class.java))
-            playingPackage(sessions.map { it.packageName to (it.playbackState?.state ?: 0) })
-        }.getOrNull()
+            sessionsKnown = true
+            playingPkg = playingPackage(sessions.map { it.packageName to (it.playbackState?.state ?: 0) })
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -112,18 +166,24 @@ class VisualizerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
         if (action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
-        val mic = action == ACTION_MIC
-        if (mic && ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO)
+        if (action != null) kind = action
+        val noMic = Settings.musicNoMic(this)
+        if (!noMic && kind == ACTION_MIC && ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED) { stopSelf(); return START_NOT_STICKY }
         if (action != null) {
-            // The FGS type must match the capture kind: mic without projection consent, projection otherwise.
-            startForeground(ID, note(), if (mic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            else ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+            // The FGS type must match what this run does: mic capture, projection capture, or
+            // a purely synthetic no-mic run that never touches the recorder.
+            startForeground(ID, note(), when {
+                noMic -> ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                kind == ACTION_MIC -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                else -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            })
         }
-        val started = when (action) {
-            ACTION_MIC -> startMic()
-            null -> false
-            else -> startCapture()
+        val started = when {
+            noMic -> true // synthetic run: no recorder at startup, the policy keeps it that way
+            kind == ACTION_MIC -> startMic()
+            action != null -> startCapture()
+            else -> false
         }
         if (started) {
             if (!looping) {
@@ -137,24 +197,33 @@ class VisualizerService : Service() {
         return START_STICKY
     }
 
-    /** System audio capture via the user-approved MediaProjection consent result. */
+    /** Opens the recorder per this run's kind: projection capture reuses the held MediaProjection
+     *  (consent is one-shot), everything else takes the mic fallback. */
+    private fun openRecorder(): Boolean = if (kind == ACTION_PROJECTION) startCapture() else startMic()
+
+    /** System audio capture via the user-approved MediaProjection consent result; the projection
+     *  is created once per consent and kept across lazy stop/start cycles. */
     private fun startCapture(): Boolean = runCatching {
-        val code = pendingResultCode
-        val data = pendingData ?: return false
-        val pm = getSystemService(MediaProjectionManager::class.java) ?: return false
-        val p = pm.getMediaProjection(code, data) ?: return false
-        pendingData = null
-        projection = p
-        p.registerCallback(object : MediaProjection.Callback() {
-            override fun onStop() { stopSelf() }
-        }, handler)
-        val capture = AudioPlaybackCaptureConfiguration.Builder(p)
+        if (projection == null) {
+            val code = pendingResultCode
+            val data = pendingData ?: return false
+            val pm = getSystemService(MediaProjectionManager::class.java) ?: return false
+            val p = pm.getMediaProjection(code, data) ?: return false
+            pendingData = null
+            projection = p
+            p.registerCallback(object : MediaProjection.Callback() {
+                override fun onStop() { stopSelf() }
+            }, handler)
+            MatrixController.log("visualizer: system audio projection")
+        }
+        val capture = AudioPlaybackCaptureConfiguration.Builder(projection!!)
             .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
             .addMatchingUsage(AudioAttributes.USAGE_GAME)
             .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
             .build()
+        record?.release()
         record = audioRecordBuilder().setAudioPlaybackCaptureConfig(capture).build()?.also { it.startRecording() }
-        MatrixController.log("visualizer: system audio capture")
+        MatrixController.log("visualizer: capture open")
         true
     }.getOrDefault(false)
 
@@ -162,11 +231,21 @@ class VisualizerService : Service() {
     private fun startMic(): Boolean = runCatching {
         if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED) return false
+        record?.release()
         record = audioRecordBuilder()
             .setAudioSource(android.media.MediaRecorder.AudioSource.MIC).build()?.also { it.startRecording() }
         MatrixController.log("visualizer: microphone capture")
         true
     }.getOrDefault(false)
+
+    /** Stops and releases the recorder - the Android 12+ mic indicator clears here. The
+     *  MediaProjection (when held) stays alive so lazy capture can resume without new consent. */
+    private fun releaseRecorder() {
+        runCatching { record?.stop(); record?.release() }
+        record = null
+        samples.fill(0)
+        MatrixController.log("visualizer: capture released")
+    }
 
     private fun audioRecordBuilder() = AudioRecord.Builder()
         .setAudioFormat(
@@ -177,8 +256,7 @@ class VisualizerService : Service() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         looping = false
-        runCatching { record?.stop(); record?.release() }
-        record = null
+        releaseRecorder()
         runCatching { projection?.stop() }
         projection = null
         AppMode.hold("visualizer", null)
@@ -204,12 +282,13 @@ class VisualizerService : Service() {
         const val ID = 3
         const val ACTION_PROJECTION = "com.jero009.openglyph.visualizer.PROJECTION"
         const val ACTION_MIC = "com.jero009.openglyph.visualizer.MIC"
+        const val ACTION_SYNTH = "com.jero009.openglyph.visualizer.SYNTH"
         const val ACTION_STOP = "com.jero009.openglyph.visualizer.STOP"
         const val RATE = 22050
         const val FPS = 15
         const val WINDOW = 2048 // ~93 ms at 22.05 kHz
         const val GRID = 13
-        const val SESSION_THROTTLE_MS = 500L // MediaSessionManager poll rate while an include list is set
+        const val SESSION_THROTTLE_MS = 500L // MediaSessionManager poll rate; matches the mic debounce
 
         private var pendingResultCode = 0
         private var pendingData: Intent? = null
@@ -223,5 +302,9 @@ class VisualizerService : Service() {
 
         fun startMic(ctx: Context) =
             ContextCompat.startForegroundService(ctx, Intent(ctx, VisualizerService::class.java).setAction(ACTION_MIC))
+
+        /** Starts a no-mic run: media-session-driven synthetic frames, no capture at all. */
+        fun startSynthetic(ctx: Context) =
+            ContextCompat.startForegroundService(ctx, Intent(ctx, VisualizerService::class.java).setAction(ACTION_SYNTH))
     }
 }

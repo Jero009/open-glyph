@@ -309,6 +309,7 @@ private fun VisualizerControls(ctx: Context, onOpenEditor: (String) -> Unit) {
     val styles = listOf("bars", "eq", "pulse", "radial", "wave")
     var style by remember { mutableStateOf(Settings.visualizerStyle(ctx)) }
     var include by remember { mutableStateOf(Settings.musicIncludeApps(ctx)) }
+    var noMic by remember { mutableStateOf(Settings.musicNoMic(ctx)) }
     var sessions by remember { mutableStateOf(emptyList<Pair<String, Int>>()) }
     // re-read per recomposition: returning from the editor refreshes the glyph picker
     val customs = Settings.customGlyphs(ctx)
@@ -320,6 +321,13 @@ private fun VisualizerControls(ctx: Context, onOpenEditor: (String) -> Unit) {
             style = styles[i]
             Settings.setVisualizerStyle(ctx, style)
         }
+        // v2.3.1 no-mic mode: never capture, follow the media session synthetically
+        SwitchRow(stringResource(R.string.media_visualizer_no_mic), checked = noMic, onChecked = { on ->
+            noMic = on
+            Settings.setMusicNoMic(ctx, on)
+        })
+        if (noMic) Text(stringResource(R.string.media_visualizer_no_mic_hint),
+            style = MaterialTheme.typography.bodySmall, color = Dim)
         Kicker(stringResource(R.string.media_visualizer_custom_glyphs))
         if (customs.isEmpty()) Text(stringResource(R.string.media_visualizer_custom_empty),
             style = MaterialTheme.typography.bodySmall, color = Dim)
@@ -371,23 +379,30 @@ private fun VisualizerControls(ctx: Context, onOpenEditor: (String) -> Unit) {
             runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         }, Modifier.fillMaxWidth())
         Spacer(Modifier.height(4.dp))
-        val capture = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-            if (res.resultCode == Activity.RESULT_OK && res.data != null) {
-                VisualizerService.start(ctx, res.resultCode, res.data!!)
+        if (noMic) {
+            // No-mic mode: no capture launchers at all - the run is media-session-driven only.
+            GhostButton(stringResource(R.string.media_visualizer_start_synth), {
+                VisualizerService.startSynthetic(ctx)
+            }, Modifier.fillMaxWidth())
+        } else {
+            val capture = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+                if (res.resultCode == Activity.RESULT_OK && res.data != null) {
+                    VisualizerService.start(ctx, res.resultCode, res.data!!)
+                }
             }
-        }
-        PrimaryButton(stringResource(R.string.tool_visualizer_start), {
-            runCatching {
-                val mpm = ctx.getSystemService(MediaProjectionManager::class.java)!!
-                capture.launch(mpm.createScreenCaptureIntent())
+            PrimaryButton(stringResource(R.string.tool_visualizer_start), {
+                runCatching {
+                    val mpm = ctx.getSystemService(MediaProjectionManager::class.java)!!
+                    capture.launch(mpm.createScreenCaptureIntent())
+                }
+            }, Modifier.fillMaxWidth())
+            val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                if (granted) VisualizerService.startMic(ctx)
             }
-        }, Modifier.fillMaxWidth())
-        val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) VisualizerService.startMic(ctx)
+            GhostButton(stringResource(R.string.tool_visualizer_mic), {
+                mic.launch(android.Manifest.permission.RECORD_AUDIO)
+            }, Modifier.fillMaxWidth())
         }
-        GhostButton(stringResource(R.string.tool_visualizer_mic), {
-            mic.launch(android.Manifest.permission.RECORD_AUDIO)
-        }, Modifier.fillMaxWidth())
     }
 }
 

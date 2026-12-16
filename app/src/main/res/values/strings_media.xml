@@ -12,6 +12,10 @@
     <string name="media_visualizer_custom_glyphs">Custom glyphs</string>
     <string name="media_visualizer_custom_empty">Draw a glyph and it will dance to the music</string>
     <string name="media_visualizer_custom_hint">Audio picks the frame · single-frame glyphs pulse</string>
+    <!-- v2.3.1 no-mic mode -->
+    <string name="media_visualizer_no_mic">Dance without mic (no indicator)</string>
+    <string name="media_visualizer_no_mic_hint">no mic indicator; animation follows playback, not the actual audio</string>
+    <string name="media_visualizer_start_synth">Start without capture</string>
     <string name="media_pomodoro_notification">Pomodoro</string>
     <string name="media_pomodoro_work">Work</string>
     <string name="media_pomodoro_break">Break</string>
