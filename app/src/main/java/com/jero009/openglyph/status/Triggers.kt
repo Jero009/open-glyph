@@ -22,6 +22,20 @@ import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.Frame
 import java.util.concurrent.Executor
 
+/** What Triggers.set() should do to the matrix for a trigger state change. */
+enum class TorchAction { HOLD_ON, HOLD_CLEAR, NONE }
+
+/** Pure torch dispatch (JVM tested): the torch is HOLD semantics regardless of the stored FLASH/HOLD mode -
+ *  hold while the flashlight is on (first samples included), clear the hold when it goes off, nothing off->off. */
+internal fun torchDispatch(mode: TriggerMode, was: Boolean?, now: Boolean): TorchAction = when {
+    now -> TorchAction.HOLD_ON
+    was == true -> TorchAction.HOLD_CLEAR
+    else -> TorchAction.NONE
+}
+
+/** Pure airplane poll mapping (JVM tested): Settings.Global.AIRPLANE_MODE_ON (0 = off, nonzero = on). */
+internal fun airplaneOn(raw: Int): Boolean = raw != 0
+
 /** Trigger engine: system state changes become glyph flashes or dimmed holds, per the per-trigger settings. */
 object Triggers {
     private val state = HashMap<String, Boolean>()

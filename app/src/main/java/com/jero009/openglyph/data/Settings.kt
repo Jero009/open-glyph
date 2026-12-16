@@ -36,9 +36,12 @@ object Settings {
     fun triggerInvert(ctx: Context, id: String): Boolean = p(ctx).getBoolean("trigger_invert_$id", false)
     fun setTriggerInvert(ctx: Context, id: String, on: Boolean) = p(ctx).edit().putBoolean("trigger_invert_$id", on).apply()
 
-    fun volumeStyle(ctx: Context): VolumeStyle =
-        p(ctx).getString("volume_style", "BAR")!!.let { s -> VolumeStyle.entries.firstOrNull { it.name == s } ?: VolumeStyle.BAR }
-    fun setVolumeStyle(ctx: Context, style: VolumeStyle) = p(ctx).edit().putString("volume_style", style.name).apply()
+    fun volumeStyle(ctx: Context): VolumeStyle = VolumeStyle.entries.firstOrNull { it.name == volumeStyleRaw(ctx) } ?: VolumeStyle.BAR
+
+    /** The volume style key: a [VolumeStyle] name or "custom:<glyphId>" (custom indicators, v2.0.1). */
+    fun volumeStyleRaw(ctx: Context): String = p(ctx).getString("volume_style", "BAR")!!
+    fun setVolumeStyle(ctx: Context, style: VolumeStyle) = setVolumeStyle(ctx, style.name)
+    fun setVolumeStyle(ctx: Context, raw: String) = p(ctx).edit().putString("volume_style", raw).apply()
     fun volumeSeconds(ctx: Context): Int = p(ctx).getInt("volume_seconds", 2)
     fun setVolumeSeconds(ctx: Context, s: Int) = p(ctx).edit().putInt("volume_seconds", s.coerceIn(1, 5)).apply()
 
