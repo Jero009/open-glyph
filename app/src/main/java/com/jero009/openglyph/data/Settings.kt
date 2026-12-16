@@ -269,9 +269,15 @@ object Settings {
         p(ctx).getString("download_style", "RING")!!.let { s -> VolumeStyle.entries.firstOrNull { it.name == s } ?: VolumeStyle.RING }
     fun setDownloadStyle(ctx: Context, style: VolumeStyle) = p(ctx).edit().putString("download_style", style.name).apply()
 
-    /** Visualizer style: bars, eq, pulse, radial, wave. */
+    /** Visualizer style: bars, eq, pulse, radial, wave — or "custom:<glyphId>" (v2.2.1, same
+     *  prefix convention as volume_style/customStyleKey; the glyph dances to the music). */
     fun visualizerStyle(ctx: Context): String = p(ctx).getString("visualizer_style", "bars")!!
     fun setVisualizerStyle(ctx: Context, style: String) = p(ctx).edit().putString("visualizer_style", style).apply()
+
+    /** v2.2.1 app awareness: the visualizer include allowlist. Empty = All apps (default, legacy
+     *  behaviour); non-empty = render only while the detected playing app package is on the list. */
+    fun musicIncludeApps(ctx: Context): Set<String> = p(ctx).getStringSet("music_include_apps", emptySet())!!
+    fun setMusicIncludeApps(ctx: Context, apps: Set<String>) = p(ctx).edit().putStringSet("music_include_apps", apps).apply()
 
     /** Pomodoro end sound, 1..7. */
     fun pomodoroSound(ctx: Context): Int = p(ctx).getInt("pomodoro_sound", 1).coerceIn(1, 7)
@@ -290,6 +296,9 @@ object Settings {
     private const val CUSTOMS = "custom_glyphs"
 
     fun customGlyphs(ctx: Context): List<CustomGlyph> = decodeGlyphStore(p(ctx).getString(CUSTOMS, "")!!)
+
+    /** The raw glyph store string; lets callers cache decoded glyphs per store version (VisualizerService). */
+    fun customGlyphStore(ctx: Context): String = p(ctx).getString(CUSTOMS, "")!!
 
     /** Names cannot break the pipe-separated store format: no '|', no line breaks, trimmed, at most 24 chars. */
     internal fun sanitizeGlyphName(name: String): String =
