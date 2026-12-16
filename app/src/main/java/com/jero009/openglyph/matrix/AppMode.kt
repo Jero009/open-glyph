@@ -10,9 +10,10 @@ import androidx.compose.runtime.mutableStateOf
  * > holds (persistent frame providers; the last registered non-null provider wins).
  */
 object AppMode {
-    private val handler = Handler(Looper.getMainLooper())
+    private val handler by lazy { Handler(Looper.getMainLooper()) }
     var flash = mutableStateOf<Frame?>(null)
         private set
+    private val lock = Any()
     private val holds = LinkedHashMap<String, () -> Frame?>()
     private var owner: String? = null
     private var showing: Frame? = null
@@ -27,31 +28,38 @@ object AppMode {
 
     /** Registers a persistent frame provider under [id]; pass null to remove it. */
     fun hold(id: String, provider: (() -> Frame?)?) {
-        if (provider == null) holds.remove(id) else holds[id] = provider
+        synchronized(lock) { if (provider == null) holds.remove(id) else holds[id] = provider }
     }
 
-    fun holdsActive(): Boolean = holds.isNotEmpty()
+    fun holdsActive(): Boolean = synchronized(lock) { holds.isNotEmpty() }
 
     /** An in-app toy takes the matrix (games, coin); the service loop stops drawing until release. */
-    fun own(id: String?) { owner = id }
+    fun own(id: String?) { synchronized(lock) { owner = id } }
 
     /** Called by the service loop. Returns true while something is on the matrix. */
     fun render(): Boolean {
-        if (owner != null) return false
-        val provider = holds.values.lastOrNull { it() != null }
-        val f = flash.value ?: provider?.invoke()
-        if (f != showing) {
-            showing = f
-            if (f != null) MatrixController.showApp(f) else MatrixController.closeApp()
+        var f: Frame? = null
+        var changed = false
+        synchronized(lock) {
+            if (owner != null) return false
+            val provider = holds.values.lastOrNull { it() != null }
+            f = flash.value ?: provider?.invoke()
+            changed = f != showing
+            if (changed) showing = f
+        }
+        if (changed) {
+            if (f != null) MatrixController.showApp(f!!) else MatrixController.closeApp()
         }
         return f != null
     }
 
     fun clear() {
-        holds.clear()
-        flash.value = null
-        owner = null
-        showing = null
+        synchronized(lock) {
+            holds.clear()
+            flash.value = null
+            owner = null
+            showing = null
+        }
         MatrixController.closeApp()
     }
 }
