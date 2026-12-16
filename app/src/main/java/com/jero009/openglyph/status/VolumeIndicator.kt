@@ -32,7 +32,9 @@ object VolumeIndicator {
                 val value = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1)
                 val max = context.getSystemService(AudioManager::class.java)?.getStreamMaxVolume(type) ?: 0
                 if (value < 0 || max <= 0) return
-                AppMode.flash(volumeFrame(Settings.volumeStyle(context), value, max), Settings.volumeSeconds(context) * 1000L)
+                val stepId = Settings.volumeStepGlyphId(context, volumeBucket(value, max))
+                val step = if (stepId.isEmpty()) null else Settings.customGlyphs(context).firstOrNull { it.id == stepId }?.frame
+                AppMode.flash(volumeFrame(Settings.volumeStyle(context), value, max, step = step), Settings.volumeSeconds(context) * 1000L)
                 if (!logged) { logged = true; MatrixController.log("volume indicator active") }
             }
         }
@@ -46,8 +48,25 @@ object VolumeIndicator {
     }
 }
 
-/** Pure frame for a volume level (0..max) in the configured style; level 0 is a single dim centre dot. */
-fun volumeFrame(style: VolumeStyle, level: Int, max: Int, n: Int = 13): Frame {
+/** Volume 0..100 in steps of 10 (11 buckets 0, 10, ... 100); clamped, max <= 0 maps to bucket 0. */
+fun volumeBucket(level: Int, max: Int): Int {
+    if (max <= 0) return 0
+    val pct = level.coerceIn(0, max) * 100.0 / max
+    return (pct / 10).toInt().coerceIn(0, 10) * 10
+}
+
+/** Pure frame for a volume level (0..max) in the configured style; level 0 is a single dim centre dot.
+ *  With a `step` glyph (the bucket's custom icon), the glyph renders beside the level dots; dots win where both are lit. */
+fun volumeFrame(style: VolumeStyle, level: Int, max: Int, n: Int = 13, step: Frame? = null): Frame {
+    val base = levelFrame(style, level, max, n)
+    if (step == null) return base
+    val g = Grid(n)
+    for (i in 0 until n * n) { val v = step.getOrNull(i) ?: 0; if (v > 127) g.set(i % n, i / n, v) }
+    for (i in 0 until n * n) if (base[i] > 0) g.set(i % n, i / n, base[i])
+    return g.frame()
+}
+
+private fun levelFrame(style: VolumeStyle, level: Int, max: Int, n: Int): Frame {
     val g = Grid(n)
     val mid = n / 2
     if (level <= 0 || max <= 0) { g.set(mid, mid, 120); return g.frame() }

@@ -44,7 +44,7 @@ import com.jero009.openglyph.matrix.MatrixController
 import kotlin.math.roundToInt
 
 @Composable
-fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit) {
+fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit, onOpenEditor: (String) -> Unit) {
     val ctx = LocalContext.current
     var brightness by remember { mutableFloatStateOf(Settings.brightness(ctx).toFloat()) }
     var customs by remember { mutableStateOf(Settings.customGlyphs(ctx)) }
@@ -85,12 +85,16 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit)
                 }
             }
             PrimaryButton(stringResource(R.string.settings_import_png), { import.launch("image/*") }, Modifier.fillMaxWidth())
+            GhostButton(stringResource(R.string.settings_draw_new), { onOpenEditor("new") }, Modifier.fillMaxWidth())
             if (customs.isEmpty())
                 Text(stringResource(R.string.settings_no_custom), style = MaterialTheme.typography.bodySmall, color = Dim)
             customs.forEach { g ->
                 NtRow {
                     MatrixView(g.frame, 13, Modifier.padding(vertical = 4.dp).height(36.dp))
                     MainLabel(g.name)
+                    TextButton(onClick = { onOpenEditor(g.id) }) {
+                        Text(stringResource(R.string.settings_edit).uppercase(), color = White)
+                    }
                     TextButton(onClick = {
                         Settings.deleteCustomGlyph(ctx, g.id)
                         customs = Settings.customGlyphs(ctx)

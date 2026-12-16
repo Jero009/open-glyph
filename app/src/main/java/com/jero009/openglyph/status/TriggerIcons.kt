@@ -1,5 +1,7 @@
 package com.jero009.openglyph.status
 
+import android.content.Context
+import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.Grid
 import kotlin.math.abs
@@ -8,6 +10,21 @@ import kotlin.math.sqrt
 /** Built-in 13x13 icons for the status triggers plus the dim/invert filters (pure Kotlin). */
 object TriggerIcons {
     val ids = listOf("torch", "dnd", "ringer", "wifi", "bluetooth", "hotspot", "airplane", "data", "battery_low", "alarm", "charging")
+
+    /** Settings value meaning "use the built-in icon" (also the reset value). */
+    const val AUTO = "auto"
+
+    /** Resolved icon for a trigger: the custom glyph stored under Settings key "icon:<id>" first, else the built-in. */
+    fun resolve(ctx: Context, id: String, silent: Boolean = false): Frame {
+        val pref = Settings.triggerIcon(ctx, id)
+        val custom = if (pref != AUTO) Settings.customGlyphs(ctx).firstOrNull { it.id == pref }?.frame else null
+        return resolveFrame(pref, custom, id, silent)
+    }
+
+    /** Pure resolve order (JVM tested): custom > built-in > fallback (the torch icon for unknown ids). */
+    fun resolveFrame(pref: String, custom: Frame?, id: String, silent: Boolean = false): Frame =
+        if (pref != AUTO && custom != null) custom.copyOf()
+        else frame(if (ids.contains(id)) id else "torch", silent)
 
     fun frame(id: String, silent: Boolean = false): Frame {
         val g = Grid(13)

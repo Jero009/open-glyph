@@ -57,7 +57,7 @@ import com.jero009.openglyph.tools.visualizer.VisualizerService
 import kotlin.math.roundToInt
 
 @Composable
-fun ToolDetailScreen(id: String, onOpenDesign: (String) -> Unit, onBack: () -> Unit) {
+fun ToolDetailScreen(id: String, onOpenDesign: (String) -> Unit, onOpenEditor: (String) -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val tool = remember(id) { Tools.byId(id)!! }
     var enabled by remember(id) { mutableStateOf(Settings.toolEnabled(ctx, id)) }
@@ -85,8 +85,8 @@ fun ToolDetailScreen(id: String, onOpenDesign: (String) -> Unit, onBack: () -> U
             })
 
         when (id) {
-            StatusTools.TRIGGERS -> TriggersControls(ctx)
-            StatusTools.VOLUME -> VolumeControls(ctx)
+            StatusTools.TRIGGERS -> TriggersControls(ctx, onOpenEditor)
+            StatusTools.VOLUME -> VolumeControls(ctx, onOpenEditor)
             "downloads" -> DownloadsControls(ctx)
             "visualizer" -> VisualizerControls(ctx)
             "pomodoro" -> PomodoroControls(ctx)
@@ -98,7 +98,7 @@ fun ToolDetailScreen(id: String, onOpenDesign: (String) -> Unit, onBack: () -> U
 // ---- triggers ----
 
 @Composable
-private fun TriggersControls(ctx: Context) {
+private fun TriggersControls(ctx: Context, onOpenEditor: (String) -> Unit) {
     var expanded by remember { mutableStateOf<String?>(null) }
     SectionHeader(stringResource(R.string.tool_triggers))
     TriggerIcons.ids.forEach { tid ->
@@ -106,15 +106,15 @@ private fun TriggersControls(ctx: Context) {
         val mode = Settings.triggerMode(ctx, tid)
         val icon = Settings.triggerIcon(ctx, tid)
         NtRow(onClick = { expanded = if (open) null else tid }) {
-            MatrixView(TriggerIcons.frame(tid), 13, Modifier.size(32.dp))
+            MatrixView(TriggerIcons.resolve(ctx, tid), 13, Modifier.size(32.dp))
             MainLabel(triggerName(tid),
                 stringResource(if (mode == TriggerMode.FLASH) R.string.tool_mode_flash else R.string.tool_mode_hold)
                 + " · "
-                + (if (icon == "auto") stringResource(R.string.tool_icon_auto)
+                + (if (icon == TriggerIcons.AUTO) stringResource(R.string.tool_icon_auto)
                    else Settings.customGlyphs(ctx).firstOrNull { it.id == icon }?.name ?: stringResource(R.string.tool_icon_auto)))
             Kicker(if (open) "-" else "+", color = White)
         }
-        if (open) TriggerControls(ctx, tid)
+        if (open) TriggerControls(ctx, tid, onOpenEditor)
     }
 }
 
@@ -134,7 +134,7 @@ private fun triggerName(tid: String): String = when (tid) {
 }
 
 @Composable
-private fun TriggerControls(ctx: Context, tid: String) {
+private fun TriggerControls(ctx: Context, tid: String, onOpenEditor: (String) -> Unit) {
     val customs = Settings.customGlyphs(ctx)
     var pickerOpen by remember { mutableStateOf(false) }
     val mode = Settings.triggerMode(ctx, tid)
@@ -148,30 +148,38 @@ private fun TriggerControls(ctx: Context, tid: String) {
         }
         NtRow(onClick = { pickerOpen = true }) {
             MainLabel(stringResource(R.string.tool_icon))
-            Text(if (icon == "auto") stringResource(R.string.tool_icon_auto)
+            Text(if (icon == TriggerIcons.AUTO) stringResource(R.string.tool_icon_auto)
                  else customs.firstOrNull { it.id == icon }?.name ?: stringResource(R.string.tool_icon_auto),
                 style = MaterialTheme.typography.labelMedium, color = White)
         }
         SwitchRow(stringResource(R.string.tool_invert),
             checked = Settings.triggerInvert(ctx, tid), onChecked = { Settings.setTriggerInvert(ctx, tid, it) })
     }
-    if (pickerOpen) IconPicker(ctx, tid, customs) { pickerOpen = false }
+    if (pickerOpen) IconPicker(ctx, tid, customs, onOpenEditor) { pickerOpen = false }
 }
 
+/** Icon picker: the built-in icon (reset), every saved custom glyph, and DRAW NEW. */
 @Composable
-private fun IconPicker(ctx: Context, tid: String, customs: List<com.jero009.openglyph.data.CustomGlyph>, onClose: () -> Unit) {
+private fun IconPicker(ctx: Context, tid: String, customs: List<com.jero009.openglyph.data.CustomGlyph>,
+                       onOpenEditor: (String) -> Unit, onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.tool_icon), color = White) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { Settings.setTriggerIcon(ctx, tid, "auto"); onClose() }) {
-                    Text(stringResource(R.string.tool_icon_auto), color = White)
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                NtRow(onClick = { Settings.setTriggerIcon(ctx, tid, TriggerIcons.AUTO); onClose() }) {
+                    MatrixView(TriggerIcons.frame(tid), 13, Modifier.size(32.dp))
+                    MainLabel(stringResource(R.string.tool_icon_auto), stringResource(R.string.tool_icon_reset))
                 }
                 customs.forEach { g ->
-                    TextButton(onClick = { Settings.setTriggerIcon(ctx, tid, g.id); onClose() }) {
-                        Text(g.name, color = White)
+                    NtRow(onClick = { Settings.setTriggerIcon(ctx, tid, g.id); onClose() }) {
+                        MatrixView(g.frame, 13, Modifier.size(32.dp))
+                        MainLabel(g.name)
                     }
+                }
+                NtRow(onClick = { onOpenEditor("new"); onClose() }) {
+                    MainLabel(stringResource(R.string.settings_draw_new))
+                    Kicker("+", color = White)
                 }
             }
         },
@@ -183,9 +191,10 @@ private fun IconPicker(ctx: Context, tid: String, customs: List<com.jero009.open
 // ---- volume ----
 
 @Composable
-private fun VolumeControls(ctx: Context) {
+private fun VolumeControls(ctx: Context, onOpenEditor: (String) -> Unit) {
     val style = Settings.volumeStyle(ctx)
     val seconds = Settings.volumeSeconds(ctx)
+    var stepsOpen by remember { mutableStateOf(false) }
     SectionHeader(stringResource(R.string.tool_volume))
     NtCard {
         Kicker(stringResource(R.string.tool_style))
@@ -196,11 +205,64 @@ private fun VolumeControls(ctx: Context) {
             valueText = stringResource(R.string.tool_seconds, seconds)) {
             Settings.setVolumeSeconds(ctx, it.roundToInt())
         }
+        NtRow(onClick = { stepsOpen = true }) {
+            MainLabel(stringResource(R.string.tool_step_icons), stringResource(R.string.tool_step_icons_hint))
+            Kicker("+", color = White)
+        }
         Text(stringResource(R.string.tool_volume_note), style = MaterialTheme.typography.bodySmall, color = Dim)
         GhostButton(stringResource(R.string.tool_open_sound_settings), {
             runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)) }
         }, Modifier.fillMaxWidth())
     }
+    if (stepsOpen) StepIconsPicker(ctx, onOpenEditor) { stepsOpen = false }
+}
+
+/** STEP ICONS: one row per volume bucket (0..100 step 10), tap for the glyph picker, reset inline. */
+@Composable
+private fun StepIconsPicker(ctx: Context, onOpenEditor: (String) -> Unit, onClose: () -> Unit) {
+    var pickingFor by remember { mutableStateOf<Int?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val customs = remember(refresh) { Settings.customGlyphs(ctx) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(if (pickingFor == null) R.string.tool_step_icons else R.string.tool_icon), color = White) },
+        text = {
+            if (pickingFor == null) Column(Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                (0..100 step 10).forEach { bucket ->
+                    val g = customs.firstOrNull { it.id == Settings.volumeStepGlyphId(ctx, bucket) }
+                    NtRow(onClick = { pickingFor = bucket }) {
+                        MatrixView(g?.frame, 13, Modifier.size(32.dp))
+                        MainLabel(bucket.toString(), g?.name ?: stringResource(R.string.tool_icon_auto))
+                        TextButton(onClick = { Settings.setVolumeStepGlyphId(ctx, bucket, ""); refresh++ }) {
+                            Text(stringResource(R.string.tool_icon_reset).uppercase(), color = Dim)
+                        }
+                    }
+                }
+            }
+            else Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                NtRow(onClick = { Settings.setVolumeStepGlyphId(ctx, pickingFor!!, ""); onClose() }) {
+                    MainLabel(stringResource(R.string.tool_icon_auto), stringResource(R.string.tool_icon_reset))
+                }
+                customs.forEach { g ->
+                    NtRow(onClick = { Settings.setVolumeStepGlyphId(ctx, pickingFor!!, g.id); onClose() }) {
+                        MatrixView(g.frame, 13, Modifier.size(32.dp))
+                        MainLabel(g.name)
+                    }
+                }
+                NtRow(onClick = { onOpenEditor("new"); onClose() }) {
+                    MainLabel(stringResource(R.string.settings_draw_new))
+                    Kicker("+", color = White)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { if (pickingFor != null) pickingFor = null else onClose() }) {
+                Text(stringResource(if (pickingFor == null) R.string.settings_cancel else R.string.ui_back).uppercase(), color = Dim)
+            }
+        },
+        containerColor = com.jero009.openglyph.ui.Surface,
+    )
 }
 
 // ---- downloads ----

@@ -154,15 +154,9 @@ object Triggers {
     }
 
     private fun icon(ctx: Context, id: String): Frame {
-        val want = Prefs.triggerIcon(ctx, id)
-        val custom = if (want != "auto") Prefs.customGlyphs(ctx).firstOrNull { it.id == want } else null
-        val f = custom?.frame ?: when (id) {
-            "ringer" -> {
-                val silent = ctx.getSystemService(AudioManager::class.java)?.ringerMode != AudioManager.RINGER_MODE_NORMAL
-                TriggerIcons.frame(id, silent)
-            }
-            else -> TriggerIcons.frame(id)
-        }
+        val silent = id == "ringer" &&
+            ctx.getSystemService(AudioManager::class.java)?.ringerMode != AudioManager.RINGER_MODE_NORMAL
+        val f = TriggerIcons.resolve(ctx, id, silent)
         return if (Prefs.triggerInvert(ctx, id)) invert(f) else f
     }
 

@@ -51,6 +51,7 @@ fun GalleryScreen(
     onOpenTool: (String) -> Unit,
     onOpenGame: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenEditor: () -> Unit,
 ) {
     val ctx = LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -63,11 +64,12 @@ fun GalleryScreen(
 
     Column(Modifier.fillMaxSize().background(Black).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(20.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 PageTitle("OPEN GLYPH")
                 Text(stringResource(R.string.gallery_tagline), style = MaterialTheme.typography.bodySmall, color = Dim)
             }
+            GhostButton(stringResource(R.string.gallery_draw), onOpenEditor)
             GhostButton(stringResource(R.string.settings_title), onOpenSettings)
         }
         Spacer(Modifier.height(16.dp))

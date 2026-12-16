@@ -3,6 +3,8 @@ package com.jero009.openglyph.data
 import android.content.Context
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.WHITE
+import com.jero009.openglyph.matrix.frameOf
+import com.jero009.openglyph.matrix.bitsOf
 
 enum class TriggerMode { FLASH, HOLD }
 enum class VolumeStyle { BAR, RING, NUMBER, FILL }
@@ -28,9 +30,9 @@ object Settings {
         p(ctx).getString("trigger_mode_$id", "FLASH")!!.let { s -> TriggerMode.entries.firstOrNull { it.name == s } ?: TriggerMode.FLASH }
     fun setTriggerMode(ctx: Context, id: String, mode: TriggerMode) = p(ctx).edit().putString("trigger_mode_$id", mode.name).apply()
 
-    /** "auto" = the built-in icon for the trigger; otherwise a custom glyph id. */
-    fun triggerIcon(ctx: Context, id: String): String = p(ctx).getString("trigger_icon_$id", "auto")!!
-    fun setTriggerIcon(ctx: Context, id: String, glyphId: String) = p(ctx).edit().putString("trigger_icon_$id", glyphId).apply()
+    /** "auto" = the built-in icon for the trigger; otherwise a custom glyph id. Key: "icon:<triggerId>". */
+    fun triggerIcon(ctx: Context, id: String): String = p(ctx).getString("icon:$id", "auto")!!
+    fun setTriggerIcon(ctx: Context, id: String, glyphId: String) = p(ctx).edit().putString("icon:$id", glyphId).apply()
     fun triggerInvert(ctx: Context, id: String): Boolean = p(ctx).getBoolean("trigger_invert_$id", false)
     fun setTriggerInvert(ctx: Context, id: String, on: Boolean) = p(ctx).edit().putBoolean("trigger_invert_$id", on).apply()
 
@@ -39,6 +41,11 @@ object Settings {
     fun setVolumeStyle(ctx: Context, style: VolumeStyle) = p(ctx).edit().putString("volume_style", style.name).apply()
     fun volumeSeconds(ctx: Context): Int = p(ctx).getInt("volume_seconds", 2)
     fun setVolumeSeconds(ctx: Context, s: Int) = p(ctx).edit().putInt("volume_seconds", s.coerceIn(1, 5)).apply()
+
+    /** Custom glyph per volume bucket (0..100 in steps of 10, 11 buckets); "" = the default level indicator. */
+    fun volumeStepGlyphId(ctx: Context, bucket: Int): String = p(ctx).getString("volume_step_${bucket.coerceIn(0, 100)}", "")!!
+    fun setVolumeStepGlyphId(ctx: Context, bucket: Int, glyphId: String) =
+        p(ctx).edit().putString("volume_step_${bucket.coerceIn(0, 100)}", glyphId).apply()
 
     /** Download progress style; Ring is the default. */
     fun downloadStyle(ctx: Context): VolumeStyle =
@@ -64,30 +71,38 @@ object Settings {
     // Custom glyphs: one line per glyph "name|bits", bits = n*n chars of '0'/'1' for n = 13.
     private const val CUSTOMS = "custom_glyphs"
 
-    fun customGlyphs(ctx: Context): List<CustomGlyph> = p(ctx).getString(CUSTOMS, "")!!
-        .split('\n').filter { it.contains('|') }.map { line ->
-            val (name, bits) = line.split('|', limit = 2)
-            CustomGlyph("custom:$name", name, Frame(13 * 13) { if (bits.getOrNull(it) == '1') WHITE else 0 })
-        }
+    fun customGlyphs(ctx: Context): List<CustomGlyph> = decodeGlyphStore(p(ctx).getString(CUSTOMS, "")!!)
 
     /** Names cannot break the "name|bits" store format: no '|', no line breaks, trimmed, at most 24 chars. */
     internal fun sanitizeGlyphName(name: String): String =
         name.replace(Regex("[|\r\n]"), "").trim().take(24)
 
-    /** Adds or replaces (same name). The frame is thresholded at 50% and clipped to the circle. */
-    fun addCustomGlyph(ctx: Context, name: String, frame: Frame) {
+    /** Pure store ops (JVM tested, used by the editor): parse, serialise, add or replace (same name). */
+    internal fun decodeGlyphStore(store: String): List<CustomGlyph> = store.split('\n').filter { it.contains('|') }
+        .map { line ->
+            val (name, bits) = line.split('|', limit = 2)
+            CustomGlyph("custom:$name", name, frameOf(bits))
+        }
+
+    internal fun encodeGlyphStore(glyphs: List<CustomGlyph>): String =
+        glyphs.joinToString("\n") { "${it.name}|${bitsOf(it.frame)}" }
+
+    /** Adds or replaces (same name); the frame is thresholded at 50%. Empty/sanitized-away names keep the store. */
+    internal fun upsertGlyph(store: String, name: String, frame: Frame): String {
         val safe = sanitizeGlyphName(name)
-        if (safe.isEmpty()) return
-        val bits = buildString { for (i in 0 until 13 * 13) append(if (frame.getOrNull(i) ?: 0 > 127) '1' else '0') }
-        val kept = customGlyphs(ctx).filter { it.name != safe }.joinToString("\n") { "${it.name}|${encode(it.frame)}" }
-        val next = if (kept.isEmpty()) "$safe|$bits" else kept + "\n" + "$safe|$bits"
-        p(ctx).edit().putString(CUSTOMS, next).apply()
+        if (safe.isEmpty()) return store
+        val kept = decodeGlyphStore(store).filter { it.name != safe }
+        val body = encodeGlyphStore(kept)
+        val next = if (body.isEmpty()) "$safe|${bitsOf(frame)}" else "$body\n$safe|${bitsOf(frame)}"
+        return next
+    }
+
+    fun addCustomGlyph(ctx: Context, name: String, frame: Frame) {
+        p(ctx).edit().putString(CUSTOMS, upsertGlyph(p(ctx).getString(CUSTOMS, "")!!, name, frame)).apply()
     }
 
     fun deleteCustomGlyph(ctx: Context, id: String) {
-        val kept = customGlyphs(ctx).filter { it.id != id }.joinToString("\n") { "${it.name}|${encode(it.frame)}" }
-        p(ctx).edit().putString(CUSTOMS, kept).apply()
+        val kept = decodeGlyphStore(p(ctx).getString(CUSTOMS, "")!!).filter { it.id != id }
+        p(ctx).edit().putString(CUSTOMS, encodeGlyphStore(kept)).apply()
     }
-
-    private fun encode(f: Frame) = buildString { for (i in 0 until 13 * 13) append(if ((f.getOrNull(i) ?: 0) > 127) '1' else '0') }
 }
