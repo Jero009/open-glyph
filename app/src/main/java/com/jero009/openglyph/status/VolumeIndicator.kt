@@ -50,7 +50,7 @@ object VolumeIndicator {
 fun volumeFrame(style: VolumeStyle, level: Int, max: Int, n: Int = 13): Frame {
     val g = Grid(n)
     val mid = n / 2
-    if (level <= 0) { g.set(mid, mid, 120); return g.frame() }
+    if (level <= 0 || max <= 0) { g.set(mid, mid, 120); return g.frame() }
     val frac = level.coerceAtMost(max).toDouble() / max
     when (style) {
         VolumeStyle.RING -> {

@@ -70,11 +70,17 @@ object Settings {
             CustomGlyph("custom:$name", name, Frame(13 * 13) { if (bits.getOrNull(it) == '1') WHITE else 0 })
         }
 
+    /** Names cannot break the "name|bits" store format: no '|', no line breaks, trimmed, at most 24 chars. */
+    internal fun sanitizeGlyphName(name: String): String =
+        name.replace(Regex("[|\r\n]"), "").trim().take(24)
+
     /** Adds or replaces (same name). The frame is thresholded at 50% and clipped to the circle. */
     fun addCustomGlyph(ctx: Context, name: String, frame: Frame) {
+        val safe = sanitizeGlyphName(name)
+        if (safe.isEmpty()) return
         val bits = buildString { for (i in 0 until 13 * 13) append(if (frame.getOrNull(i) ?: 0 > 127) '1' else '0') }
-        val kept = customGlyphs(ctx).filter { it.name != name }.joinToString("\n") { "${it.name}|${encode(it.frame)}" }
-        val next = if (kept.isEmpty()) "$name|$bits" else kept + "\n" + "$name|$bits"
+        val kept = customGlyphs(ctx).filter { it.name != safe }.joinToString("\n") { "${it.name}|${encode(it.frame)}" }
+        val next = if (kept.isEmpty()) "$safe|$bits" else kept + "\n" + "$safe|$bits"
         p(ctx).edit().putString(CUSTOMS, next).apply()
     }
 

@@ -14,6 +14,7 @@ import android.media.AudioTrack
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.core.app.NotificationCompat
@@ -32,13 +33,19 @@ class PomodoroService : Service() {
     private lateinit var logic: PomodoroLogic
     private var ticks = 0
     private var looping = false
+    private var nextTickReal = 0L
     private var track: AudioTrack? = null
 
     private val loop = object : Runnable {
         override fun run() {
-            if (!logic.running) { looping = false; return }   // paused: no ticking, no prefs/notification churn
+            if (!logic.running) { looping = false; nextTickReal = 0; return }   // paused: no ticking, no prefs/notification churn
+            val now = SystemClock.elapsedRealtime()
+            if (nextTickReal == 0L) nextTickReal = now + 1000L
+            val seconds = dueSeconds(now, nextTickReal)
+            if (seconds <= 0) { handler.postDelayed(this, nextTickReal - now); return }
+            nextTickReal += seconds * 1000L
             ticks++
-            val ended = logic.tick(1)
+            val ended = logic.tick(seconds)
             save()
             if (ended) {
                 AppMode.flash(phaseFlashFrame(logic.phase, logic.minutesOf(logic.phase)), 2000)
@@ -50,12 +57,13 @@ class PomodoroService : Service() {
             AppMode.hold("pomodoro") { pomodoroFrame(logic.minutes(), logic.phase, ticks) }
             notifyProgress()
             if (logic.finished) {
+                looping = false
                 AppMode.hold("pomodoro", null)
                 TriggerService.update(this@PomodoroService)
                 stopSelf()
                 return
             }
-            handler.postDelayed(this, 1000)
+            handler.postDelayed(this, (nextTickReal - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
         }
     }
 
@@ -84,6 +92,7 @@ class PomodoroService : Service() {
                 save(); notifyProgress()
                 if (logic.running && !looping) {
                     looping = true
+                    nextTickReal = 0
                     handler.post(loop)
                 }
                 return START_STICKY
@@ -93,6 +102,7 @@ class PomodoroService : Service() {
         TriggerService.update(this)
         if (!looping) {
             looping = true
+            nextTickReal = 0
             logic.start()
             handler.post(loop)
         }
@@ -189,6 +199,10 @@ class PomodoroService : Service() {
         const val ID = 2
         const val ACTION_PAUSE = "com.jero009.openglyph.pomodoro.PAUSE"
         const val ACTION_RESET = "com.jero009.openglyph.pomodoro.RESET"
+
+        /** Whole seconds that have come due by [now] against the anchored [nextTickReal] (0 while still early). */
+        internal fun dueSeconds(now: Long, nextTickReal: Long): Int =
+            if (now < nextTickReal) 0 else ((now - nextTickReal) / 1000L).toInt() + 1
 
         fun start(ctx: Context) = ContextCompat.startForegroundService(ctx, Intent(ctx, PomodoroService::class.java))
         fun pause(ctx: Context) = ctx.startService(Intent(ctx, PomodoroService::class.java).setAction(ACTION_PAUSE))

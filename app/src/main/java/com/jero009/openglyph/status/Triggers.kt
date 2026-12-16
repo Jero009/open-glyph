@@ -80,10 +80,14 @@ object Triggers {
         reg(ctx, object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 val next = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime ?: 0L
-                if (next != lastAlarm) {
-                    val isNew = next > 0L
-                    lastAlarm = next
-                    if (isNew) flash(context, "alarm")
+                if (next == lastAlarm) return
+                val isNew = next > 0L
+                lastAlarm = next
+                if (!isNew) { AppMode.hold("trigger:alarm", null); return }
+                if (!Prefs.toolEnabled(context, StatusTools.TRIGGERS)) return
+                when (Prefs.triggerMode(context, "alarm")) {
+                    TriggerMode.HOLD -> AppMode.hold("trigger:alarm") { dim(icon(context, "alarm")) }
+                    TriggerMode.FLASH -> flash(context, "alarm")
                 }
             }
         }, IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED))
@@ -104,12 +108,15 @@ object Triggers {
     /** Polled once per second by the service. */
     fun tick(ctx: Context) {
         if (!Prefs.toolEnabled(ctx, StatusTools.TRIGGERS)) {
-            state.keys.forEach { AppMode.hold("trigger:$it", null) }
+            (state.keys + "alarm").forEach { AppMode.hold("trigger:$it", null) }
             return
         }
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         val f = nm.currentInterruptionFilter
         set(ctx, "dnd", f != NotificationManager.INTERRUPTION_FILTER_ALL && f != NotificationManager.INTERRUPTION_FILTER_UNKNOWN)
+        for ((id, now) in state)
+            if (now && !AppMode.hasHold("trigger:$id") && Prefs.triggerMode(ctx, id) == TriggerMode.HOLD)
+                AppMode.hold("trigger:$id") { dim(icon(ctx, id)) }
     }
 
     fun stop(ctx: Context) {

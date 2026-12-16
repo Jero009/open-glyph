@@ -33,8 +33,11 @@ class Asteroid(private val rnd: Random = Random.Default) : Game {
             }
             val sp = asteroidSpeed()
             asteroids.replaceAll { it.first to it.second + sp * dt }
+            if (asteroids.any {
+                    val prev = it.second - sp * dt
+                    prev > 1.5f && prev <= 11.6f && it.second >= 10.4f && abs(it.first - sx) <= 0.6f
+                }) { dead = true; burstT = 0f }
             asteroids.removeAll { it.second > 12f }
-            if (asteroids.any { it.second >= 10.4f && abs(it.first - sx) <= 0.6f }) { dead = true; burstT = 0f }
             return draw(sx.roundToInt())
         }
         burstT += dtMs

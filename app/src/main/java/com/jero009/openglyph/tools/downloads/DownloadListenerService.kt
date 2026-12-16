@@ -60,6 +60,7 @@ class DownloadListenerService : NotificationListenerService() {
     private fun complete(key: String) {
         if (progress.remove(key) != null) {
             AppMode.hold("download:$key", null)
+            if (!Settings.toolEnabled(this, "downloads")) return
             AppMode.flash(downloadDoneFrame(), FLASH_MS)
             // Decide start/stop only after the flash has had its window: an immediate update()
             // would stop TriggerService and AppMode.clear() would wipe the flash before it renders.

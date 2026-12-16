@@ -26,6 +26,12 @@ object CallStatus {
 
     fun start(ctx: Context) {
         val tm = ctx.getSystemService(TelephonyManager::class.java) ?: return
+        if (callback != null || receiver != null) {   // already started: never register twice, but re-read the mirrored state
+            if (ctx.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED)
+                runCatching { state = tm.callState }
+            sync()
+            return
+        }
         if (ctx.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
             runCatching {
                 val cb = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
@@ -55,7 +61,7 @@ object CallStatus {
 
     private fun sync() {
         val want = state == TelephonyManager.CALL_STATE_RINGING || state == TelephonyManager.CALL_STATE_OFFHOOK
-        if (want && !held) {
+        if (want && (!held || !AppMode.hasHold("calls"))) {
             held = true
             AppMode.hold("calls") { if (state == TelephonyManager.CALL_STATE_RINGING) ringing(t++) else pulse(t++) }
         } else if (!want && held) {

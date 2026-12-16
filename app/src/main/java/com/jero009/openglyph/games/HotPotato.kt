@@ -45,7 +45,7 @@ class HotPotato(private val rnd: Random = Random.Default) : Game {
 
     override fun status() = when {
         blown -> "BOOM!"
-        else -> "passes $passes · ${"%.1f".format(remaining / 1000f)} s"
+        else -> "passes $passes · ${String.format(java.util.Locale.US, "%.1f", remaining / 1000f)} s"
     }
 
     private fun draw() = Grid(13).apply {
@@ -56,7 +56,7 @@ class HotPotato(private val rnd: Random = Random.Default) : Game {
                 for ((dx, dy) in BLOB) set(6 + j[0] + dx, 6 + j[1] + dy, if (dx == 0 && dy == 0) 255 else ring)
             }
             burstT < 800f -> {
-                val r = (burstT / 200).toInt() + 1
+                val r = (burstT / 200).toInt() + 2
                 for (a in 0 until 12) {
                     val ang = PI * a / 6
                     set(6 + (cos(ang) * r).roundToInt(), 6 + (sin(ang) * r).roundToInt())

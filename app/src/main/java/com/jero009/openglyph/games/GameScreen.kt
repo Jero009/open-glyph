@@ -5,6 +5,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -133,7 +134,7 @@ fun GameScreen(id: String, onExit: () -> Unit) {
                 val sx = e.values[0]; val sy = e.values[1]; val sz = e.values[2]
                 tiltX.floatValue = (sx / 10f).coerceIn(-1f, 1f)
                 tiltY.floatValue = (sy / 10f).coerceIn(-1f, 1f)
-                val now = System.currentTimeMillis()
+                val now = SystemClock.elapsedRealtime()
                 if (isShake(sqrt(sx * sx + sy * sy + sz * sz), lastShake, now)) {
                     lastShake = now
                     game.onShake()

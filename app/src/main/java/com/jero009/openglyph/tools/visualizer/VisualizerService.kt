@@ -48,7 +48,7 @@ class VisualizerService : Service() {
             lastFrame = f
             AppMode.hold("visualizer", null)
             AppMode.hold("visualizer") { lastFrame }
-            MatrixController.showApp(f)
+            AppMode.render()
             handler.postDelayed(this, 1000L / FPS)
         }
     }
