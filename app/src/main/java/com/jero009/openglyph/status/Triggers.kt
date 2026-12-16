@@ -128,8 +128,12 @@ object Triggers {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         val f = nm.currentInterruptionFilter
         set(ctx, "dnd", f != NotificationManager.INTERRUPTION_FILTER_ALL && f != NotificationManager.INTERRUPTION_FILTER_UNKNOWN)
+        // v2.0.1: the airplane broadcast path is unreliable - the poll is authoritative and converges within a second.
+        // The broadcast receiver stays registered (it makes reactions instant).
+        set(ctx, "airplane", airplaneOn(Settings.Global.getInt(ctx.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0)))
         for ((id, now) in state)
-            if (now && !AppMode.hasHold("trigger:$id") && Prefs.triggerMode(ctx, id) == TriggerMode.HOLD)
+            // torch holds while the flashlight is on regardless of its stored mode; other holds re-arm in HOLD mode only
+            if (now && !AppMode.hasHold("trigger:$id") && (id == "torch" || Prefs.triggerMode(ctx, id) == TriggerMode.HOLD))
                 AppMode.hold("trigger:$id") { dim(icon(ctx, id)) }
     }
 
@@ -151,6 +155,16 @@ object Triggers {
     private fun set(ctx: Context, id: String, now: Boolean, flashAlways: Boolean = false) {
         val was = state.put(id, now)
         if (!Prefs.toolEnabled(ctx, StatusTools.TRIGGERS)) { AppMode.hold("trigger:$id", null); return }
+        if (id == "torch") {
+            // v2.0.1 HOLD semantics: the icon holds while the flashlight is on and clears when it goes
+            // off, regardless of the stored per-trigger FLASH/HOLD mode (the UI hides the picker).
+            when (torchDispatch(Prefs.triggerMode(ctx, id), was, now)) {
+                TorchAction.HOLD_ON -> AppMode.hold("trigger:$id") { dim(icon(ctx, id)) }
+                TorchAction.HOLD_CLEAR -> AppMode.hold("trigger:$id", null)
+                TorchAction.NONE -> {}
+            }
+            return
+        }
         // The first sample after a (re)start only seeds the state: never flash on it.
         val changed = was != null && was != now
         if (changed && (now || flashAlways)) {
