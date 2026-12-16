@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +52,7 @@ import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.status.StatusTools
 import com.jero009.openglyph.status.TriggerIcons
 import com.jero009.openglyph.status.TriggerService
+import com.jero009.openglyph.status.customStyleKey
 import com.jero009.openglyph.tools.Tool
 import com.jero009.openglyph.tools.Tools
 import com.jero009.openglyph.tools.pomodoro.PomodoroService
@@ -203,6 +206,7 @@ private fun VolumeControls(ctx: Context, onOpenEditor: (String) -> Unit) {
     var style by remember { mutableStateOf(Settings.volumeStyleRaw(ctx)) }
     var seconds by remember { mutableIntStateOf(Settings.volumeSeconds(ctx)) }
     var stepsOpen by remember { mutableStateOf(false) }
+    val customs = remember { Settings.customGlyphs(ctx) }
     SectionHeader(stringResource(R.string.tool_volume))
     NtCard {
         Kicker(stringResource(R.string.tool_style))
@@ -210,6 +214,21 @@ private fun VolumeControls(ctx: Context, onOpenEditor: (String) -> Unit) {
         Segmented(listOf("BAR", "RING", "NUMBER"), builtIn) { i ->
             style = VolumeStyle.entries[i].name
             Settings.setVolumeStyle(ctx, style)
+        }
+        Kicker(stringResource(R.string.tool_custom_styles))
+        if (customs.isEmpty()) Text(stringResource(R.string.tool_custom_styles_empty),
+            style = MaterialTheme.typography.bodySmall, color = Dim)
+        customs.forEach { g ->
+            val selected = style == customStyleKey(g.id)
+            NtRow(onClick = { style = customStyleKey(g.id); Settings.setVolumeStyle(ctx, style) },
+                modifier = Modifier.background(if (selected) SurfaceHigh else Color.Transparent, RoundedCornerShape(8.dp))) {
+                MatrixView(g.frame, 13, Modifier.size(32.dp))
+                MainLabel(g.name)
+                if (selected) Kicker("●", color = White)
+            }
+        }
+        NtRow(onClick = { style = VolumeStyle.BAR.name; Settings.setVolumeStyle(ctx, style) }) {
+            MainLabel(stringResource(R.string.tool_icon_auto), stringResource(R.string.tool_icon_reset))
         }
         SliderRow(stringResource(R.string.ui_show_for), seconds.toFloat(), 1f..5f, steps = 3,
             valueText = stringResource(R.string.tool_seconds, seconds)) {

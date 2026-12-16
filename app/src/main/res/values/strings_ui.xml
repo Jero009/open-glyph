@@ -79,6 +79,8 @@
     <string name="tool_icon_reset">Reset</string>
     <string name="tool_step_icons">Step icons</string>
     <string name="tool_step_icons_hint">Your own glyph per volume step</string>
+    <string name="tool_custom_styles">Custom styles</string>
+    <string name="tool_custom_styles_empty">No custom glyphs yet - draw one and it becomes a volume indicator.</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
