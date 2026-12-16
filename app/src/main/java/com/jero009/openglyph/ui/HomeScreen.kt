@@ -196,3 +196,66 @@ internal fun gearIcon(): Frame = Grid(5).apply {
     ringPixels(5).forEach { (x, y) -> set(x, y) }
     set(2, 2)
 }.frame()
+
+private fun Grid.hCol(x: Int, y0: Int, y1: Int) { for (y in y0..y1) set(x, y) }
+private fun Grid.hRow(x0: Int, x1: Int, y: Int) { for (x in x0..x1) set(x, y) }
+
+/** Pure (JVM tested): the 5x5 dot icon of a TOOLS grid card (torch, battery, phone,
+ *  speaker, mic, waveform, download, timer). Unknown ids fall back to the tools glyph. */
+internal fun homeToolIcon(id: String): Frame = when (id) {
+    "triggers" -> Grid(5).apply {
+        hRow(1, 3, 0); hRow(1, 3, 1); hCol(2, 2, 4)                       // torch head + body
+    }.frame()
+    "battery" -> Grid(5).apply {
+        hRow(0, 3, 1); set(0, 2); set(1, 2); set(3, 2); set(4, 2); hRow(0, 3, 3)
+    }.frame()
+    "calls" -> Grid(5).apply {                                          // old handset, diagonal
+        set(1, 0); set(0, 1); set(1, 1); set(2, 2); set(3, 3); set(4, 3); set(3, 4)
+    }.frame()
+    "volume" -> Grid(5).apply {
+        set(0, 1); set(1, 1); set(0, 2); set(1, 2); set(0, 3); set(1, 3)
+        set(2, 0); set(2, 4); set(4, 2)                                // cone + one wave dot
+    }.frame()
+    "voice" -> Grid(5).apply {                                          // mic capsule + stand
+        hRow(1, 3, 0); hRow(1, 3, 1); set(0, 2); set(4, 2); set(2, 3); hRow(1, 3, 4)
+    }.frame()
+    "visualizer" -> Grid(5).apply {
+        set(0, 2); hCol(1, 1, 3); hCol(2, 0, 4); hCol(3, 1, 3); set(4, 2)
+    }.frame()
+    "downloads" -> Grid(5).apply {
+        hCol(2, 0, 1); hRow(1, 3, 2); set(2, 3); hRow(0, 4, 4)            // arrow + tray
+    }.frame()
+    "pomodoro" -> Grid(5).apply {                                       // clock: ring + hands
+        ringPixels(5).forEach { (x, y) -> set(x, y) }
+        set(2, 2); set(2, 1); set(3, 2)
+    }.frame()
+    else -> homeSectionIcon(HomeSection.TOOLS)
+}
+
+/** Pure (JVM tested): the 5x5 dot icon of a TOYS grid card. Unknown ids fall back to the toys glyph. */
+internal fun homeGameIcon(id: String): Frame = when (id) {
+    "pong" -> Grid(5).apply {
+        hCol(0, 1, 3); hCol(4, 1, 3); set(2, 2)                          // paddles + ball
+    }.frame()
+    "labyrinth" -> Grid(5).apply {
+        for (y in 0..4) for (x in 0..4) if (x == 0 || x == 4 || y == 0 || y == 4) set(x, y)
+        set(2, 1); set(1, 2); set(3, 2); set(2, 3)                     // inner walls
+    }.frame()
+    "hotpotato" -> Grid(5).apply {
+        hRow(1, 3, 1); hRow(1, 3, 2); hRow(1, 3, 3); set(4, 0)            // bomb + fuse spark
+    }.frame()
+    "brick" -> Grid(5).apply {
+        hRow(0, 4, 1); set(1, 2); set(3, 2); hRow(0, 4, 3)               // courses + joints
+    }.frame()
+    "asteroid" -> Grid(5).apply {
+        set(2, 1); set(1, 2); set(2, 2); set(3, 2); set(1, 3); set(2, 3)
+        set(4, 0); set(0, 4)                                           // debris
+    }.frame()
+    "reaction" -> Grid(5).apply {                                       // two arrows facing off
+        set(0, 2); hCol(1, 1, 3); hCol(3, 1, 3); set(4, 2)
+    }.frame()
+    "coin" -> Grid(5).apply {
+        for (y in 0..4) for (x in 0..4) if (inCircle(5, x, y)) set(x, y)   // solid disc
+    }.frame()
+    else -> homeSectionIcon(HomeSection.TOYS)
+}
