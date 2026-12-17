@@ -103,6 +103,41 @@ fun customFrame(frames: List<Frame>, level: Int, n: Int = 13): Frame? {
     }
 }
 
+// ---- v2.3.4 rolling-peak normalization: real mic levels rarely reach the top of 0..255 ----
+
+/** The rolling peak never decays below this: after silence a medium level still sweeps high. */
+const val PEAK_FLOOR = 64.0
+
+/** Multiplicative peak decay per 15 fps tick (~26 %/s): the scale follows quieter passages. */
+const val PEAK_DECAY_PER_TICK = 0.98
+
+/**
+ * Rolling-peak normalizer for the custom glyph level under mic capture (v2.3.4): real band
+ * levels sit in the bottom of 0..255, so an 8-frame glyph froze on its first frames. The level
+ * is scaled against the loudest recent level: the peak jumps to any new maximum, decays
+ * exponentially per tick ([decayPerTick]) and never falls below [floor]. [update] feeds one raw
+ * 0..255 level and returns the normalized 0..255 level. Pure + JVM tested; deterministic in the
+ * tick sequence (the service resets it when the recorder reopens).
+ */
+class PeakNormalizer(
+    private val floor: Double = PEAK_FLOOR,
+    private val decayPerTick: Double = PEAK_DECAY_PER_TICK,
+) {
+    /** The current rolling peak (>= [floor]); readable for tests. */
+    var peak: Double = floor
+        private set
+
+    /** Feeds one raw 0..255 band level; returns the level scaled against the rolling peak. */
+    fun update(level: Int): Int {
+        val lv = level.coerceIn(0, 255).toDouble()
+        peak = maxOf(lv, peak * decayPerTick, floor)
+        return (lv / peak * 255.0).roundToInt().coerceIn(0, 255)
+    }
+
+    /** Drops the learned peak (capture restart: fresh statistics). */
+    fun reset() { peak = floor }
+}
+
 // ---- v2.3.1 no-mic mode: synthetic frames driven by the media session, not the audio ----
 
 /** Brightness period of the no-mic single-frame pulse (one sine cycle, floor..full). */

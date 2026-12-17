@@ -59,6 +59,7 @@ class VisualizerService : Service() {
     private var glyphCache: Pair<String, CustomGlyph?>? = null
     private var kind = ACTION_PROJECTION // capture kind this run was started with
     private val micPolicy = MicPolicy(MIC_DEBOUNCE_MS)
+    private val peak = PeakNormalizer() // rolling-peak scale for the custom glyph level
 
     private val loop = object : Runnable {
         override fun run() {
@@ -78,7 +79,7 @@ class VisualizerService : Service() {
             // No-mic mode feeds toolEnabled=false so the policy never opens (and releases any
             // recorder still open from before the toggle).
             when (micPolicy.evaluate(!noMic, musicPlaying, included, SystemClock.elapsedRealtime())) {
-                MicAction.START_CAPTURE -> openRecorder()
+                MicAction.START_CAPTURE -> { openRecorder(); peak.reset() } // fresh peak statistics per capture
                 MicAction.STOP_CAPTURE -> releaseRecorder()
                 MicAction.KEEP -> {}
             }
@@ -111,8 +112,10 @@ class VisualizerService : Service() {
     private fun capturedFrame(raw: String, glyphId: String?): Frame {
         record?.let { rec -> runCatching { rec.read(samples, 0, samples.size, AudioRecord.READ_BLOCKING) } }
         val levels = bands(samples)
+        // v2.3.4: the custom glyph level is normalized against a rolling peak so real band
+        // levels (bottom of 0..255) still sweep the glyph's full frame range.
         return when {
-            glyphId != null -> customFrame(glyph(glyphId)?.frames.orEmpty(), levels.overallLevel()) ?: darkFrame()
+            glyphId != null -> customFrame(glyph(glyphId)?.frames.orEmpty(), peak.update(levels.overallLevel())) ?: darkFrame()
             else -> visualizerFrame(raw, levels, tick)
         }
     }
@@ -250,6 +253,7 @@ class VisualizerService : Service() {
         runCatching { record?.stop(); record?.release() }
         record = null
         samples.fill(0)
+        peak.reset()
         MatrixController.log("visualizer: capture released")
     }
 
