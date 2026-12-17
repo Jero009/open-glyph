@@ -73,6 +73,18 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/aod_gallery_widget" />
         </receiver>
         <!-- /wp:design -->
+        <!-- wp:export -->
+        <!-- v2.3.3 export/import: .glyph / .glyphbackup files shared from cacheDir/share -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.jero009.openglyph.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+        <!-- /wp:export -->
         <!-- wp:status -->
         <service android:name=".status.TriggerService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Renders status tool frames on the Glyph Matrix" />
