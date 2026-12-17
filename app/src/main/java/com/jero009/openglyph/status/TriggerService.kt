@@ -121,14 +121,25 @@ class TriggerService : Service() {
         const val CHANNEL = "open_glyph"
         const val ID = 1
 
-        /** Starts the service when any tool or hold needs the matrix, stops it otherwise. UI and boot receiver call this. */
+        /** Starts the service when any tool or hold needs the matrix, stops it otherwise.
+         *  Sweep: the prefs read is guarded - on a direct-boot (locked storage) delivery or a
+         *  storage hiccup a throw here would crash the boot receiver instead of just skipping
+         *  the start (2.4.8 only guarded the startForegroundService side). */
         fun update(ctx: Context) {
-            if (Settings.anyToolEnabled(ctx) || AppMode.holdsActive()) runCatching {
+            val needsMatrix = runCatching { Settings.anyToolEnabled(ctx) }.getOrDefault(false) || AppMode.holdsActive()
+            if (needsMatrix) runCatching {
                 ContextCompat.startForegroundService(ctx, Intent(ctx, TriggerService::class.java))
             }.onFailure { Log.w("OGService", "boot start blocked: $it") }
-            else ctx.stopService(Intent(ctx, TriggerService::class.java))
+            else runCatching { ctx.stopService(Intent(ctx, TriggerService::class.java)) }
         }
     }
+}
+
+/** Pure restart-hook set (JVM tested): exactly the boot/update actions wired in the manifest. */
+internal fun restartAction(action: String?): Boolean = when (action) {
+    Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_LOCKED_BOOT_COMPLETED,
+    "android.intent.action.QUICKBOOT_POWERON", Intent.ACTION_MY_PACKAGE_REPLACED -> true
+    else -> false
 }
 
 /** Restarts the service after boot or an app update when a tool is enabled. Some OEM skins
@@ -136,10 +147,6 @@ class TriggerService : Service() {
  *  direct boot, quick boot, and package-replaced. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_LOCKED_BOOT_COMPLETED,
-            "android.intent.action.QUICKBOOT_POWERON" -> TriggerService.update(context)
-            Intent.ACTION_MY_PACKAGE_REPLACED -> TriggerService.update(context)
-        }
+        if (restartAction(intent.action)) TriggerService.update(context)
     }
 }
