@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Handler
 import android.os.HandlerThread
+import android.util.Log
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -117,16 +118,23 @@ class TriggerService : Service() {
 
         /** Starts the service when any tool or hold needs the matrix, stops it otherwise. UI and boot receiver call this. */
         fun update(ctx: Context) {
-            if (Settings.anyToolEnabled(ctx) || AppMode.holdsActive())
+            if (Settings.anyToolEnabled(ctx) || AppMode.holdsActive()) runCatching {
                 ContextCompat.startForegroundService(ctx, Intent(ctx, TriggerService::class.java))
+            }.onFailure { Log.w("OGService", "boot start blocked: $it") }
             else ctx.stopService(Intent(ctx, TriggerService::class.java))
         }
     }
 }
 
-/** Restarts the service after boot when a tool is enabled. */
+/** Restarts the service after boot or an app update when a tool is enabled. Some OEM skins
+ *  (Nothing OS included) restrict boot-time service starts, so every hook we can get is wired:
+ *  direct boot, quick boot, and package-replaced. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) TriggerService.update(context)
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_LOCKED_BOOT_COMPLETED,
+            "android.intent.action.QUICKBOOT_POWERON" -> TriggerService.update(context)
+            Intent.ACTION_MY_PACKAGE_REPLACED -> TriggerService.update(context)
+        }
     }
 }
