@@ -52,7 +52,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.jero009.openglyph.R
+import com.jero009.openglyph.data.GLYPH_TYPE_DESIGN
 import com.jero009.openglyph.data.Settings
+import com.jero009.openglyph.data.glyphToJson
+import com.jero009.openglyph.data.sanitizeFileName
 import com.jero009.openglyph.import.GifImport
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.cleared
@@ -98,6 +101,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, onBack: () -> Unit) 
     var strokeOpen by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var saveOpen by remember { mutableStateOf(false) }
+    var savedForExport by remember { mutableStateOf<String?>(null) }
     var name by remember(glyphId, stepBucket) { mutableStateOf(prefill?.name ?: "") }
     var gifError by remember { mutableStateOf<GifImport.Result?>(null) }
     val snackbar = remember { SnackbarHostState() }
@@ -164,6 +168,13 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, onBack: () -> Unit) 
         else Settings.addCustomGlyph(ctx, name.trim().ifEmpty { "glyph" }, doc.frames, durMs)
         Toast.makeText(ctx, R.string.ui_saved, Toast.LENGTH_SHORT).show()
         onBack()
+    }
+
+    /** v2.3.3: the DESIGN save keeps the editor alive and offers to share the just-drawn glyph. */
+    fun saveDesignAndOfferExport() {
+        val saved = name.trim().ifEmpty { "glyph" }
+        Settings.addCustomGlyph(ctx, saved, doc.frames, durMs)
+        savedForExport = saved
     }
 
     if (playing) LaunchedEffect(playing, durMs, doc.frames.size) {
@@ -269,7 +280,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, onBack: () -> Unit) 
                     Text(stringResource(R.string.settings_save).uppercase(), color = White)
                 }
             } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { saveOpen = false; save() }) {
+                TextButton(onClick = { saveOpen = false; saveDesignAndOfferExport() }) {
                     Text(stringResource(R.string.editor_save_design).uppercase(), color = White)
                 }
                 TextButton(onClick = { saveOpen = false; save() }) {
@@ -280,6 +291,23 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, onBack: () -> Unit) 
         dismissButton = { TextButton(onClick = { saveOpen = false }) { Text(stringResource(R.string.settings_cancel).uppercase(), color = Dim) } },
         containerColor = Surface,
     )
+
+    savedForExport?.let { saved ->
+        AlertDialog(
+            onDismissRequest = onBack,
+            title = { Text(stringResource(R.string.editor_saved_title), color = White) },
+            text = { Text(stringResource(R.string.editor_export_hint), color = Dim) },
+            confirmButton = {
+                TextButton(onClick = {
+                    GlyphShare.share(ctx, sanitizeFileName(saved) + ".glyph",
+                        glyphToJson(saved, GLYPH_TYPE_DESIGN, doc.frames, durMs))
+                    onBack()
+                }) { Text(stringResource(R.string.ui_export).uppercase(), color = White) }
+            },
+            dismissButton = { TextButton(onClick = onBack) { Text(stringResource(R.string.ui_done).uppercase(), color = Dim) } },
+            containerColor = Surface,
+        )
+    }
 
     if (gifError != null) AlertDialog(
         onDismissRequest = { gifError = null },

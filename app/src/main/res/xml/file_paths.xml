@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2.3.3 export/import: everything the share sheet hands out lives in cacheDir/share -->
+<paths>
+    <cache-path
+        name="share"
+        path="share/" />
+</paths>
