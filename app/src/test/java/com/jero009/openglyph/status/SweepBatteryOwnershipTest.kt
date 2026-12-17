@@ -15,12 +15,12 @@ class SweepBatteryOwnershipTest {
 
     @Test
     fun `battery percent flash fires when the flash slot is free`() {
-        assertTrue(BatteryTool.percentFlashAllowed(flashBusy = false))
+        assertTrue(percentFlashAllowed(flashBusy = false))
     }
 
     @Test
     fun `battery percent flash yields while an event flash is up`() {
         // e.g. the charging trigger icon (or a volume flash) is already on the matrix
-        assertFalse(BatteryTool.percentFlashAllowed(flashBusy = true))
+        assertFalse(percentFlashAllowed(flashBusy = true))
     }
 }
