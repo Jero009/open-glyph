@@ -100,7 +100,7 @@ object Triggers {
                 if (!isNew) { AppMode.hold("trigger:alarm", null); return }
                 if (!Prefs.toolEnabled(context, StatusTools.TRIGGERS)) return
                 when (Prefs.triggerMode(context, "alarm")) {
-                    TriggerMode.HOLD -> AppMode.hold("trigger:alarm") { dim(icon(context, "alarm")) }
+                    TriggerMode.HOLD -> AppMode.hold("trigger:alarm") { dim(animIcon(context, "alarm")) }
                     TriggerMode.FLASH -> flash(context, "alarm")
                 }
             }
@@ -134,7 +134,7 @@ object Triggers {
         for ((id, now) in state)
             // torch holds while the flashlight is on regardless of its stored mode; other holds re-arm in HOLD mode only
             if (now && !AppMode.hasHold("trigger:$id") && (id == "torch" || Prefs.triggerMode(ctx, id) == TriggerMode.HOLD))
-                AppMode.hold("trigger:$id") { dim(icon(ctx, id)) }
+                AppMode.hold("trigger:$id") { dim(animIcon(ctx, id)) }
     }
 
     fun stop(ctx: Context) {
@@ -159,7 +159,7 @@ object Triggers {
             // v2.0.1 HOLD semantics: the icon holds while the flashlight is on and clears when it goes
             // off, regardless of the stored per-trigger FLASH/HOLD mode (the UI hides the picker).
             when (torchDispatch(Prefs.triggerMode(ctx, id), was, now)) {
-                TorchAction.HOLD_ON -> AppMode.hold("trigger:$id") { dim(icon(ctx, id)) }
+                TorchAction.HOLD_ON -> AppMode.hold("trigger:$id") { dim(animIcon(ctx, id)) }
                 TorchAction.HOLD_CLEAR -> AppMode.hold("trigger:$id", null)
                 TorchAction.NONE -> {}
             }
@@ -170,7 +170,7 @@ object Triggers {
         if (changed && (now || flashAlways)) {
             when (Prefs.triggerMode(ctx, id)) {
                 TriggerMode.FLASH -> AppMode.flash(icon(ctx, id), 1500)
-                TriggerMode.HOLD -> AppMode.hold("trigger:$id") { dim(icon(ctx, id)) }
+                TriggerMode.HOLD -> AppMode.hold("trigger:$id") { dim(animIcon(ctx, id)) }
             }
         }
         if (!now) AppMode.hold("trigger:$id", null)
@@ -181,12 +181,16 @@ object Triggers {
         AppMode.flash(icon(ctx, id), 1500)
     }
 
-    private fun icon(ctx: Context, id: String): Frame {
+    private fun icon(ctx: Context, id: String, nowMs: Long = 0L): Frame {
         val silent = id == "ringer" &&
             ctx.getSystemService(AudioManager::class.java)?.ringerMode != AudioManager.RINGER_MODE_NORMAL
-        val f = TriggerIcons.resolve(ctx, id, silent)
+        val f = if (nowMs == 0L) TriggerIcons.resolve(ctx, id, silent)
+        else TriggerIcons.resolveAt(ctx, id, nowMs, silent)   // animated glyphs cycle while held
         return if (Prefs.triggerInvert(ctx, id)) invert(f) else f
     }
+
+    /** Current frame of an (animated) trigger icon, for HOLD providers. */
+    private fun animIcon(ctx: Context, id: String): Frame = icon(ctx, id, System.currentTimeMillis())
 
     private fun dataOn(ctx: Context): Boolean {
         val v = Settings.Global.getInt(ctx.contentResolver, "mobile_data", -1)

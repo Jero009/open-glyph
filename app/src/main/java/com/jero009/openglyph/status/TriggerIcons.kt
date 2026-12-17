@@ -1,6 +1,7 @@
 package com.jero009.openglyph.status
 
 import android.content.Context
+import com.jero009.openglyph.data.CustomGlyph
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.Grid
@@ -19,6 +20,21 @@ object TriggerIcons {
         val pref = Settings.triggerIcon(ctx, id)
         val custom = if (pref != AUTO) Settings.customGlyphs(ctx).firstOrNull { it.id == pref }?.frame else null
         return resolveFrame(pref, custom, id, silent)
+    }
+
+    /** Time-based frame for an assigned custom glyph (pure, JVM tested): multi-frame glyphs
+     *  (imported GIFs) cycle at their stored duration; single-frame glyphs stay put. */
+    fun frameAt(g: CustomGlyph, nowMs: Long): Frame {
+        val n = g.frames.size
+        val dur = g.frameDurMs.coerceAtLeast(1)
+        return g.frames[((nowMs / dur).mod(n))].copyOf()
+    }
+
+    /** Animated resolve: cycles the assigned glyph's frames while a trigger is held. */
+    fun resolveAt(ctx: Context, id: String, nowMs: Long, silent: Boolean = false): Frame {
+        val pref = Settings.triggerIcon(ctx, id)
+        val g = if (pref != AUTO) Settings.customGlyphs(ctx).firstOrNull { it.id == pref } else null
+        return if (g != null && g.frames.size > 1) frameAt(g, nowMs) else resolve(ctx, id, silent)
     }
 
     /** Pure resolve order (JVM tested): custom > built-in > fallback (the torch icon for unknown ids). */

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -40,8 +41,9 @@ import com.jero009.openglyph.matrix.MatrixController
 import com.jero009.openglyph.matrix.inCircle
 import com.jero009.openglyph.tools.Tools
 
-/** The v2.2-alpha2 home ("three big panels"): header + hero phone with the live matrix, then
- *  exactly three full-width panels - AOD, TOOLS, TOYS - each opening its own page. */
+/** The home: header, then the phone hero pinned behind - its top half visible, bottom half
+ *  hidden under the section tiles - and the three sections in a grid (AOD | Tools, Toys
+ *  full-width). Tiles scroll over the phone and hide it under. */
 @Composable
 fun HomeScreen(
     onOpenDesign: (String) -> Unit,
@@ -67,25 +69,24 @@ fun HomeScreen(
         }
         Spacer(Modifier.height(12.dp))
 
-        // Hero sits pinned behind; the section cards scroll OVER it and hide it under (Jernej's spec).
-        // Extra bottom spacer gives the short list scroll range to travel across the hero.
-        Box(Modifier.weight(1f).clipToBounds()) {
+        // Phone hero pinned and oversized: only its top half shows above the tiles. The tiles
+        // scroll OVER the phone and hide it under; the tail spacer gives the short list range.
+        BoxWithConstraints(Modifier.weight(1f).clipToBounds()) {
+            val heroH = maxHeight
             val scroll = rememberScrollState()
-            Box(Modifier.fillMaxWidth().height(300.dp)) {
-                HeroPhone(design, Modifier.fillMaxSize()) { onOpenDesign(design.id) }
-            }
+            HeroPhone(design, Modifier.fillMaxSize()) { onOpenDesign(design.id) }
             Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                Spacer(Modifier.height(300.dp))
-                BigCard(homeSectionIcon(HomeSection.AOD),
-                    title = stringResource(R.string.home_panel_aod),
-                    sub = nameOf(design, ctx),
-                    onClick = onOpenAod,
-                    trailing = { DesignPreview(design, 40.dp) })
-                Spacer(Modifier.height(12.dp))
-                BigCard(homeSectionIcon(HomeSection.TOOLS),
-                    title = stringResource(R.string.home_panel_tools),
-                    sub = stringResource(R.string.home_panel_tools_sub, toolsOn, HomeSections.toolCount),
-                    onClick = onOpenTools)
+                Spacer(Modifier.height(heroH * 0.52f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GridCard(homeSectionIcon(HomeSection.AOD),
+                        title = stringResource(R.string.home_panel_aod),
+                        sub = nameOf(design, ctx),
+                        onClick = onOpenAod, modifier = Modifier.weight(1f))
+                    GridCard(homeSectionIcon(HomeSection.TOOLS),
+                        title = stringResource(R.string.home_panel_tools),
+                        sub = stringResource(R.string.home_panel_tools_sub, toolsOn, HomeSections.toolCount),
+                        onClick = onOpenTools, modifier = Modifier.weight(1f))
+                }
                 Spacer(Modifier.height(12.dp))
                 BigCard(homeSectionIcon(HomeSection.TOYS),
                     title = stringResource(R.string.home_panel_toys),

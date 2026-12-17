@@ -36,8 +36,10 @@ private val GlyphGlass = Color(0xFF050507)
 internal class HeroGeom(w: Float, h: Float) {
     val w = w
     val h = h
-    val bodyH = h - 16f                   // the WHOLE phone fits vertically in the hero box
-    val bodyW = bodyH * (856f / 1839f)
+    // Oversized on purpose: only the TOP HALF of the phone shows above the home tiles; the
+    // body ends just under them (no gray re-appearing below the Toys card).
+    val bodyH = h * 0.72f
+    val bodyW = minOf(w - 24f, bodyH * (856f / 1839f))
     val bodyLeft = (w - bodyW) / 2f
     val bodyTop = 8f
 
