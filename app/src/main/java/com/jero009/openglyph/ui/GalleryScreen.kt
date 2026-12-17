@@ -123,6 +123,7 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
             )
 
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (q.isEmpty() && customs.isEmpty()) item(key = "gallery_empty") { GalleryEmptyState(onOpenEditor) }
                 if (designs.isNotEmpty() || customsShown.isNotEmpty()) {
                     items(designs, key = { "d" + it.id }) { d -> DesignRow(d, ctx) { onOpenDesign(d.id) } }
                     items(customsShown, key = { it.id }) { d ->
@@ -145,6 +146,18 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
 }
 
 private fun matches(name: String, query: String) = query.isEmpty() || name.contains(query, ignoreCase = true)
+
+/** Empty state: no custom designs yet - a dim centered prompt with a DRAW NEW suggestion. */
+@Composable
+private fun GalleryEmptyState(onOpenEditor: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.gallery_no_designs),
+            style = MaterialTheme.typography.bodyMedium, color = Dim)
+        GhostButton(stringResource(R.string.settings_draw_new), onOpenEditor)
+    }
+}
 
 fun nameOf(d: Design, ctx: android.content.Context): String =
     if (d.nameRes != 0) ctx.getString(d.nameRes) else d.id.removePrefix("custom:")
