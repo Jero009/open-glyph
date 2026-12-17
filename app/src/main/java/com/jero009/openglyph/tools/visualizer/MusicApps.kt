@@ -34,19 +34,13 @@ fun includedOrUnknown(sessionsKnown: Boolean, include: Set<String>, pkg: String?
  * notification access is missing (no live sessions to enumerate). Self is excluded.
  */
 fun mediaAppCandidates(pm: android.content.pm.PackageManager, self: String): List<Pair<String, String>> {
+    // Only apps that actually expose a media browser: the broad CATEGORY_APP_MUSIC activity
+    // query matched unrelated system apps on some ROMs (Jernej's debug session, 2.3.4-alpha2).
     val out = LinkedHashMap<String, String>()
-    runCatching {
-        for (ri in pm.queryIntentActivities(
-            android.content.Intent(android.content.Intent.CATEGORY_APP_MUSIC).setAction(android.content.Intent.ACTION_MAIN),
-            android.content.pm.PackageManager.MATCH_ALL)) {
-            val pkg = ri.activityInfo?.packageName ?: continue
-            if (pkg != self) out[pkg] = ri.loadLabel(pm).toString()
-        }
-    }
     runCatching {
         for (si in pm.queryIntentServices(
             android.content.Intent("android.media.browse.MediaBrowserService"),
-            android.content.pm.PackageManager.MATCH_ALL)) {
+            android.content.pm.PackageManager.GET_META_DATA)) {
             val pkg = si.serviceInfo?.packageName ?: continue
             if (pkg != self && !out.containsKey(pkg)) out[pkg] = si.loadLabel(pm).toString()
         }
