@@ -3,6 +3,9 @@ package com.jero009.openglyph.tools
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.Grid
 import com.jero009.openglyph.matrix.inCircle
+import com.jero009.openglyph.tools.visualizer.PEAK_DECAY_PER_TICK
+import com.jero009.openglyph.tools.visualizer.PEAK_FLOOR
+import com.jero009.openglyph.tools.visualizer.PeakNormalizer
 import com.jero009.openglyph.tools.visualizer.VIS_BANDS
 import com.jero009.openglyph.tools.visualizer.bands
 import com.jero009.openglyph.tools.visualizer.customFrame
@@ -127,6 +130,71 @@ class VisualizerTest {
         assertEquals(0, customFrame(glyph, 255)!![0])   // unlit pixels stay dark
     }
 
+    // ---- v2.3.4 rolling-peak normalization: the mic-mode custom frame range fix ----
+
+    /** A plausible mic sweep under music: beats attack to ~110-120 and decay to near-silence. */
+    private val micSweep = listOf(0, 45, 110, 90, 70, 55, 40, 30, 20, 12, 0, 60, 95, 120, 85, 65, 45, 25, 10, 0)
+
+    @Test fun customFramesAllReachableUnderAPlausibleMicSweep() {
+        val p = PeakNormalizer()
+        val raw = micSweep.map { customFrameIndex(8, it) }.toSet()
+        val norm = micSweep.map { customFrameIndex(8, p.update(it)) }.toSet()
+        // the bug: raw mic levels sit in the bottom of 0..255, an 8-frame glyph never gets past
+        // its first frames (Jerneh's imported 8-frame GIF showed only ~2)
+        assertTrue("raw sweep stuck at $raw", raw.max()!! <= 3)
+        // the fix: the rolling peak rescales the same sweep so every frame index 0..7 appears
+        assertEquals((0..7).toSet(), norm)
+    }
+
+    @Test fun theNormalizedSweepServesAllEightGlyphFramesByContent() {
+        // eight distinct frames, like an imported 8-frame GIF: one lit dot marching across the grid
+        val frames = (0 until 8).map { i -> Frame(169) { if (it == i * 21) 255 else 0 } }
+        val p = PeakNormalizer()
+        val served = micSweep.map { customFrame(frames, p.update(it))!!.toList() }.toSet()
+        assertEquals(frames.map { it.toList() }.toSet(), served)
+    }
+
+    @Test fun peakJumpsToAMaximumAndDecaysPerTick() {
+        val p = PeakNormalizer()
+        p.update(200)
+        assertEquals(200.0, p.peak, 1e-9)
+        assertEquals(0, p.update(0))
+        assertEquals(200.0 * PEAK_DECAY_PER_TICK, p.peak, 1e-9)   // one silent tick decays the peak
+        assertEquals(255, p.update(200))                          // the same loud level is still full
+        assertEquals(200.0, p.peak, 1e-9)
+    }
+
+    @Test fun peakDecaysExponentiallyToTheFloorOverLongSilence() {
+        val p = PeakNormalizer()
+        p.update(255)
+        repeat(200) { p.update(0) }
+        assertEquals(PEAK_FLOOR, p.peak, 1e-6)
+        assertEquals(0, p.update(0))                               // silence always maps to 0
+    }
+
+    @Test fun afterSilenceAMidLevelSweepsHighNotJustTheBottomFrames() {
+        val p = PeakNormalizer()
+        repeat(100) { p.update(0) }
+        val idx = customFrameIndex(8, p.update(60))               // 60 against the floor peak
+        assertTrue("stuck low at $idx", idx >= 5)
+    }
+
+    @Test fun updateClampsItsInputAndResetRestartsTheStatistics() {
+        val p = PeakNormalizer()
+        assertEquals(0, p.update(-50))
+        assertEquals(255, p.update(300))
+        assertEquals(255.0, p.peak, 1e-9)
+        p.reset()
+        assertEquals(PEAK_FLOOR, p.peak, 1e-9)
+        assertEquals(255, p.update(255))
+    }
+
+    @Test fun normalizerIsDeterministicInItsTickSequence() {
+        val a = PeakNormalizer(); val b = PeakNormalizer()
+        val sweep = listOf(3, 90, 12, 140, 70, 0, 55, 200)
+        assertEquals(sweep.map { a.update(it) }, sweep.map { b.update(it) })
+    }
+
     @Test fun dumps() {
         val levels = intArrayOf(255, 210, 150, 120, 90, 60, 30, 10)
         dump("visualizer_bars", visualizerFrame("bars", levels))
@@ -143,5 +211,10 @@ class VisualizerTest {
         dump("visualizer_custom_pulse_l0", customFrame(pulseGlyph, 0)!!)
         dump("visualizer_custom_pulse_l128", customFrame(pulseGlyph, 128)!!)
         dump("visualizer_custom_pulse_l255", customFrame(pulseGlyph, 255)!!)
+        // rolling-peak normalized mic sweep: an 8-frame glyph (dot -> growing rings) sweeps its
+        // full range under plausible mic levels (first beat, raw levels 0..110)
+        val eight = (0 until 8).map { k -> ring(k) }
+        val p = PeakNormalizer()
+        micSweep.take(10).forEachIndexed { i, lv -> dump("visualizer_peak_t$i", customFrame(eight, p.update(lv))!!) }
     }
 }

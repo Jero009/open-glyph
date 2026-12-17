@@ -41,8 +41,11 @@ import kotlin.math.roundToInt
  * audible - tool enabled, a session playing, playing app on the include list - and is
  * stopped + released otherwise, so Android 12+'s mic indicator only appears while music
  * plays. Starts/stops are debounced ([MicPolicy], [MIC_DEBOUNCE_MS]) so track skips do not
- * flap. In no-mic mode ([Settings.musicNoMic]) nothing is ever captured: frames follow the
- * media session synthetically ([frameSource]).
+ * flap. In no-mic mode ([Settings.musicNoMic], the v2.3.4 DEFAULT) nothing is ever captured:
+ * frames follow the media session synthetically ([frameSource]) and enabling the tool starts
+ * the dance with no capture consent at all; mic/projection capture is opt-in from the tool UI
+ * (the "Use microphone instead" action stores the choice and restarts the run with the
+ * matching capture kind).
  */
 class VisualizerService : Service() {
     private lateinit var handler: Handler
@@ -59,6 +62,7 @@ class VisualizerService : Service() {
     private var glyphCache: Pair<String, CustomGlyph?>? = null
     private var kind = ACTION_PROJECTION // capture kind this run was started with
     private val micPolicy = MicPolicy(MIC_DEBOUNCE_MS)
+    private val peak = PeakNormalizer() // rolling-peak scale for the custom glyph level
 
     private val loop = object : Runnable {
         override fun run() {
@@ -74,15 +78,20 @@ class VisualizerService : Service() {
             refreshPlayingPackage()
             val musicPlaying = playingPkg != null || !sessionsKnown
             val included = appIncluded(include, playingPkg)
+            // v2.3.4: a synthetic run (ACTION_SYNTH, the default no-mic flow) renders synthetic
+            // frames even when the mic pref flips off mid-run - its FGS type is specialUse, so a
+            // real capture restarts the run via the mic/projection start action instead. The
+            // no-mic pref alone keeps gating mic/projection runs.
+            val synthetic = noMic || kind == ACTION_SYNTH
             // Lazy capture: open/release the recorder only on debounced desired-state changes.
-            // No-mic mode feeds toolEnabled=false so the policy never opens (and releases any
+            // Synthetic runs feed toolEnabled=false so the policy never opens (and releases any
             // recorder still open from before the toggle).
-            when (micPolicy.evaluate(!noMic, musicPlaying, included, SystemClock.elapsedRealtime())) {
-                MicAction.START_CAPTURE -> openRecorder()
+            when (micPolicy.evaluate(!synthetic, musicPlaying, included, SystemClock.elapsedRealtime())) {
+                MicAction.START_CAPTURE -> { openRecorder(); peak.reset() } // fresh peak statistics per capture
                 MicAction.STOP_CAPTURE -> releaseRecorder()
                 MicAction.KEEP -> {}
             }
-            val source = frameSource(noMic, musicPlaying, included)
+            val source = frameSource(synthetic, musicPlaying, included)
             if (source == FrameSource.SYNTHETIC_PAUSED || source == FrameSource.DARK) {
                 // Music stopped: release the matrix entirely so the AOD design returns
                 // (a held dark frame would leave the glyph black, Jernej bug 2.3.1).
@@ -111,8 +120,10 @@ class VisualizerService : Service() {
     private fun capturedFrame(raw: String, glyphId: String?): Frame {
         record?.let { rec -> runCatching { rec.read(samples, 0, samples.size, AudioRecord.READ_BLOCKING) } }
         val levels = bands(samples)
+        // v2.3.4: the custom glyph level is normalized against a rolling peak so real band
+        // levels (bottom of 0..255) still sweep the glyph's full frame range.
         return when {
-            glyphId != null -> customFrame(glyph(glyphId)?.frames.orEmpty(), levels.overallLevel()) ?: darkFrame()
+            glyphId != null -> customFrame(glyph(glyphId)?.frames.orEmpty(), peak.update(levels.overallLevel())) ?: darkFrame()
             else -> visualizerFrame(raw, levels, tick)
         }
     }
@@ -180,7 +191,7 @@ class VisualizerService : Service() {
             // The FGS type must match what this run does: mic capture, projection capture, or
             // a purely synthetic no-mic run that never touches the recorder.
             startForeground(ID, note(), when {
-                noMic -> ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                noMic || kind == ACTION_SYNTH -> ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
                 kind == ACTION_MIC -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
                 else -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
             })
@@ -250,6 +261,7 @@ class VisualizerService : Service() {
         runCatching { record?.stop(); record?.release() }
         record = null
         samples.fill(0)
+        peak.reset()
         MatrixController.log("visualizer: capture released")
     }
 

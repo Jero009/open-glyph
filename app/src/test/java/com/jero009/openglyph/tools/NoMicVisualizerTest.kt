@@ -95,6 +95,22 @@ class NoMicVisualizerTest {
 
     private val animated = listOf(Grid(13).apply { set(6, 6) }.frame(), ring(2), ring(4))
 
+    /** Eight distinct frames, like an imported 8-frame GIF: one lit dot marching across row 6. */
+    private val eightFrames: List<Frame> = (0 until 8).map { i -> Frame(169) { if (it == 6 * 13 + i) 255 else 0 } }
+
+    @Test fun eightFrameGlyphVisitsAllEightIndicesOverDeterministicTicks() {
+        // synthetic mode cycles the glyph's ALL frames at its frameDurMs: over 4 s of 15 fps
+        // ticks every index 0..7 is served (a v2.3.4 requirement: the dance needs no mic)
+        val visited = (0 until 8L * 15).map { t ->
+            val f = customNoMicFrame(eightFrames, t * 1000L / 15)!!   // tick -> wall-clock
+            eightFrames.indexOfFirst { g -> g.toList() == f.toList() }
+        }.toSet()
+        assertEquals((0 until 8).toSet(), visited)
+        // the glyph's own duration drives the cycle and it wraps
+        for (k in 0 until 8) assertEquals(k, noMicFrameIndex(8, k * 120L, 120L))
+        assertEquals(0, noMicFrameIndex(8, 8 * 120L, 120L))
+    }
+
     @Test fun customNoMicFrameCyclesMultiFrameGlyphsByTime() {
         val f0 = animated[0].toList(); val f1 = animated[1].toList(); val f2 = animated[2].toList()
         assertEquals(f0, customNoMicFrame(animated, 0)!!.toList())
@@ -145,6 +161,9 @@ class NoMicVisualizerTest {
         dump("nomic_custom_t250", customNoMicFrame(animated, NO_MIC_DEFAULT_FRAME_MS)!!)
         dump("nomic_custom_t500", customNoMicFrame(animated, 2 * NO_MIC_DEFAULT_FRAME_MS)!!)
         dump("nomic_custom_paused", customNoMicFrame(animated, 0, playing = false)!!)
+        // 8-frame glyph (imported-GIF shape): one full synthetic cycle, one dump per frame
+        for (k in 0 until 8) dump("nomic_8frame_f$k", customNoMicFrame(eightFrames, k * NO_MIC_DEFAULT_FRAME_MS)!!)
+        dump("nomic_8frame_wrap", customNoMicFrame(eightFrames, 8 * NO_MIC_DEFAULT_FRAME_MS)!!)
         // single-frame 600 ms pulse: floor and peak
         val pulseGlyph = listOf(Grid(13).apply { set(6, 6); set(6, 5, 40) }.frame())
         dump("nomic_single_t0", customNoMicFrame(pulseGlyph, 0)!!)

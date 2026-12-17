@@ -280,8 +280,9 @@ object Settings {
     fun setMusicIncludeApps(ctx: Context, apps: Set<String>) = p(ctx).edit().putStringSet("music_include_apps", apps).apply()
 
     /** v2.3.1 no-mic mode: the visualizer never captures audio (no RECORD_AUDIO use, no mic
-     *  indicator); frames follow the media session synthetically. Default false = capture. */
-    fun musicNoMic(ctx: Context): Boolean = p(ctx).getBoolean("music_no_mic", false)
+     *  indicator); frames follow the media session synthetically. v2.3.4 default TRUE = the
+     *  dance runs without any capture; mic/projection capture is opt-in (stored choice). */
+    fun musicNoMic(ctx: Context): Boolean = p(ctx).getBoolean("music_no_mic", true)
     fun setMusicNoMic(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("music_no_mic", on).apply()
 
     /** Pomodoro end sound, 1..7. */
