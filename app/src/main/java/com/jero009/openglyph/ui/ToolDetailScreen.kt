@@ -75,7 +75,12 @@ fun ToolDetailScreen(id: String, onOpenDesign: (String) -> Unit, onOpenEditor: (
             enabled = true; Settings.setToolEnabled(ctx, id, true); TriggerService.update(ctx)
         }
     }
-    fun setEnabled(on: Boolean) { enabled = on; Settings.setToolEnabled(ctx, id, on); TriggerService.update(ctx) }
+    fun setEnabled(on: Boolean) {
+        enabled = on; Settings.setToolEnabled(ctx, id, on); TriggerService.update(ctx)
+        // v2.3.4 default no-mic: enabling the visualizer starts the dance right away - no
+        // capture consent needed, the run follows the media session synthetically.
+        if (on && id == "visualizer" && Settings.musicNoMic(ctx)) VisualizerService.startSynthetic(ctx)
+    }
 
     Column(Modifier.fillMaxSize().background(Black).verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -321,10 +326,13 @@ private fun VisualizerControls(ctx: Context, onOpenEditor: (String) -> Unit) {
             style = styles[i]
             Settings.setVisualizerStyle(ctx, style)
         }
-        // v2.3.1 no-mic mode: never capture, follow the media session synthetically
+        // v2.3.1 no-mic mode (v2.3.4 default): never capture, follow the media session synthetically
         SwitchRow(stringResource(R.string.media_visualizer_no_mic), checked = noMic, onChecked = { on ->
             noMic = on
             Settings.setMusicNoMic(ctx, on)
+            // back to no-mic: restart as a specialUse run so a mic run re-declares its type
+            // and the recorder is released
+            if (on && Settings.toolEnabled(ctx, "visualizer")) VisualizerService.startSynthetic(ctx)
         })
         if (noMic) Text(stringResource(R.string.media_visualizer_no_mic_hint),
             style = MaterialTheme.typography.bodySmall, color = Dim)
@@ -380,9 +388,24 @@ private fun VisualizerControls(ctx: Context, onOpenEditor: (String) -> Unit) {
         }, Modifier.fillMaxWidth())
         Spacer(Modifier.height(4.dp))
         if (noMic) {
-            // No-mic mode: no capture launchers at all - the run is media-session-driven only.
+            // v2.3.4 default: the dance is already running with any playing app (enable the
+            // tool or tap Start without capture); the mic stays optional for real audio.
+            Text("Runs automatically while any app is playing · the microphone is optional for real audio precision",
+                style = MaterialTheme.typography.bodySmall, color = Dim)
             GhostButton(stringResource(R.string.media_visualizer_start_synth), {
                 VisualizerService.startSynthetic(ctx)
+            }, Modifier.fillMaxWidth())
+            // mic opt-in (v2.3.4): one tap requests RECORD_AUDIO, stores the mic choice and
+            // restarts the run with the microphone FGS type
+            val micOptIn = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                if (granted) {
+                    noMic = false
+                    Settings.setMusicNoMic(ctx, false)
+                    VisualizerService.startMic(ctx)
+                }
+            }
+            GhostButton(stringResource(R.string.tool_visualizer_mic), {
+                micOptIn.launch(android.Manifest.permission.RECORD_AUDIO)
             }, Modifier.fillMaxWidth())
         } else {
             val capture = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
