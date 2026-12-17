@@ -61,4 +61,57 @@ class SweepAppModeTest {
         assertNull(shown())
         AppMode.clear()
     }
+
+    // ---- sweep bug 4: two-pass priority verification ----
+
+    @Test
+    fun `null event hold cannot block lower-priority holds`() {
+        AppMode.clear()
+        AppMode.hold("trigger:dead") { null }      // event hold past its deadline (pre-self-removal shape)
+        AppMode.hold("battery") { fB }             // plain hold, registered later
+        assertTrue(AppMode.render())
+        assertTrue(shown()?.contentEquals(fB) == true)
+        AppMode.clear()
+    }
+
+    @Test
+    fun `null event hold cannot block another live event hold`() {
+        AppMode.clear()
+        AppMode.hold("trigger:dead") { null }
+        AppMode.hold("trigger:live") { fA }
+        assertTrue(AppMode.render())
+        assertTrue(shown()?.contentEquals(fA) == true)
+        AppMode.clear()
+    }
+
+    @Test
+    fun `live event hold outranks a re-registered non-event hold`() {
+        // the visualizer re-registers itself last every loop - it must stay below trigger holds
+        AppMode.clear()
+        AppMode.hold("trigger:torch") { fA }
+        AppMode.hold("visualizer", null)
+        AppMode.hold("visualizer") { fB }
+        assertTrue(AppMode.render())
+        assertTrue(shown()?.contentEquals(fA) == true)
+        AppMode.hold("trigger:torch", null)
+        assertTrue(AppMode.render())
+        assertTrue(shown()?.contentEquals(fB) == true)
+        AppMode.clear()
+    }
+
+    @Test
+    fun `flash slot starts empty so holds render immediately`() {
+        // flash.value is only set by flash() (Android looper); the JVM-visible contract is that
+        // it starts null, render falls back to holds, and nothing can shadow them stale.
+        AppMode.clear()
+        assertNull(AppMode.flash.value)
+        assertFalse(AppMode.flashBusy())
+        AppMode.hold("viz") { fA }
+        assertTrue(AppMode.render())
+        assertTrue(shown()?.contentEquals(fA) == true)
+        AppMode.hold("viz", null)
+        assertFalse(AppMode.render())
+        assertNull(AppMode.flash.value)   // no leftover flash frame after holds end
+        AppMode.clear()
+    }
 }
