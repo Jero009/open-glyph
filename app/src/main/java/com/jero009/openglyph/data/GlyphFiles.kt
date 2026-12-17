@@ -111,6 +111,24 @@ fun parseBackupJson(text: String): BackupParseResult {
     return BackupParseResult.Ok(BackupData(glyphs, packs, settings))
 }
 
+/** Import files larger than this are rejected before being read into memory (hostile-file guard). */
+const val MAX_IMPORT_CHARS = 200_000
+private const val MAX_JSON_DEPTH = 64
+
+/** Reads at most [max] chars; null when the source is larger (or max <= 0). Never reads it all. */
+fun readTextCapped(reader: java.io.Reader, max: Int = MAX_IMPORT_CHARS): String? {
+    if (max <= 0) return null
+    val buf = CharArray(max + 1)
+    var n = 0
+    while (n <= max) {
+        val r = reader.read(buf, n, buf.size - n)
+        if (r < 0) break
+        n += r
+        if (n > max) return null
+    }
+    return String(buf, 0, n)
+}
+
 private fun parsePackEntry(v: Json): BackupPack? {
     val o = v as? Json.Obj ?: return null
     val rawId = o.obj("id")?.str ?: return null
@@ -219,6 +237,16 @@ internal fun mergePacksOp(store: String, incoming: List<BackupPack>): Pair<Strin
     return Pair(Settings.encodePacks(registry), newPacks)
 }
 
+/** Pure: backup packs whose step glyphs should be ADOPTED into known, locally-empty packs.
+ *  mergePacksOp skips known ids - but on a fresh install the bootstrapped "Default" pack is
+ *  known AND empty, and dropping the file's Default glyphs lost the primary restore scenario.
+ *  Adoption never touches locally drawn packs and skips entries without steps. */
+internal fun adoptablePackSteps(incoming: List<BackupPack>, knownIds: Set<String>, drawnIds: Set<String>): List<BackupPack> =
+    incoming.mapNotNull { p ->
+        val id = Settings.sanitizePackName(p.id)
+        if (id.isEmpty() || id !in knownIds || id in drawnIds || p.steps.isEmpty()) null else p
+    }
+
 /** Pure: the active pack after a restore — the file's id when it exists in the merged registry,
  *  otherwise the current one ("" when there is nothing). */
 internal fun mergedActivePack(current: String, fromFile: String?, mergedIds: List<String>): String =
@@ -285,6 +313,8 @@ private class Parser(private val s: String) {
     fun atEnd() = i >= s.length
     fun ws() { while (!atEnd() && s[i] in " \t\r\n") i++ }
 
+    private var depth = 0
+
     fun parseValue(): Json? {
         ws()
         if (atEnd()) return null
@@ -303,10 +333,11 @@ private class Parser(private val s: String) {
         if (s.startsWith(word, i)) { i += word.length; v } else null
 
     private fun parseObj(): Json? {
+        if (++depth > MAX_JSON_DEPTH) { depth--; return null }   // hostile nesting: Malformed, not SOE
         i++   // '{'
         val map = LinkedHashMap<String, Json>()
         ws()
-        if (!atEnd() && s[i] == '}') { i++; return Json.Obj(map) }
+        if (!atEnd() && s[i] == '}') { i++; depth--; return Json.Obj(map) }
         while (true) {
             ws()
             if (atEnd() || s[i] != '"') return null
@@ -326,18 +357,19 @@ private class Parser(private val s: String) {
     }
 
     private fun parseArr(): Json? {
+        if (++depth > MAX_JSON_DEPTH) { depth--; return null }   // hostile nesting: Malformed, not SOE
         i++   // '['
         val items = ArrayList<Json>()
         ws()
-        if (!atEnd() && s[i] == ']') { i++; return Json.Arr(items) }
+        if (!atEnd() && s[i] == ']') { i++; depth--; return Json.Arr(items) }
         while (true) {
             items.add(parseValue() ?: return null)
             ws()
             if (atEnd()) return null
             when (s[i]) {
                 ',' -> i++
-                ']' -> { i++; return Json.Arr(items) }
-                else -> return null
+                ']' -> { i++; depth--; return Json.Arr(items) }
+                else -> { depth--; return null }
             }
         }
     }

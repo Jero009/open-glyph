@@ -387,13 +387,18 @@ object Settings {
         volumePacks(ctx)   // bootstrap the registry before touching the raw stores
         val (glyphStore, _) = mergeGlyphsOp(p(ctx).getString(CUSTOMS, "")!!, data.glyphs)
         val (packStore, newPacks) = mergePacksOp(p(ctx).getString(PACKS, "")!!, data.packs)
+        // known-but-locally-empty packs (fresh-install Default) adopt the file's drawn glyphs
+        val knownIds = decodePacks(packStore).map { it.id }.toSet()
+        val drawnIds = knownIds.filter { packStepIcons(ctx, it).isNotEmpty() }.toSet()
+        val adopted = adoptablePackSteps(data.packs, knownIds, drawnIds)
         val fromFile = data.packs.firstOrNull { it.active }?.id
-        val active = mergedActivePack(volumeActivePackId(ctx), fromFile, decodePacks(packStore).map { it.id })
+        val active = mergedActivePack(volumeActivePackId(ctx), fromFile, knownIds.toList())
         p(ctx).edit().apply {
             putString(CUSTOMS, glyphStore)
             putString(PACKS, packStore)
             if (active.isNotEmpty()) putString(ACTIVE_PACK, active)
             for (pack in newPacks) for ((bucket, hex) in pack.steps) putString(packStepIconKey(pack.id, bucket), hex)
+            for (pack in adopted) for ((bucket, hex) in pack.steps) putString(packStepIconKey(pack.id, bucket), hex)
             for ((k, v) in data.settings) if (isBackupSettingKey(k)) applySetting(this, k, v)
         }.apply()
         return Pair(data.glyphs.size, newPacks.size)

@@ -116,7 +116,11 @@ fun stepsVolumeFrame(stepIcon: Frame?, bucket: Int, n: Int = 13): Frame =
  *  (0..160). Distinct for every bucket; bucket 0 is a single dim centre dot. */
 fun builtInLadderFrame(bucket: Int, n: Int = 13): Frame {
     val cells = (0 until n * n).filter { inCircle(n, it % n, it / n) }
-    val lit = maxOf(1, (bucket.coerceIn(0, 160) / 160.0 * cells.size).roundToInt())
+    if (bucket <= 0) {
+        // the documented contract: one dim centre dot at silence
+        val g0 = Grid(n); g0.set(n / 2, n / 2, 120); return g0.frame()
+    }
+    val lit = (bucket.coerceIn(0, 160) / 160.0 * cells.size).roundToInt()
     val g = Grid(n)
     for (i in 0 until lit) { val idx = cells[i]; g.set(idx % n, idx / n) }
     return g.frame()

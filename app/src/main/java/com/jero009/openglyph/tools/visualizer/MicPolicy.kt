@@ -27,13 +27,25 @@ class MicPolicy(private val debounceMs: Long = MIC_DEBOUNCE_MS) {
 
     private var pending: Boolean? = null
 
+    /** True after a failed/lost recorder open until a clean STOP or a successful (re)start. */
+    private var stopped = false
+
+    /** The last [evaluate] timestamp; [forceStopped] anchors its retry debounce on it. */
+    private var lastNowMs: Long = 0
+
     /**
      * Feed the current inputs at [nowMs]; returns what to do with the recorder this instant.
      * Deterministic: the same sequence of inputs yields the same actions.
      */
     fun evaluate(toolEnabled: Boolean, musicPlaying: Boolean, appIncluded: Boolean, nowMs: Long): MicAction {
+        lastNowMs = nowMs
         val desired = toolEnabled && musicPlaying && appIncluded
-        if (desired == capturing) {
+        if (stopped && !desired) {
+            // the recorder died and the music stopped anyway: emit one clean stop, go idle
+            stopped = false; capturing = false; pending = null; lastTransitionMs = 0
+            return MicAction.STOP_CAPTURE
+        }
+        if (desired == capturing && !stopped) {
             pending = null
             lastTransitionMs = 0
             return MicAction.KEEP
@@ -46,7 +58,18 @@ class MicPolicy(private val debounceMs: Long = MIC_DEBOUNCE_MS) {
         capturing = desired
         pending = null
         lastTransitionMs = 0
+        stopped = false
         return if (desired) MicAction.START_CAPTURE else MicAction.STOP_CAPTURE
+    }
+
+    /** The recorder failed to open (mic busy, consent gone, permission revoked): the policy must
+     *  not claim an open capture. Anchors the retry debounce at the last evaluated instant. */
+    fun forceStopped() {
+        if (!capturing) return
+        capturing = false
+        stopped = true
+        pending = true
+        lastTransitionMs = lastNowMs
     }
 }
 
