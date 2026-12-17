@@ -36,6 +36,9 @@ object AppMode {
 
     fun holdsActive(): Boolean = synchronized(lock) { holds.isNotEmpty() }
 
+    /** How many holds are registered right now (diagnostics line). */
+    fun holdsCount(): Int = synchronized(lock) { holds.size }
+
     /** True while a flash is on the matrix (or briefly after, so the toy does not fight it). */
     fun flashBusy(): Boolean = synchronized(lock) { flash.value != null }
 

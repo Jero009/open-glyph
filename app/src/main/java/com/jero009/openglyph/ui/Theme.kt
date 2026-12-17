@@ -20,6 +20,7 @@ val Black = Color(0xFF000000)
 val White = Color(0xFFFFFFFF)
 val WindowGrey = Color(0xFFB1B3B3)
 val SignalRed = Color(0xFFD71921)
+val SurfaceAccent = Color(0xFF6FCF97)  // quiet live/ok accent, readable on the dark surface
 val Surface = Color(0xFF1A1A1A)
 val SurfaceHigh = Color(0xFF242424)
 val Dim = Color(0x80FFFFFF)       // ink 50%

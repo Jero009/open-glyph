@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationManagerCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -88,7 +90,11 @@ fun ToolDetailScreen(id: String, onOpenDesign: (String) -> Unit, onOpenEditor: (
             Kicker(stringResource(R.string.tool_kicker))
             GhostButton(stringResource(R.string.ui_back), onBack)
         }
-        Text(stringResource(tool.nameRes), style = MaterialTheme.typography.headlineMedium, color = White)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(tool.nameRes), style = MaterialTheme.typography.headlineMedium, color = White,
+                modifier = Modifier.weight(1f))
+            if (TriggerService.live.value) RunningTag()
+        }
         Text(stringResource(tool.summaryRes), style = MaterialTheme.typography.bodyMedium, color = Dim)
 
         SwitchRow(stringResource(R.string.ui_enabled),
@@ -110,6 +116,16 @@ fun ToolDetailScreen(id: String, onOpenDesign: (String) -> Unit, onOpenEditor: (
 }
 
 // ---- triggers ----
+
+/** Live tag next to the tool title: a 6 dp accent dot + RUNNING kicker while the service is up. */
+@Composable
+private fun RunningTag() {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(6.dp).background(SurfaceAccent, CircleShape))
+        Text(stringResource(R.string.ui_running).uppercase(),
+            style = MaterialTheme.typography.labelSmall, color = Dim)
+    }
+}
 
 @Composable
 private fun TriggersControls(ctx: Context, onOpenEditor: (String) -> Unit) {

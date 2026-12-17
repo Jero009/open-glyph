@@ -168,4 +168,11 @@
     <string name="glyph_widget_dark">Black background</string>
     <string name="glyph_widget_light">White background</string>
     <string name="glyph_widget_save">Save</string>
+
+    <!-- v2.4.9 quality-of-life -->
+    <string name="ui_running">Running</string>
+    <string name="settings_restart_title">After a phone restart</string>
+    <string name="settings_restart_hint">If tools do not come back after a restart, allow Open Glyph in your battery / autostart settings.</string>
+    <string name="settings_restart_open">Open app settings</string>
+    <string name="gallery_no_designs">No designs yet</string>
 </resources>
