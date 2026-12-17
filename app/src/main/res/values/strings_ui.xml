@@ -33,6 +33,7 @@
     <!-- Design detail -->
     <string name="design_kicker">Design</string>
     <string name="design_set_aod">Set as always-on glyph</string>
+    <string name="design_copy_edit">Copy &amp; edit</string>
     <string name="design_now_aod">Now on the Glyph: %1$s</string>
     <string name="design_hint">To display it when the screen is off, enable the Open Glyph toy in the Glyph Interface settings.</string>
     <string name="design_open_glyph_settings">Glyph Interface settings</string>

@@ -56,6 +56,11 @@ import com.jero009.openglyph.data.GLYPH_TYPE_DESIGN
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.data.glyphToJson
 import com.jero009.openglyph.data.sanitizeFileName
+import com.jero009.openglyph.designs.Design
+import com.jero009.openglyph.designs.Designs
+import com.jero009.openglyph.designs.animationDelayMs
+import com.jero009.openglyph.designs.copyName
+import com.jero009.openglyph.designs.designSnapshotFrames
 import com.jero009.openglyph.import.GifImport
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.cleared
@@ -64,6 +69,7 @@ import com.jero009.openglyph.matrix.inverted
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 import kotlin.math.roundToInt
 
 private enum class EditorTool { BRUSH, ERASER }
@@ -75,34 +81,46 @@ private data class EditorDoc(val frames: List<Frame>, val current: Int) {
 
 private val FRAME_DURATIONS = listOf(100, 200, 500, 1000)
 
+/** The design behind a COPY & EDIT id: a built-in or a saved custom glyph; null when it is gone. */
+private fun copySource(ctx: android.content.Context, id: String): Design? =
+    Designs.byId(id) ?: Designs.customDesigns(ctx).firstOrNull { it.id == id }
+
 /** v3 Glyph-Museum editor: brush + eraser with brightness, undo/redo, multi-frame animation preview.
  *  With [stepBucket] (opened from the volume STEP ICONS rows) the document saves into the step icon
- *  pack for that bucket: no name, no DESIGN/ICON choice - the bucket is the identity. */
+ *  pack for that bucket: no name, no DESIGN/ICON choice - the bucket is the identity.
+ *  With [copyFromDesignId] (COPY & EDIT on a design detail, v2.3.5) the document prefills from the
+ *  design's frames (clocks as 3 spread snapshots) and the name defaults to "<original> copy". */
 @Composable
-fun EditorScreen(glyphId: String?, stepBucket: Int? = null, onBack: () -> Unit) {
+fun EditorScreen(glyphId: String?, stepBucket: Int? = null, copyFromDesignId: String? = null, onBack: () -> Unit) {
     val ctx = LocalContext.current
-    val prefill = remember(glyphId, stepBucket) {
+    val prefill = remember(glyphId, stepBucket, copyFromDesignId) {
         when {
             // step buckets: your saved drawing, or the nearest drawn step as a template to extend
             stepBucket != null -> (Settings.stepIcon(ctx, stepBucket) ?: Settings.stepTemplate(ctx, stepBucket))?.let {
                 com.jero009.openglyph.data.CustomGlyph("", "", listOf(it))
             }
+            // copy & edit: the design's frames as a plain editable document (original untouched)
+            copyFromDesignId != null -> copySource(ctx, copyFromDesignId)?.let { d ->
+                com.jero009.openglyph.data.CustomGlyph("",
+                    copyName(nameOf(d, ctx)), designSnapshotFrames(d, 13, LocalDateTime.now()),
+                    animationDelayMs(d).toInt())
+            }
             else -> glyphId?.let { id -> Settings.customGlyphs(ctx).firstOrNull { it.id == id } }
         }
     }
-    var doc by remember(glyphId) {
+    var doc by remember(glyphId, copyFromDesignId) {
         mutableStateOf(EditorDoc(prefill?.frames?.map { it.copyOf() } ?: listOf(cleared()), 0))
     }
-    var durMs by remember(glyphId) { mutableIntStateOf(prefill?.frameDurMs ?: 200) }
+    var durMs by remember(glyphId, copyFromDesignId) { mutableIntStateOf(prefill?.frameDurMs ?: 200) }
     var tool by remember { mutableStateOf(EditorTool.BRUSH) }
     var brightness by remember { mutableIntStateOf(255) }
-    var undo by remember(glyphId, stepBucket) { mutableStateOf(emptyList<EditorDoc>()) }
-    var redo by remember(glyphId, stepBucket) { mutableStateOf(emptyList<EditorDoc>()) }
+    var undo by remember(glyphId, stepBucket, copyFromDesignId) { mutableStateOf(emptyList<EditorDoc>()) }
+    var redo by remember(glyphId, stepBucket, copyFromDesignId) { mutableStateOf(emptyList<EditorDoc>()) }
     var strokeOpen by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var saveOpen by remember { mutableStateOf(false) }
     var savedForExport by remember { mutableStateOf<String?>(null) }
-    var name by remember(glyphId, stepBucket) { mutableStateOf(prefill?.name ?: "") }
+    var name by remember(glyphId, stepBucket, copyFromDesignId) { mutableStateOf(prefill?.name ?: "") }
     var gifError by remember { mutableStateOf<GifImport.Result?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()

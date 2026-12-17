@@ -29,8 +29,9 @@ sealed class Screen {
     data class ToolDetail(val id: String) : Screen()
     data class Game(val id: String) : Screen()
 
-    /** The matrix editor; glyphId null = draw new, otherwise edit a copy of that custom glyph. */
-    data class Editor(val glyphId: String?) : Screen()
+    /** The matrix editor; glyphId null = draw new, otherwise edit a copy of that custom glyph.
+     *  copyFrom (v2.3.5) = COPY & EDIT of any design: prefills its frames as a new custom glyph. */
+    data class Editor(val glyphId: String?, val copyFrom: String? = null) : Screen()
 
     /** The matrix editor saving into the volume step icon pack for one bucket (v2.0.2). */
     data class EditorStep(val bucket: Int) : Screen()
@@ -78,7 +79,10 @@ private fun screenKey(s: Screen): String = when (s) {
     is Screen.DesignDetail -> "design:" + s.id
     is Screen.ToolDetail -> "tool:" + s.id
     is Screen.Game -> "game:" + s.id
-    is Screen.Editor -> "editor:" + (s.glyphId ?: "new")
+    is Screen.Editor -> when {
+        s.copyFrom != null -> "editor:copy:" + s.copyFrom
+        else -> "editor:" + (s.glyphId ?: "new")
+    }
     is Screen.EditorStep -> "editor:step:" + s.bucket
 }
 
@@ -94,6 +98,7 @@ private fun screenFor(key: String): Screen = when {
     key.startsWith("design:") -> Screen.DesignDetail(key.removePrefix("design:"))
     key.startsWith("tool:") -> Screen.ToolDetail(key.removePrefix("tool:"))
     key.startsWith("editor:step:") -> Screen.EditorStep(key.removePrefix("editor:step:").toIntOrNull() ?: 0)
+    key.startsWith("editor:copy:") -> Screen.Editor(null, key.removePrefix("editor:copy:"))
     key.startsWith("editor:") -> Screen.Editor(key.removePrefix("editor:").takeIf { it != "new" })
     else -> Screen.Game(key.removePrefix("game:"))
 }
@@ -140,6 +145,7 @@ fun AppRoot() {
         is Screen.DesignDetail -> DesignDetailScreen(
             id = s.id,
             onSelect = { stack[stack.lastIndex] = Screen.DesignDetail(it) },   // picker stays one level deep
+            onEditCopy = { stack.add(Screen.Editor(null, copyFrom = it)) },
             onBack = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.ToolDetail -> ToolDetailScreen(
@@ -151,6 +157,7 @@ fun AppRoot() {
         is Screen.Game -> GameScreen(id = s.id, onExit = { stack.removeAt(stack.lastIndex) })
         is Screen.Editor -> EditorScreen(
             glyphId = s.glyphId,
+            copyFromDesignId = s.copyFrom,
             onBack = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.EditorStep -> EditorScreen(
