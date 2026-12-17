@@ -118,7 +118,7 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
             val importBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 if (uri != null) {
                     val text = runCatching {
-                        ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { com.jero009.openglyph.data.readTextCapped(it) }
                     }.getOrNull()
                     when (val r = text?.let(::parseBackupJson) ?: BackupParseResult.Malformed) {
                         is BackupParseResult.Ok -> backup = r.data

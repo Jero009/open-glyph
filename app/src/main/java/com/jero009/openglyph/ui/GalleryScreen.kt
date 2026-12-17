@@ -69,7 +69,7 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch(Dispatchers.IO) {
             val text = runCatching {
-                ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { com.jero009.openglyph.data.readTextCapped(it) }
             }.getOrNull()
             when (val r = text?.let(::parseGlyphJson) ?: GlyphParseResult.Malformed) {
                 is GlyphParseResult.Ok -> {
