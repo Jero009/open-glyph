@@ -238,7 +238,9 @@ class VisualizerService : Service() {
             .addMatchingUsage(AudioAttributes.USAGE_GAME)
             .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
             .build()
+        runCatching { record?.stop() }
         record?.release()
+        record = null   // a failed build below must not leave a released recorder behind
         record = audioRecordBuilder().setAudioPlaybackCaptureConfig(capture).build()?.also { it.startRecording() }
         MatrixController.log("visualizer: capture open")
         true
@@ -248,7 +250,9 @@ class VisualizerService : Service() {
     private fun startMic(): Boolean = runCatching {
         if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED) return false
+        runCatching { record?.stop() }
         record?.release()
+        record = null   // a failed build below must not leave a released recorder behind
         record = audioRecordBuilder()
             .setAudioSource(android.media.MediaRecorder.AudioSource.MIC).build()?.also { it.startRecording() }
         MatrixController.log("visualizer: microphone capture")
@@ -258,7 +262,11 @@ class VisualizerService : Service() {
     /** Stops and releases the recorder - the Android 12+ mic indicator clears here. The
      *  MediaProjection (when held) stays alive so lazy capture can resume without new consent. */
     private fun releaseRecorder() {
-        runCatching { record?.stop(); record?.release() }
+        // stop and release are guarded separately: a stop() on a recorder that never started
+        // recording throws and used to skip release(), leaking the AudioRecord (and keeping
+        // Android 12+'s mic indicator lit)
+        runCatching { record?.stop() }
+        runCatching { record?.release() }
         record = null
         samples.fill(0)
         peak.reset()
