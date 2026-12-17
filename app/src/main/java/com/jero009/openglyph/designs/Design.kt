@@ -30,6 +30,13 @@ fun animationDelayMs(d: Design): Long = if (d.frames > 1) d.frameDurMs.coerceIn(
 /** Pure playback mapping: the frame shown at [tick], always in 0 until [frames] (also for negative ticks). */
 fun frameIndex(tick: Int, frames: Int): Int = if (frames <= 0) 0 else ((tick % frames) + frames) % frames
 
+/** Sweep: the frame an animated design shows [elapsedMs] into playback, paced exactly by
+ *  [animationDelayMs] in wall time - the same frame sequence no matter how often the render
+ *  loop polls (the loop used to advance one frame per tick, so dropping it to 100 ms sped
+ *  every animated design up 2.5x). Single-frame designs always map to 0. */
+fun frameIndexAt(d: Design, elapsedMs: Long): Int =
+    frameIndex((elapsedMs / animationDelayMs(d).coerceAtLeast(1)).toInt(), d.frames)
+
 object Designs {
     val all = listOf(
         Design("classic", R.string.design_classic, R.string.design_classic_s, DesignKind.CLOCK) { n, _, now -> classic(n, now) },
