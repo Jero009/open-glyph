@@ -359,6 +359,9 @@ object Settings {
 
     fun addCustomGlyph(ctx: Context, name: String, frame: Frame) = addCustomGlyph(ctx, name, listOf(frame))
 
+    /** v2.3.3 import: replaces the whole store (mergeGlyphsOp output from GlyphFiles). */
+    fun setCustomGlyphStore(ctx: Context, store: String) = p(ctx).edit().putString(CUSTOMS, store).apply()
+
     fun deleteCustomGlyph(ctx: Context, id: String) {
         val kept = decodeGlyphStore(p(ctx).getString(CUSTOMS, "")!!).filter { it.id != id }
         p(ctx).edit().putString(CUSTOMS, encodeGlyphStore(kept)).apply()
