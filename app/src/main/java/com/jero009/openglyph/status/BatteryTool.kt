@@ -31,7 +31,7 @@ object BatteryTool {
             lastLevel = level
         }
         val nowCharging = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) == BatteryManager.BATTERY_STATUS_CHARGING
-        if (nowCharging && !charging) AppMode.flash(percentFrame(level), 2000)
+        if (nowCharging && !charging && percentFlashAllowed(AppMode.flashBusy())) AppMode.flash(percentFrame(level), 2000)
         charging = nowCharging
         val uA = bm?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: Long.MIN_VALUE
         val mV = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)?.toLong() ?: Long.MIN_VALUE
@@ -40,6 +40,13 @@ object BatteryTool {
         else if (!charging) AppMode.hold("battery", null)
     }
 }
+
+/** Sweep: ownership of the plug-in moment. Plugging the charger fires the charging trigger's
+ *  icon flash AND the battery tool's percent flash; when both landed the later one ate the
+ *  whole window and the charging icon never showed. Pure rule (JVM tested): the battery
+ *  percent flash only fires when the flash slot is free - the event flash wins, and the
+ *  wattage hold resumes after it ends (re-registered by the next tick while charging). */
+internal fun percentFlashAllowed(flashBusy: Boolean): Boolean = !flashBusy
 
 /** Two 3x5 digits, centred ("100" spans 11 columns, centred at x=1). */
 fun percentFrame(percent: Int, n: Int = 13): Frame =
