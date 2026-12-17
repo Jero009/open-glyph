@@ -367,7 +367,8 @@ private fun VisualizerControls(ctx: Context, onOpenEditor: (String) -> Unit) {
         Kicker(stringResource(R.string.media_visualizer_playing))
         val playing = playingPackage(sessions)
         Text(playing?.let { pkg -> "${appLabel(ctx, pkg)} · $pkg" }
-            ?: stringResource(R.string.media_visualizer_playing_none),
+            ?: if (listenerOn) stringResource(R.string.media_visualizer_playing_none)
+               else "No access - grant notification access below to detect the playing app",
             style = MaterialTheme.typography.bodySmall, color = if (playing != null) White else Dim)
         Kicker(stringResource(R.string.media_visualizer_include))
         NtRow(onClick = { include = emptySet(); Settings.setMusicIncludeApps(ctx, include) },
@@ -375,7 +376,10 @@ private fun VisualizerControls(ctx: Context, onOpenEditor: (String) -> Unit) {
             MainLabel(stringResource(R.string.media_visualizer_all_apps))
             if (include.isEmpty()) Kicker("●", color = White)
         }
-        (sessions.map { it.first } + include).distinct().forEach { pkg ->
+        val candidates = (sessions.map { it.first } +
+            com.jero009.openglyph.tools.visualizer.mediaAppCandidates(ctx.packageManager, ctx.packageName).map { it.first } +
+            include).distinct()
+        candidates.forEach { pkg ->
             val on = pkg in include
             NtRow(onClick = { include = if (on) include - pkg else include + pkg; Settings.setMusicIncludeApps(ctx, include) },
                 modifier = Modifier.background(if (on) SurfaceHigh else Color.Transparent, RoundedCornerShape(8.dp))) {

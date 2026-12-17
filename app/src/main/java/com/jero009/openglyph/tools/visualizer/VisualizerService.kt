@@ -77,7 +77,7 @@ class VisualizerService : Service() {
             // back to legacy "assume playing".
             refreshPlayingPackage()
             val musicPlaying = playingPkg != null || !sessionsKnown
-            val included = appIncluded(include, playingPkg)
+            val included = includedOrUnknown(sessionsKnown, include, playingPkg)
             // v2.3.4: a synthetic run (ACTION_SYNTH, the default no-mic flow) renders synthetic
             // frames even when the mic pref flips off mid-run - its FGS type is specialUse, so a
             // real capture restarts the run via the mic/projection start action instead. The
