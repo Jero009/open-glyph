@@ -1,5 +1,7 @@
 package com.jero009.openglyph.ui
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,9 +49,11 @@ import com.jero009.openglyph.data.parseBackupJson
 import com.jero009.openglyph.data.sanitizeFileName
 import com.jero009.openglyph.designs.Designs
 import com.jero009.openglyph.import.PngImport
+import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.MatrixController
 import com.jero009.openglyph.matrix.hexOf
+import com.jero009.openglyph.status.TriggerService
 import kotlin.math.roundToInt
 
 @Composable
@@ -84,6 +88,21 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
             onClick = { onOpenDesign(Settings.aodDesignId(ctx)) })
         NavRow(stringResource(R.string.settings_volume), onClick = { onOpenTool("volume") })
         NavRow(stringResource(R.string.settings_pomodoro), onClick = { onOpenTool("pomodoro") })
+
+        // Nothing OS kills boot-time foreground starts unless the app is exempted: a compact
+        // pointer to the system app page where battery / autostart switches live.
+        NtCard {
+            Kicker(stringResource(R.string.settings_restart_title), color = White)
+            Text(stringResource(R.string.settings_restart_hint),
+                style = MaterialTheme.typography.bodySmall, color = Dim)
+            GhostButton(stringResource(R.string.settings_restart_open), {
+                runCatching {
+                    ctx.startActivity(Intent(
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", ctx.packageName, null)))
+                }
+            }, Modifier.fillMaxWidth())
+        }
 
         SectionHeader(stringResource(R.string.settings_custom_glyphs))
         NtCard {
@@ -146,6 +165,12 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
         NtCard {
             val clipboard = LocalClipboardManager.current
             val log = MatrixController.lines.takeLast(30).joinToString("\n")
+            // quick state lines before the raw log
+            Text("VERSION: ${version(ctx)}", style = MaterialTheme.typography.labelMedium, color = White)
+            Text("SERVICE: ${if (TriggerService.live.value) "running" else "stopped"}",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (TriggerService.live.value) SurfaceAccent else Dim)
+            Text("HOLDS: ${AppMode.holdsCount()}", style = MaterialTheme.typography.labelMedium, color = White)
             if (MatrixController.lines.isEmpty())
                 Text("no log lines yet — select the toy, flip face down, come back", style = MaterialTheme.typography.bodySmall, color = Dim)
             SelectionContainer {
