@@ -5,6 +5,7 @@ import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.frameOf
 import com.jero009.openglyph.matrix.frameOfHex
 import com.jero009.openglyph.matrix.hexOf
+import kotlin.math.roundToInt
 
 enum class TriggerMode { FLASH, HOLD }
 enum class VolumeStyle { BAR, RING, NUMBER, FILL }
@@ -12,10 +13,34 @@ enum class VolumeStyle { BAR, RING, NUMBER, FILL }
 /**
  * One saved glyph. Animated glyphs carry [frames] (at least one) and one [frameDurMs] for all frames;
  * [frame] is frame 0, the only frame trigger/volume icons ever show.
+ * Store v4: [frameDurMsList] (null = uniform v3) holds one duration per frame (imported GIFs);
+ * [frameDurAt]/[frameIndexAt] are the playback helpers that honour it.
  */
-class CustomGlyph(val id: String, val name: String, val frames: List<Frame>, val frameDurMs: Int = DEFAULT_FRAME_MS) {
+class CustomGlyph(val id: String, val name: String, val frames: List<Frame>, val frameDurMs: Int = DEFAULT_FRAME_MS,
+                  val frameDurMsList: List<Int>? = null) {
     val frame: Frame get() = frames.first()
+
+    /** Duration of [frameIndex]: the per-frame v4 entry when present, else the uniform [frameDurMs]; at least 1. */
+    fun frameDurAt(frameIndex: Int): Int = (frameDurMsList?.getOrNull(frameIndex) ?: frameDurMs).coerceAtLeast(1)
+
+    /** The frame playing [elapsedMs] after playback start (pure): per-frame durations accumulate
+     *  (v4), uniform glyphs stride at [frameDurMs] (v3). Always in 0 until frames.size. */
+    fun frameIndexAt(elapsedMs: Long): Int = when {
+        frames.size <= 1 -> 0
+        frameDurMsList != null && frameDurMsList.size == frames.size -> frameIndexAt(elapsedMs, frameDurMsList)
+        else -> ((elapsedMs.coerceAtLeast(0) / frameDurMs.coerceAtLeast(1).toLong()).mod(frames.size)).toInt()
+    }
+
     companion object { const val DEFAULT_FRAME_MS = 200 }
+}
+
+/** Pure stepping by accumulated durations: the frame index [elapsedMs] into a cycle where frame i
+ *  lasts durations[i] ms (each at least 1), wrapping at the cycle total. */
+internal fun frameIndexAt(elapsedMs: Long, durations: List<Int>): Int {
+    if (durations.isEmpty()) return 0
+    var t = elapsedMs.coerceAtLeast(0).mod(durations.sumOf { it.toLong().coerceAtLeast(1) })
+    for (i in durations.indices) { t -= durations[i].toLong().coerceAtLeast(1); if (t < 0) return i }
+    return durations.size - 1
 }
 
 /** Every user setting lives in one SharedPreferences file ("open_glyph"). Getters take a Context. */
@@ -298,7 +323,9 @@ object Settings {
     fun setOnboardingDone(ctx: Context) = p(ctx).edit().putBoolean("onboarding_done", true).apply()
 
     // Custom glyphs: one line per glyph. v3 animated format "name|durMs|frame|frame..." (frame fields are
-    // 2 hex digits per dot so brush brightness survives); legacy v2 lines "name|bits" read as 1 frame @200 ms.
+    // 2 hex digits per dot so brush brightness survives); v4 "name|d1,d2,...|frame|frame..." carries one
+    // clamped (20..2000 ms) duration per frame when the count matches (imported GIFs); legacy v2 lines
+    // "name|bits" read as 1 frame @200 ms. v3 stays the common case and the old-reader contract.
     private const val CUSTOMS = "custom_glyphs"
 
     fun customGlyphs(ctx: Context): List<CustomGlyph> = decodeGlyphStore(p(ctx).getString(CUSTOMS, "")!!)
@@ -314,7 +341,9 @@ object Settings {
     internal fun decodeGlyphStore(store: String): List<CustomGlyph> = store.split('\n').filter { it.contains('|') }
         .mapNotNull(::decodeGlyphLine)
 
-    /** One store line -> glyph, or null when the line is corrupt (skipped, never crashes the reader). */
+    /** One store line -> glyph, or null when the line is corrupt (skipped, never crashes the reader).
+     *  v3 "name|durMs|hex..." (uniform, the common case) and v4 "name|d1,d2,...|hex..." (per-frame,
+     *  only when the count matches) both decode; a malformed v4 list falls back to uniform. */
     internal fun decodeGlyphLine(line: String): CustomGlyph? {
         val parts = line.split('|')
         val name = parts.first()
@@ -322,13 +351,41 @@ object Settings {
         return when {
             parts.size == 2 -> CustomGlyph("custom:$name", name, listOf(frameOf(parts[1])))   // legacy v2
             parts.size >= 3 -> {
-                val dur = parts[1].toIntOrNull()?.coerceIn(MIN_FRAME_MS, MAX_FRAME_MS) ?: return null
                 val frames = parts.drop(2).mapNotNull(::frameField)
-                if (frames.isEmpty()) null else CustomGlyph("custom:$name", name, frames, dur)
+                if (frames.isEmpty()) return null
+                val field = parts[1]
+                val perFrame = parseFrameDurList(field, frames.size)
+                when {
+                    perFrame != null -> CustomGlyph("custom:$name", name, frames, uniformDurOf(perFrame), perFrame)
+                    field.contains(',') -> CustomGlyph("custom:$name", name, frames, malformedDurMs(field))
+                    else -> {
+                        val dur = field.toIntOrNull()?.coerceIn(MIN_FRAME_MS, MAX_FRAME_MS) ?: return null
+                        CustomGlyph("custom:$name", name, frames, dur)
+                    }
+                }
             }
             else -> null
         }
     }
+
+    /** store v4 field 2: "d1,d2,...,dn" -> one clamped (20..2000 ms) duration per frame; only when
+     *  every entry parses and the count matches [frameCount]; null for v3 fields (no comma). */
+    internal fun parseFrameDurList(field: String, frameCount: Int): List<Int>? {
+        if (!field.contains(',')) return null
+        val list = field.split(',').map { it.trim().toIntOrNull()?.coerceIn(V4_MIN_FRAME_MS, V4_MAX_FRAME_MS) ?: return null }
+        return list.takeIf { it.size == frameCount }
+    }
+
+    /** The uniform duration standing in for a per-frame list: the mean clamped into the v3 store
+     *  range (what v3-only consumers keep playing). */
+    internal fun uniformDurOf(durs: List<Int>): Int =
+        if (durs.isEmpty()) CustomGlyph.DEFAULT_FRAME_MS
+        else (durs.sum().toDouble() / durs.size).roundToInt().coerceIn(MIN_FRAME_MS, MAX_FRAME_MS)
+
+    /** A malformed v4 duration list falls back to uniform: the mean of its parseable entries
+     *  (the editor default when none parse). */
+    internal fun malformedDurMs(field: String): Int =
+        field.split(',').mapNotNull { it.trim().toIntOrNull() }.let { if (it.isEmpty()) CustomGlyph.DEFAULT_FRAME_MS else uniformDurOf(it) }
 
     /** A frame field: v3 hex brightness (2*n*n chars) or a legacy v2 bits string (thresholded). */
     private fun frameField(s: String): Frame? = when {
@@ -337,25 +394,34 @@ object Settings {
         else -> frameOf(s)
     }
 
+    /** v3 lines stay the common output (old readers must never break): a valid per-frame list
+     *  (same count as the frames) writes the v4 comma field, everything else the uniform field. */
     internal fun encodeGlyphStore(glyphs: List<CustomGlyph>): String =
         glyphs.joinToString("\n") { g ->
-            (listOf(g.name, g.frameDurMs.toString()) + g.frames.map { hexOf(it) }).joinToString("|")
+            val durField = g.frameDurMsList
+                ?.takeIf { it.isNotEmpty() && it.size == g.frames.size }
+                ?.joinToString(",") { it.coerceIn(V4_MIN_FRAME_MS, V4_MAX_FRAME_MS).toString() }
+                ?: g.frameDurMs.toString()
+            (listOf(g.name, durField) + g.frames.map { hexOf(it) }).joinToString("|")
         }
 
-    /** Adds or replaces (same name); every save writes the v3 format. Empty/sanitized-away names keep the store. */
-    internal fun upsertGlyph(store: String, name: String, frames: List<Frame>, frameDurMs: Int = CustomGlyph.DEFAULT_FRAME_MS): String {
+    /** Adds or replaces (same name); every save writes the v3 format, or v4 with [frameDurMsList]. */
+    internal fun upsertGlyph(store: String, name: String, frames: List<Frame>, frameDurMs: Int = CustomGlyph.DEFAULT_FRAME_MS,
+                             frameDurMsList: List<Int>? = null): String {
         val safe = sanitizeGlyphName(name)
         if (safe.isEmpty() || frames.isEmpty()) return store
         val kept = decodeGlyphStore(store).filter { it.name != safe }
         val body = encodeGlyphStore(kept)
-        val line = (listOf(safe, frameDurMs.coerceIn(MIN_FRAME_MS, MAX_FRAME_MS).toString()) + frames.map { hexOf(it) }).joinToString("|")
+        val glyph = CustomGlyph("custom:$safe", safe, frames, frameDurMs.coerceIn(MIN_FRAME_MS, MAX_FRAME_MS), frameDurMsList)
+        val line = encodeGlyphStore(listOf(glyph))
         return if (body.isEmpty()) line else "$body\n$line"
     }
 
     internal fun upsertGlyph(store: String, name: String, frame: Frame): String = upsertGlyph(store, name, listOf(frame))
 
-    fun addCustomGlyph(ctx: Context, name: String, frames: List<Frame>, frameDurMs: Int = CustomGlyph.DEFAULT_FRAME_MS) {
-        p(ctx).edit().putString(CUSTOMS, upsertGlyph(p(ctx).getString(CUSTOMS, "")!!, name, frames, frameDurMs)).apply()
+    fun addCustomGlyph(ctx: Context, name: String, frames: List<Frame>, frameDurMs: Int = CustomGlyph.DEFAULT_FRAME_MS,
+                       frameDurMsList: List<Int>? = null) {
+        p(ctx).edit().putString(CUSTOMS, upsertGlyph(p(ctx).getString(CUSTOMS, "")!!, name, frames, frameDurMs, frameDurMsList)).apply()
     }
 
     fun addCustomGlyph(ctx: Context, name: String, frame: Frame) = addCustomGlyph(ctx, name, listOf(frame))
@@ -406,4 +472,8 @@ object Settings {
 
     private const val MIN_FRAME_MS = 50
     private const val MAX_FRAME_MS = 10000
+
+    /** store v4 per-frame durations: the GIF-playable range (one LED refresh per 20 ms, nothing over 2 s). */
+    internal const val V4_MIN_FRAME_MS = 20
+    internal const val V4_MAX_FRAME_MS = 2000
 }

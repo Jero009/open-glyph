@@ -22,10 +22,16 @@ enum class DesignKind { CLOCK, AMBIENT, SEASONAL }
 /** One always-on design: a pure frame function. `tick` drives animations (AOD toy uses the minute of day). */
 class Design(val id: String, val nameRes: Int, val summaryRes: Int, val kind: DesignKind,
              val frames: Int = 1, val frameDurMs: Long = 1000,
+             val frameDurMsList: List<Long>? = null,
              val render: (n: Int, tick: Int, now: LocalDateTime) -> Frame)
 
 /** How long one animation step lasts: animated custom glyphs at their own cadence, everything else at 1 fps. */
 fun animationDelayMs(d: Design): Long = if (d.frames > 1) d.frameDurMs.coerceIn(50, 10000) else 1000
+
+/** Store v4: per-frame durations - each frame shows for its own duration, wrapping by index. */
+fun animationDelayMs(d: Design, frameIndex: Int): Long =
+    d.frameDurMsList?.getOrNull(frameIndex.mod(d.frameDurMsList.size))?.coerceIn(50, 10000)
+        ?: animationDelayMs(d)
 
 /** Pure playback mapping: the frame shown at [tick], always in 0 until [frames] (also for negative ticks). */
 fun frameIndex(tick: Int, frames: Int): Int = if (frames <= 0) 0 else ((tick % frames) + frames) % frames
@@ -53,7 +59,8 @@ object Designs {
 
     /** One saved glyph as an animated design: renders frame `tick % frames` at the glyph's own duration. */
     fun customDesignOf(g: CustomGlyph): Design = Design(g.id, 0, 0, DesignKind.AMBIENT,
-        frames = g.frames.size, frameDurMs = g.frameDurMs.toLong()) { n, tick, _ ->
+        frames = g.frames.size, frameDurMs = g.frameDurMs.toLong(),
+        frameDurMsList = g.frameDurMsList?.map { it.toLong() }) { n, tick, _ ->
         if (n != 13) Frame(n * n) else g.frames[frameIndex(tick, g.frames.size)].copyOf()
     }
 
