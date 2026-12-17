@@ -47,7 +47,7 @@ import com.jero009.openglyph.widget.AodGalleryWidget
 import java.time.LocalDateTime
 
 @Composable
-fun DesignDetailScreen(id: String, onSelect: (String) -> Unit, onBack: () -> Unit) {
+fun DesignDetailScreen(id: String, onSelect: (String) -> Unit, onEditCopy: (String) -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val designs = Designs.all + Designs.customDesigns(ctx)
     val i = designs.indexOfFirst { it.id == id }.coerceAtLeast(0)
@@ -82,6 +82,8 @@ fun DesignDetailScreen(id: String, onSelect: (String) -> Unit, onBack: () -> Uni
             Toast.makeText(ctx, ctx.getString(R.string.ui_saved), Toast.LENGTH_SHORT).show()
         }, Modifier.fillMaxWidth())
         if (saved > 0) Kicker(stringResource(R.string.design_now_aod, nameOf(d, ctx)), color = White)
+        // v2.3.5: COPY & EDIT - the editor prefills from this design's frames; saving makes a new "<name> copy"
+        GhostButton(stringResource(R.string.design_copy_edit), { onEditCopy(d.id) }, Modifier.fillMaxWidth())
 
         LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(designs, key = { it.id }) { other ->
