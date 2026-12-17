@@ -37,13 +37,6 @@ object TriggerIcons {
         return if (g != null && g.frames.size > 1) g else null
     }
 
-    /** Animated resolve: cycles the assigned glyph's frames while a trigger is held. */
-    fun resolveAt(ctx: Context, id: String, nowMs: Long, silent: Boolean = false): Frame {
-        val pref = Settings.triggerIcon(ctx, id)
-        val g = if (pref != AUTO) Settings.customGlyphs(ctx).firstOrNull { it.id == pref } else null
-        return if (g != null && g.frames.size > 1) frameAt(g, nowMs) else resolve(ctx, id, silent)
-    }
-
     /** Pure resolve order (JVM tested): custom > built-in > fallback (the torch icon for unknown ids). */
     fun resolveFrame(pref: String, custom: Frame?, id: String, silent: Boolean = false): Frame =
         if (pref != AUTO && custom != null) custom.copyOf()

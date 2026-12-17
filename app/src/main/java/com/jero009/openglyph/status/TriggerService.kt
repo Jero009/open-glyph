@@ -37,7 +37,7 @@ class TriggerService : Service() {
 
     private val renderLoop = object : Runnable {
         override fun run() {
-            // flash > holds > selected AOD design (animated designs step at the 250 ms loop)
+            // flash > holds > selected AOD design (animated glyphs step at the 100 ms loop)
             val toolFrame = AppMode.render()
             if (!toolFrame && !AppMode.owned()) {
                 val d = Designs.resolve(this@TriggerService, Settings.aodDesignId(this@TriggerService))
@@ -46,7 +46,7 @@ class TriggerService : Service() {
                     MatrixController.showApp(d.render(MatrixController.matrixLength(), aodTick, LocalDateTime.now()))
                 }
             }
-            handler.postDelayed(this, 250)
+            handler.postDelayed(this, 100)
         }
     }
     private val secondLoop = object : Runnable {

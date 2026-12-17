@@ -191,16 +191,25 @@ object Triggers {
         AppMode.flash(icon(ctx, id), 1500)
     }
 
-    private fun icon(ctx: Context, id: String, nowMs: Long = 0L): Frame {
+    private fun icon(ctx: Context, id: String): Frame {
         val silent = id == "ringer" &&
             ctx.getSystemService(AudioManager::class.java)?.ringerMode != AudioManager.RINGER_MODE_NORMAL
-        val f = if (nowMs == 0L) TriggerIcons.resolve(ctx, id, silent)
-        else TriggerIcons.resolveAt(ctx, id, nowMs, silent)   // animated glyphs cycle while held
+        val f = TriggerIcons.resolve(ctx, id, silent)
         return if (Prefs.triggerInvert(ctx, id)) invert(f) else f
     }
 
-    /** Current frame of an (animated) trigger icon, for HOLD providers. */
-    private fun animIcon(ctx: Context, id: String): Frame = icon(ctx, id, System.currentTimeMillis())
+    private val animPos = HashMap<String, Int>()
+
+    /** Current frame of an (animated) trigger icon, for HOLD providers. Multi-frame glyphs
+     *  advance ONE frame per render tick, strictly in order - time-based indexing sampled at
+     *  ~4 Hz with jitter looked shuffled (skipped/mixed frames). Static glyphs resolve as usual. */
+    private fun animIcon(ctx: Context, id: String): Frame {
+        val g = TriggerIcons.assignedMulti(ctx, id) ?: return icon(ctx, id)
+        val i = ((animPos[id] ?: -1) + 1) % g.frames.size
+        animPos[id] = i
+        val f = g.frames[i].copyOf()
+        return if (Prefs.triggerInvert(ctx, id)) invert(f) else f
+    }
 
     private fun dataOn(ctx: Context): Boolean {
         val v = Settings.Global.getInt(ctx.contentResolver, "mobile_data", -1)

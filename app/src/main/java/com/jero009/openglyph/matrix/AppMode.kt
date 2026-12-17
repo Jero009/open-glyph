@@ -54,7 +54,17 @@ object AppMode {
         synchronized(lock) {
             if (owner != null) return false
             var held: Frame? = null
-            for (p in holds.values.toList().asReversed()) { held = p(); if (held != null) break }
+            // status events (trigger:/flash:) outrank everything - the visualizer re-registers
+            // itself last every loop, which used to override an event icon mid-flash (Jernej).
+            val hs = holds.entries.toList().asReversed()
+            for (pass in 1 downTo 0) {
+                for ((k, p) in hs) {
+                    val event = k.startsWith("trigger:") || k.startsWith("flash:")
+                    if (pass == 1 != event) continue
+                    held = p(); if (held != null) break
+                }
+                if (held != null) break
+            }
             f = flash.value ?: held
             changed = f != showing
             if (changed) showing = f
