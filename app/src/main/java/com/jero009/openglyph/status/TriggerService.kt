@@ -13,6 +13,7 @@ import android.os.HandlerThread
 import android.util.Log
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import com.jero009.openglyph.R
 import com.jero009.openglyph.data.Settings
@@ -68,6 +69,7 @@ class TriggerService : Service() {
         super.onCreate()
         handler = Handler(thread.looper)
         RUNNING = true
+        live.value = true
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, "Open Glyph", NotificationManager.IMPORTANCE_LOW))
         val n: Notification = NotificationCompat.Builder(this, CHANNEL)
@@ -106,6 +108,7 @@ class TriggerService : Service() {
         AppMode.clear()
         MatrixController.closeApp()
         RUNNING = false
+        live.value = false
         thread.quitSafely()
         super.onDestroy()
     }
@@ -113,6 +116,9 @@ class TriggerService : Service() {
     companion object {
         /** True while this service renders app frames - the AOD toy yields while it is up. */
         @Volatile var RUNNING = false
+
+        /** Compose-friendly mirror of [RUNNING]: screens observe this for the live dot. */
+        val live = mutableStateOf(false)
         const val CHANNEL = "open_glyph"
         const val ID = 1
 
