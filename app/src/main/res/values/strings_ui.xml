@@ -93,13 +93,25 @@
 
     <!-- v2.3.3 glyph export/import -->
     <string name="ui_export">Export</string>
+    <string name="ui_import">Import</string>
+    <string name="ui_done">Done</string>
     <string name="ui_import_too_new">That file is from a newer Open Glyph version.</string>
     <string name="gallery_import_glyph">Import glyph</string>
     <string name="gallery_import_failed">Not a valid .glyph file.</string>
+    <string name="editor_saved_title">Saved</string>
+    <string name="editor_export_hint">Saved on the Glyph. Share it as a .glyph file?</string>
     <plurals name="gallery_glyph_imported">
         <item quantity="one">Imported %1$d glyph</item>
         <item quantity="other">Imported %1$d glyphs</item>
     </plurals>
+    <string name="settings_backup">Backup</string>
+    <string name="settings_backup_hint">Everything in one file: custom glyphs, volume packs with step icons, settings. Export all shares a .glyphbackup; importing one merges glyphs and packs and replaces the backed-up settings.</string>
+    <string name="settings_backup_export">Export all</string>
+    <string name="settings_backup_import">Import all</string>
+    <string name="backup_import_title">Import backup?</string>
+    <string name="backup_import_confirm">Replace settings and add %1$d glyphs, %2$d packs?</string>
+    <string name="backup_import_failed">Not a valid .glyphbackup file.</string>
+    <string name="backup_restored">Restored %1$d glyphs, %2$d new packs</string>
     <string name="settings_draw_new">Draw new</string>
     <string name="settings_edit">Edit</string>
     <string name="tool_icon_reset">Reset</string>

@@ -35,12 +35,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.jero009.openglyph.R
+import com.jero009.openglyph.data.BackupData
+import com.jero009.openglyph.data.BackupPack
+import com.jero009.openglyph.data.BackupParseResult
 import com.jero009.openglyph.data.CustomGlyph
+import com.jero009.openglyph.data.GLYPH_TYPE_DESIGN
+import com.jero009.openglyph.data.GlyphDoc
 import com.jero009.openglyph.data.Settings
+import com.jero009.openglyph.data.backupToJson
+import com.jero009.openglyph.data.parseBackupJson
+import com.jero009.openglyph.data.sanitizeFileName
 import com.jero009.openglyph.designs.Designs
 import com.jero009.openglyph.import.PngImport
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.MatrixController
+import com.jero009.openglyph.matrix.hexOf
 import kotlin.math.roundToInt
 
 @Composable
@@ -50,6 +59,7 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
     var customs by remember { mutableStateOf(Settings.customGlyphs(ctx)) }
     var pending by remember { mutableStateOf<Frame?>(null) }
     var name by remember { mutableStateOf("") }
+    var backup by remember { mutableStateOf<BackupData?>(null) }
 
     Column(Modifier.fillMaxSize().background(Black).verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -103,6 +113,35 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
             }
         }
 
+        SectionHeader(stringResource(R.string.settings_backup))
+        NtCard {
+            val importBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) {
+                    val text = runCatching {
+                        ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()
+                    when (val r = text?.let(::parseBackupJson) ?: BackupParseResult.Malformed) {
+                        is BackupParseResult.Ok -> backup = r.data
+                        BackupParseResult.TooNew -> Toast.makeText(ctx, R.string.ui_import_too_new, Toast.LENGTH_SHORT).show()
+                        BackupParseResult.Malformed -> Toast.makeText(ctx, R.string.backup_import_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            Text(stringResource(R.string.settings_backup_hint), style = MaterialTheme.typography.bodySmall, color = Dim)
+            PrimaryButton(stringResource(R.string.settings_backup_export), {
+                val active = Settings.volumeActivePackId(ctx)
+                val json = backupToJson(
+                    Settings.customGlyphs(ctx).map { g -> GlyphDoc(g.name, GLYPH_TYPE_DESIGN, g.frames, g.frameDurMs) },
+                    Settings.volumePacks(ctx).map { pack ->
+                        BackupPack(pack.id, pack.name, pack.id == active,
+                            Settings.packStepIcons(ctx, pack.id).mapValues { (_, f) -> hexOf(f) })
+                    },
+                    Settings.backupSettings(ctx))
+                GlyphShare.share(ctx, sanitizeFileName("open-glyph-backup") + ".glyphbackup", json)
+            }, Modifier.fillMaxWidth())
+            GhostButton(stringResource(R.string.settings_backup_import), { importBackup.launch(GlyphShare.PICK_MIMES) }, Modifier.fillMaxWidth())
+        }
+
         SectionHeader("DIAGNOSTICS")
         NtCard {
             val clipboard = LocalClipboardManager.current
@@ -152,6 +191,23 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
             dismissButton = {
                 TextButton(onClick = { pending = null }) { Text(stringResource(R.string.settings_cancel).uppercase(), color = Dim) }
             },
+            containerColor = Surface,
+        )
+    }
+    backup?.let { b ->
+        AlertDialog(
+            onDismissRequest = { backup = null },
+            title = { Text(stringResource(R.string.backup_import_title), color = White) },
+            text = { Text(stringResource(R.string.backup_import_confirm, b.glyphs.size, b.packs.size), color = Dim) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val (g, p) = Settings.applyBackup(ctx, b)
+                    customs = Settings.customGlyphs(ctx)
+                    backup = null
+                    Toast.makeText(ctx, ctx.getString(R.string.backup_restored, g, p), Toast.LENGTH_SHORT).show()
+                }) { Text(stringResource(R.string.ui_import).uppercase(), color = White) }
+            },
+            dismissButton = { TextButton(onClick = { backup = null }) { Text(stringResource(R.string.settings_cancel).uppercase(), color = Dim) } },
             containerColor = Surface,
         )
     }

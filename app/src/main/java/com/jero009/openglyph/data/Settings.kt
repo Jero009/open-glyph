@@ -367,6 +367,37 @@ object Settings {
         p(ctx).edit().putString(CUSTOMS, encodeGlyphStore(kept)).apply()
     }
 
+    // ---- v2.3.3 full backup / restore ----
+
+    /** The allowlisted settings snapshot for backupToJson (GlyphFiles): scalar allowlisted keys only. */
+    fun backupSettings(ctx: Context): Map<String, String> = exportSettingsMap(p(ctx).all)
+
+    /** Every drawn glyph of one pack: bucket -> frame (stepIcon reads the active pack only; the
+     *  backup export needs all packs). */
+    fun packStepIcons(ctx: Context, packId: String): Map<Int, Frame> =
+        (0..160 step 10).mapNotNull { b ->
+            p(ctx).getString(packStepIconKey(packId, b), null)?.let { hex -> decodeStepIcon(hex)?.let { b to it } }
+        }.toMap()
+
+    /** Restore: merges glyphs (collision rename) and packs (by id, genuinely new ones also get
+     *  their step hexes), overwrites the allowlisted settings and restores the file's active pack
+     *  when it survives the merge. Returns (glyphs in the file, packs added) for the feedback. */
+    fun applyBackup(ctx: Context, data: BackupData): Pair<Int, Int> {
+        volumePacks(ctx)   // bootstrap the registry before touching the raw stores
+        val (glyphStore, _) = mergeGlyphsOp(p(ctx).getString(CUSTOMS, "")!!, data.glyphs)
+        val (packStore, newPacks) = mergePacksOp(p(ctx).getString(PACKS, "")!!, data.packs)
+        val fromFile = data.packs.firstOrNull { it.active }?.id
+        val active = mergedActivePack(volumeActivePackId(ctx), fromFile, decodePacks(packStore).map { it.id })
+        p(ctx).edit().apply {
+            putString(CUSTOMS, glyphStore)
+            putString(PACKS, packStore)
+            if (active.isNotEmpty()) putString(ACTIVE_PACK, active)
+            for (pack in newPacks) for ((bucket, hex) in pack.steps) putString(packStepIconKey(pack.id, bucket), hex)
+            for ((k, v) in data.settings) if (isBackupSettingKey(k)) applySetting(this, k, v)
+        }.apply()
+        return Pair(data.glyphs.size, newPacks.size)
+    }
+
     private const val MIN_FRAME_MS = 50
     private const val MAX_FRAME_MS = 10000
 }
