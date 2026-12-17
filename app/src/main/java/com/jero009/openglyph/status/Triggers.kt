@@ -145,6 +145,7 @@ object Triggers {
         dataObserver?.let { ctx.contentResolver.unregisterContentObserver(it) }
         dataObserver = null
         state.clear()
+        pacer.clear()
     }
 
     private fun reg(ctx: Context, receiver: BroadcastReceiver, filter: IntentFilter) {
@@ -179,11 +180,16 @@ object Triggers {
         if (!now) AppMode.hold("trigger:$id", null)
     }
 
-    /** FLASH mode: static icons flash one frame; multi-frame glyphs (GIFs) animate for the window. */
+    /** FLASH mode: static icons flash one frame; multi-frame glyphs (GIFs) animate for the window
+     *  via a temporary "flash:<id>" hold that removes itself once the deadline passed - the hold
+     *  map cannot grow, and a rapid retrigger just replaces the entry and restarts the window. */
     private fun flashIcon(ctx: Context, id: String) {
         if (TriggerIcons.assignedMulti(ctx, id) == null) { AppMode.flash(icon(ctx, id), 1500); return }
         val deadline = System.currentTimeMillis() + 1500
-        AppMode.hold("flash:$id") { if (System.currentTimeMillis() < deadline) dim(animIcon(ctx, id)) else null }
+        AppMode.hold("flash:$id") {
+            if (System.currentTimeMillis() < deadline) dim(animIcon(ctx, id))
+            else { AppMode.hold("flash:$id", null); null }
+        }
     }
 
     private fun flash(ctx: Context, id: String) {
@@ -198,15 +204,17 @@ object Triggers {
         return if (Prefs.triggerInvert(ctx, id)) invert(f) else f
     }
 
-    private val animPos = HashMap<String, Int>()
+    private val pacer = FramePacer()
 
     /** Current frame of an (animated) trigger icon, for HOLD providers. Multi-frame glyphs
-     *  advance ONE frame per render tick, strictly in order - time-based indexing sampled at
-     *  ~4 Hz with jitter looked shuffled (skipped/mixed frames). Static glyphs resolve as usual. */
+     *  advance strictly in order, paced exactly one frame per their own frameDurMs in wall
+     *  time - both per-poll advancing (2.5x too fast at the 100 ms loop) and time-sampled
+     *  indexing (skipped/mixed frames at ~4 Hz with jitter) looked wrong. Static glyphs
+     *  resolve as usual; a removed or replaced glyph resets the trigger's animation state. */
     private fun animIcon(ctx: Context, id: String): Frame {
-        val g = TriggerIcons.assignedMulti(ctx, id) ?: return icon(ctx, id)
-        val i = ((animPos[id] ?: -1) + 1) % g.frames.size
-        animPos[id] = i
+        val g = TriggerIcons.assignedMulti(ctx, id)
+        if (g == null) { pacer.reset(id); return icon(ctx, id) }
+        val i = pacer.next(id, g.id, g.frames.size, g.frameDurMs, System.currentTimeMillis())
         val f = g.frames[i].copyOf()
         return if (Prefs.triggerInvert(ctx, id)) invert(f) else f
     }
@@ -218,4 +226,36 @@ object Triggers {
             return runCatching { ctx.getSystemService(TelephonyManager::class.java)?.isDataEnabled ?: false }.getOrDefault(false)
         return false
     }
+}
+
+/** Sequential, duration-paced frame advance for animated trigger icons (pure, JVM tested).
+ *  Frames advance strictly in order, exactly one step per glyph frameDurMs in wall time, no
+ *  matter how often the render loop polls. State restarts at frame 0 when the assigned glyph
+ *  changes and can be dropped per trigger ([reset]) or wholesale ([clear]) - the previous
+ *  animPos map kept stale indices forever when a glyph was reassigned or deleted. */
+internal class FramePacer {
+    private data class State(val glyphId: String, val index: Int, val anchoredAtMs: Long)
+    private val states = HashMap<String, State>()
+
+    /** Frame index to show for [key] at [nowMs]: glyph [glyphId] with [frames] frames at [durMs] per frame. */
+    fun next(key: String, glyphId: String, frames: Int, durMs: Int, nowMs: Long): Int {
+        if (frames <= 0) return 0
+        val s = states[key]
+        if (frames == 1 || s == null || s.glyphId != glyphId) {
+            states[key] = State(glyphId, 0, nowMs)
+            return 0
+        }
+        val dur = durMs.coerceAtLeast(1)
+        val steps = ((nowMs - s.anchoredAtMs) / dur).toInt()
+        if (steps <= 0) return s.index % frames
+        val index = (s.index + steps) % frames
+        states[key] = State(glyphId, index, s.anchoredAtMs + steps.toLong() * dur)
+        return index
+    }
+
+    /** Drops the animation state of one trigger (glyph reassigned or deleted). */
+    fun reset(key: String) { states.remove(key) }
+
+    /** Drops all animation state (service stop). */
+    fun clear() = states.clear()
 }
