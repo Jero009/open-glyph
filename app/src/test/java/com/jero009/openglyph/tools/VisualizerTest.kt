@@ -146,6 +146,14 @@ class VisualizerTest {
         assertEquals((0..7).toSet(), norm)
     }
 
+    @Test fun theNormalizedSweepServesAllEightGlyphFramesByContent() {
+        // eight distinct frames, like an imported 8-frame GIF: one lit dot marching across the grid
+        val frames = (0 until 8).map { i -> Frame(169) { if (it == i * 21) 255 else 0 } }
+        val p = PeakNormalizer()
+        val served = micSweep.map { customFrame(frames, p.update(it))!!.toList() }.toSet()
+        assertEquals(frames.map { it.toList() }.toSet(), served)
+    }
+
     @Test fun peakJumpsToAMaximumAndDecaysPerTick() {
         val p = PeakNormalizer()
         p.update(200)
