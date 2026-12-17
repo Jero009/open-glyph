@@ -132,8 +132,8 @@ class HomeDumpTest {
                 if (inRR(fx, fy, g.bodyLeft, g.bodyTop, g.bodyW, g.bodyH, 40f)) v = 90
                 if (inRR(fx, fy, g.bodyLeft + 12f, islandT, g.bodyW - 24f, islandH, 55f)) v = 34
                 val gd = hypot((fx - g.glyphCX).toDouble(), (fy - g.glyphCY).toDouble())
-                if (gd <= g.glyphR) {
-                    v = if (gd > g.glyphR - 1.2f) 60 else 10        // rim / glass base
+                if (gd <= g.ledR) {                                  // dark glass window on the plateau disc
+                    v = 10
                     val side = g.ledR * 2 * 0.95f
                     val x0 = g.glyphCX - side / 2; val y0 = g.glyphCY - side / 2
                     val cell = side / 13
