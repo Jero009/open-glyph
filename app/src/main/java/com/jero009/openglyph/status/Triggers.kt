@@ -165,15 +165,25 @@ object Triggers {
             }
             return
         }
-        // The first sample after a (re)start only seeds the state: never flash on it.
-        val changed = was != null && was != now
-        if (changed && (now || flashAlways)) {
+        // The first sample after a (re)start seeds the state: no flash, but an already-on
+        // trigger must still HOLD its icon (reboot, app update, service restart - Jernej's spec).
+        val first = was == null
+        val changed = !first && was != now
+        if (now && (changed || first)) {
             when (Prefs.triggerMode(ctx, id)) {
-                TriggerMode.FLASH -> AppMode.flash(icon(ctx, id), 1500)
+                TriggerMode.FLASH -> if (changed) flashIcon(ctx, id)
                 TriggerMode.HOLD -> AppMode.hold("trigger:$id") { dim(animIcon(ctx, id)) }
             }
         }
+        if (changed && !now && flashAlways) AppMode.flash(icon(ctx, id), 1500)
         if (!now) AppMode.hold("trigger:$id", null)
+    }
+
+    /** FLASH mode: static icons flash one frame; multi-frame glyphs (GIFs) animate for the window. */
+    private fun flashIcon(ctx: Context, id: String) {
+        if (TriggerIcons.assignedMulti(ctx, id) == null) { AppMode.flash(icon(ctx, id), 1500); return }
+        val deadline = System.currentTimeMillis() + 1500
+        AppMode.hold("flash:$id") { if (System.currentTimeMillis() < deadline) dim(animIcon(ctx, id)) else null }
     }
 
     private fun flash(ctx: Context, id: String) {

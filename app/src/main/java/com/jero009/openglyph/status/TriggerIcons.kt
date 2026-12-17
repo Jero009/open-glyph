@@ -30,6 +30,13 @@ object TriggerIcons {
         return g.frames[((nowMs / dur).mod(n))].copyOf()
     }
 
+    /** The assigned multi-frame glyph for a trigger, or null (AUTO, missing, single-frame). */
+    fun assignedMulti(ctx: Context, id: String): CustomGlyph? {
+        val pref = Settings.triggerIcon(ctx, id)
+        val g = if (pref != AUTO) Settings.customGlyphs(ctx).firstOrNull { it.id == pref } else null
+        return if (g != null && g.frames.size > 1) g else null
+    }
+
     /** Animated resolve: cycles the assigned glyph's frames while a trigger is held. */
     fun resolveAt(ctx: Context, id: String, nowMs: Long, silent: Boolean = false): Frame {
         val pref = Settings.triggerIcon(ctx, id)
