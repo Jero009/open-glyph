@@ -180,11 +180,16 @@ object Triggers {
         if (!now) AppMode.hold("trigger:$id", null)
     }
 
-    /** FLASH mode: static icons flash one frame; multi-frame glyphs (GIFs) animate for the window. */
+    /** FLASH mode: static icons flash one frame; multi-frame glyphs (GIFs) animate for the window
+     *  via a temporary "flash:<id>" hold that removes itself once the deadline passed - the hold
+     *  map cannot grow, and a rapid retrigger just replaces the entry and restarts the window. */
     private fun flashIcon(ctx: Context, id: String) {
         if (TriggerIcons.assignedMulti(ctx, id) == null) { AppMode.flash(icon(ctx, id), 1500); return }
         val deadline = System.currentTimeMillis() + 1500
-        AppMode.hold("flash:$id") { if (System.currentTimeMillis() < deadline) dim(animIcon(ctx, id)) else null }
+        AppMode.hold("flash:$id") {
+            if (System.currentTimeMillis() < deadline) dim(animIcon(ctx, id))
+            else { AppMode.hold("flash:$id", null); null }
+        }
     }
 
     private fun flash(ctx: Context, id: String) {
