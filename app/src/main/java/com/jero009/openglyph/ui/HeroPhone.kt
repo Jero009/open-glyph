@@ -36,10 +36,10 @@ private val GlyphGlass = Color(0xFF050507)
 internal class HeroGeom(w: Float, h: Float) {
     val w = w
     val h = h
-    val bodyW = minOf(w, 250f)
-    val bodyH = bodyW * (1839f / 856f)
+    val bodyH = h - 16f                   // the WHOLE phone fits vertically in the hero box
+    val bodyW = bodyH * (856f / 1839f)
     val bodyLeft = (w - bodyW) / 2f
-    val bodyTop = 24f                     // the phone rises from behind the scrolling cards
+    val bodyTop = 8f
 
     val glyphCX = bodyLeft + bodyW * 0.699f
     val glyphCY = bodyTop + bodyH * 0.139f
