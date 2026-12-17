@@ -112,6 +112,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, copyFromDesignId: St
         mutableStateOf(EditorDoc(prefill?.frames?.map { it.copyOf() } ?: listOf(cleared()), 0))
     }
     var durMs by remember(glyphId, copyFromDesignId) { mutableIntStateOf(prefill?.frameDurMs ?: 200) }
+    var durList by remember(glyphId, copyFromDesignId) { mutableStateOf<List<Int>?>(null) }
     var tool by remember { mutableStateOf(EditorTool.BRUSH) }
     var brightness by remember { mutableIntStateOf(255) }
     var undo by remember(glyphId, stepBucket, copyFromDesignId) { mutableStateOf(emptyList<EditorDoc>()) }
@@ -139,7 +140,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, copyFromDesignId: St
     }
 
     fun selectFrame(i: Int) { if (i != doc.current) push(doc.copy(current = i)) }
-    fun addFrame() { push(EditorDoc(doc.frames + doc.frame.copyOf(), doc.frames.size)) }
+    fun addFrame() { durList = null; push(EditorDoc(doc.frames + doc.frame.copyOf(), doc.frames.size)) }
     fun deleteFrame(i: Int) {
         if (doc.frames.size <= 1) return
         val frames = doc.frames.toMutableList().also { it.removeAt(i) }
@@ -175,6 +176,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, copyFromDesignId: St
                 is GifImport.Result.Ok -> {
                     push(EditorDoc(r.frames.map { it.copyOf() }, 0))
                     durMs = GifImport.averageFrameTime(r.durationsMs)
+                    durList = r.durationsMs.take(r.frames.size).map { it.coerceIn(20, 2000) }
                     snackbar.showSnackbar(ctx.getString(R.string.editor_gif_imported, r.frames.size, r.totalMs))
                 }
             }
@@ -183,7 +185,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, copyFromDesignId: St
 
     fun save() {
         if (stepBucket != null) Settings.setStepIcon(ctx, stepBucket, doc.frame)
-        else Settings.addCustomGlyph(ctx, name.trim().ifEmpty { "glyph" }, doc.frames, durMs)
+        else Settings.addCustomGlyph(ctx, name.trim().ifEmpty { "glyph" }, doc.frames, durMs, durList?.takeIf { it.size == doc.frames.size })
         Toast.makeText(ctx, R.string.ui_saved, Toast.LENGTH_SHORT).show()
         onBack()
     }
@@ -191,7 +193,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, copyFromDesignId: St
     /** v2.3.3: the DESIGN save keeps the editor alive and offers to share the just-drawn glyph. */
     fun saveDesignAndOfferExport() {
         val saved = name.trim().ifEmpty { "glyph" }
-        Settings.addCustomGlyph(ctx, saved, doc.frames, durMs)
+        Settings.addCustomGlyph(ctx, saved, doc.frames, durMs, durList?.takeIf { it.size == doc.frames.size })
         savedForExport = saved
     }
 
