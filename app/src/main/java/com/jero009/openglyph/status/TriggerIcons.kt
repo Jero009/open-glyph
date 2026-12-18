@@ -107,7 +107,9 @@ object TriggerIcons {
 }
 
 /** HOLD-mode frame: every lit pixel at brightness [v]. */
-fun dim(f: Frame, v: Int = 120): Frame = Frame(f.size) { if (f[it] > 0) v else 0 }
+/** Dimmed trigger icon: SCALES each lit pixel toward [v] so relative intensity survives
+ *  (GIF glyphs on triggers showed one flat level - Jernej). Off pixels stay off. */
+fun dim(f: Frame, v: Int = 120): Frame = Frame(f.size) { f[it] * v / 255 }
 
 /** Inverted trigger icon: lit pixels darken, the background disc lights up at 60. */
 fun invert(f: Frame): Frame = Frame(f.size) { if (f[it] > 0) 255 - f[it] else 60 }

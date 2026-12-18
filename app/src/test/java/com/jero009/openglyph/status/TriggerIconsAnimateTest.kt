@@ -2,6 +2,7 @@ package com.jero009.openglyph.status
 
 import com.jero009.openglyph.data.CustomGlyph
 import com.jero009.openglyph.matrix.Frame
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,6 +26,15 @@ class TriggerIconsAnimateTest {
         val g = glyph(77, dur = 100)
         assertTrue(TriggerIcons.frameAt(g, nowMs = 0).contentEquals(solid(77)))
         assertTrue(TriggerIcons.frameAt(g, nowMs = 9000).contentEquals(solid(77)))
+    }
+
+    @Test fun dim_scalesIntensity_preservingLevels() {
+        val f = Frame(4); f[0] = 255; f[1] = 128; f[2] = 60; f[3] = 0
+        val d = com.jero009.openglyph.status.dim(f)
+        assertEquals(120, d[0])                 // full brightness lands exactly on the dim level
+        assertEquals(60, d[1])                  // half scales proportionally
+        assertTrue(d[2] in 1..59 && d[2] < d[1])
+        assertEquals(0, d[3])
     }
 
     @Test fun zeroDurationNeverDividesByZero() {
