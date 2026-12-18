@@ -74,8 +74,8 @@ object Settings {
     fun volumeStyleRaw(ctx: Context): String = p(ctx).getString("volume_style", "BAR")!!
     fun setVolumeStyle(ctx: Context, style: VolumeStyle) = setVolumeStyle(ctx, style.name)
     fun setVolumeStyle(ctx: Context, raw: String) = p(ctx).edit().putString("volume_style", raw).apply()
-    fun volumeSeconds(ctx: Context): Int = p(ctx).getInt("volume_seconds", 2)
-    fun setVolumeSeconds(ctx: Context, s: Int) = p(ctx).edit().putInt("volume_seconds", s.coerceIn(1, 5)).apply()
+    fun volumeSeconds(ctx: Context): Int = p(ctx).getInt("volume_seconds", 3)
+    fun setVolumeSeconds(ctx: Context, s: Int) = p(ctx).edit().putInt("volume_seconds", s.coerceIn(1, 10)).apply()
 
     /** Custom glyph per volume bucket (0..100 in steps of 10, 11 buckets); "" = the default level indicator.
      *  v2.0.1 legacy keys - read only by [stepIcon]'s one-time migration, never written by the UI any more. */

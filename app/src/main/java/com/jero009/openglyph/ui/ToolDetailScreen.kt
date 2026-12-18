@@ -262,7 +262,7 @@ private fun VolumeControls(ctx: Context, onOpenEditor: (String) -> Unit) {
         NtRow(onClick = { style = VolumeStyle.BAR.name; Settings.setVolumeStyle(ctx, style) }) {
             MainLabel(stringResource(R.string.tool_icon_auto), stringResource(R.string.tool_icon_reset))
         }
-        SliderRow(stringResource(R.string.ui_show_for), seconds.toFloat(), 1f..5f, steps = 3,
+        SliderRow(stringResource(R.string.ui_show_for), seconds.toFloat(), 1f..10f, steps = 8,
             valueText = stringResource(R.string.tool_seconds, seconds)) {
             seconds = it.roundToInt(); Settings.setVolumeSeconds(ctx, seconds)
         }

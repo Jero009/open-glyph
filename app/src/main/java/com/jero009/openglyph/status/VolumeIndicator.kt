@@ -55,6 +55,7 @@ object VolumeIndicator {
                     AppMode.flash(volumeFrame(style, value, max), Settings.volumeSeconds(context) * 1000L)
                 }
                 if (!logged) { logged = true; MatrixController.log("volume indicator active") }
+                AppMode.render()   // push the volume frame NOW - waiting for the next 100 ms tick made the takeover feel late
             }
         }
         receiver = r
