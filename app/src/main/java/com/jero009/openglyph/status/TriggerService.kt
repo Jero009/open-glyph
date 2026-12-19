@@ -38,22 +38,71 @@ class TriggerService : Service() {
     private val thread = HandlerThread("Trigger").apply { start() }
     private var tools = false
     private var designAnchorMs = 0L   // elapsedRealtime the design playback is paced from
+    private var designId = ""         // selected AOD design; a change re-anchors playback and invalidates the push cache
+    private var holdsWereActive = false
+    private var wasOwned = false
+    private val loopEpoch = java.util.concurrent.atomic.AtomicLong()
+
+    /** Re-posts the render loop for an immediate tick: at the 1000 ms idle cadence a hold
+     *  appearing/disappearing, a flash or a toy taking the matrix must show at once, not after
+     *  a full slow period. Wired into AppMode.onFrameNudge. */
+    private fun wakeRenderLoop() {
+        loopEpoch.incrementAndGet()
+        handler.removeCallbacks(renderLoop)
+        handler.post(renderLoop)
+    }
 
     private val renderLoop = object : Runnable {
         override fun run() {
+            val startEpoch = loopEpoch.get()
             // flash > holds > selected AOD design (animated designs step at their own frameDurMs,
             // paced in wall time - exact regardless of this loop's rate)
+            val holds = AppMode.holdsActive()
+            val owned = AppMode.owned()
+            // Holds appearing/disappearing or the toy taking the matrix invalidate the dedupe
+            // cache, so nothing stale can stick (the nudge guarantees this tick runs right after).
+            if (holds != holdsWereActive || owned != wasOwned) {
+                holdsWereActive = holds; wasOwned = owned
+                MatrixController.invalidateAppPush()
+            }
             val toolFrame = AppMode.render()
-            if (!toolFrame && !AppMode.owned()) {
-                val d = Designs.resolve(this@TriggerService, Settings.aodDesignId(this@TriggerService))
+            var designUp = false
+            var designStatic = false
+            if (!toolFrame && !owned) {
+                val id = runCatching { Settings.aodDesignId(this@TriggerService) }.getOrDefault(designId)
+                if (id != designId) {   // selected design changed: re-anchor playback, force the next push
+                    designId = id
+                    designAnchorMs = 0L
+                    MatrixController.invalidateAppPush()
+                }
+                val d = Designs.resolve(this@TriggerService, id)
                 if (d != null) {
-                    val nowMs = SystemClock.elapsedRealtime()
+                    designUp = true
+                    val nowMs = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
                     if (designAnchorMs == 0L) designAnchorMs = nowMs
+                    val now = LocalDateTime.now()
+                    // MatrixController skips the SDK write when the frame is content-equal to the
+                    // one already on the matrix (static design at the slow tick, clocks included)
                     MatrixController.showApp(d.render(MatrixController.matrixLength(),
-                        frameIndexAt(d, nowMs - designAnchorMs), LocalDateTime.now()))
+                        frameIndexAt(d, nowMs - designAnchorMs), now))
+                    designStatic = runCatching {
+                        AdaptiveLoop.isStaticDesign(d, MatrixController.matrixLength(),
+                            nowMs - designAnchorMs, now)
+                    }.getOrDefault(false)
                 }
             }
-            handler.postDelayed(this, 100)
+            // Adaptive cadence: 100 ms whenever tools (flash/holds), the toy or an animated design
+            // can change the matrix frame-by-frame; 1000 ms for a static AOD design - briefly 100 ms
+            // after every invalidation so the changed frame is pushed on the very next tick.
+            val delay = AdaptiveLoop.tickDelayMs(
+                toolsActive = holds || toolFrame || owned || AppMode.flashBusy(),
+                designUp = designUp,
+                designStatic = designStatic,
+                msSinceInvalidation = MatrixController.msSinceAppInvalidation(
+                    runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)))
+            // A nudge re-posting us mid-run makes this CAS fail: its callback is already queued and
+            // adding our delayed copy on top would double the cadence forever.
+            if (loopEpoch.compareAndSet(startEpoch, startEpoch + 1)) handler.postDelayed(this, delay)
         }
     }
     private val secondLoop = object : Runnable {
@@ -75,6 +124,9 @@ class TriggerService : Service() {
         handler = Handler(thread.looper)
         RUNNING = true
         live.value = true
+        // Holds appearing/disappearing, flashes and toy ownership wake this loop for an immediate
+        // tick even at the 1000 ms idle cadence.
+        AppMode.onFrameNudge = { wakeRenderLoop() }
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, "Open Glyph", NotificationManager.IMPORTANCE_LOW))
         val n: Notification = NotificationCompat.Builder(this, CHANNEL)
@@ -106,6 +158,7 @@ class TriggerService : Service() {
     }
 
     override fun onDestroy() {
+        AppMode.onFrameNudge = null   // before removing callbacks: a nudge must not re-post during teardown
         handler.removeCallbacksAndMessages(null)
         Triggers.stop(this)
         CallStatus.stop(this)
