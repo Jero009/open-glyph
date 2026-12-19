@@ -41,8 +41,10 @@ class GifImport {
 
         val durations = IntArray(info.frameCount) { frameDurationMs(info, it) }
         val total = durations.sum()
-        var t = 0
-        val times = IntArray(info.frameCount) { val start = t; t += durations[it]; start }
+        // Movie setTime must follow MOVIE's own schedule: cumulative RAW delays (clamped values
+        // can land in the previous frame's window, e.g. a 3 s frame clamped to 2 s rendered the
+        // next frame with the current one's pixels). Playback durations stay clamped.
+        val times = renderScheduleMs(info.delaysMs, info.frameCount)
 
         // One shared bitmap: frames are drawn in order so delta frames composite correctly.
         val scale = min(1.0, MAX_DECODE_SIDE.toDouble() / max(w, h))
@@ -179,6 +181,17 @@ class GifImport {
         /** Pure (JVM tested): frame [k]'s playable duration - its parsed delay, or the 100 ms fallback
          *  for frames without a Graphic Control Extension, clamped to 20..2000 ms. */
         fun frameDurationMs(info: GifInfo, k: Int): Int = clampFrameMs(info.delaysMs.getOrNull(k) ?: 100)
+
+        /** Pure (JVM tested): cumulative Movie render start times, frame [frameCount] of them, from the
+         *  RAW delays (only the raw<=1 -> 100 ms rule applied, NOT the 20..2000 playback clamp) - the
+         *  schedule [android.graphics.Movie] plays by, so setTime(start[k]) always shows frame k's
+         *  pixels. Missing entries fall back to 100 ms. */
+        fun renderScheduleMs(delaysMs: List<Int>, frameCount: Int = delaysMs.size): IntArray {
+            val out = IntArray(frameCount)
+            var t = 0L
+            for (k in 0 until frameCount) { out[k] = t.toInt(); t += (delaysMs.getOrNull(k) ?: 100).toLong().coerceAtLeast(1) }
+            return out
+        }
     }
 }
 

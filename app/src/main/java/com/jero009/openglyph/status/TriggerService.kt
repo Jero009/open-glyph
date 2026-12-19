@@ -183,14 +183,48 @@ class TriggerService : Service() {
         /** Starts the service when any tool or hold needs the matrix, stops it otherwise.
          *  Sweep: the prefs read is guarded - on a direct-boot (locked storage) delivery or a
          *  storage hiccup a throw here would crash the boot receiver instead of just skipping
-         *  the start (2.4.8 only guarded the startForegroundService side). */
-        fun update(ctx: Context) {
+         *  the start (2.4.8 only guarded the startForegroundService side).
+         *  A boot start that Nothing OS bans (FGS-start restriction) no longer dies with the
+         *  log line: ONE AlarmManager retry fires ~15 s later via [BootReceiver] - alarms fire
+         *  from the background where a direct start would be banned again. The retry delivery
+         *  itself never re-schedules ([bootRetryNeeded]), so a persistent ban retries once. */
+        fun update(ctx: Context) { update(ctx, isRetry = false) }
+
+        internal fun update(ctx: Context, isRetry: Boolean) {
             val needsMatrix = runCatching { Settings.anyToolEnabled(ctx) }.getOrDefault(false) || AppMode.holdsActive()
-            if (needsMatrix) runCatching {
-                ContextCompat.startForegroundService(ctx, Intent(ctx, TriggerService::class.java))
-            }.onFailure { Log.w("OGService", "boot start blocked: $it") }
+            if (needsMatrix) {
+                val started = runCatching {
+                    ContextCompat.startForegroundService(ctx, Intent(ctx, TriggerService::class.java))
+                }.isSuccess
+                if (started) MatrixController.log("boot start ok")
+                if (bootRetryNeeded(started, isRetry)) {
+                    scheduleBootRetry(ctx)
+                    MatrixController.log("boot start blocked, retry scheduled")
+                }
+            }
             else runCatching { ctx.stopService(Intent(ctx, TriggerService::class.java)) }
         }
+
+        /** One retry ~15 s later, fired from the background where alarms are allowed to start the service. */
+        private fun scheduleBootRetry(ctx: Context) {
+            runCatching {
+                val alarm = ctx.getSystemService(android.app.AlarmManager::class.java) ?: return
+                val pi = android.app.PendingIntent.getBroadcast(
+                    ctx, BOOT_RETRY_REQUEST, Intent(ctx, BootReceiver::class.java).setAction(ACTION_BOOT_RETRY),
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+                alarm.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L) + BOOT_RETRY_DELAY_MS, pi)
+            }
+        }
+
+        const val ACTION_BOOT_RETRY = "com.jero009.openglyph.action.BOOT_RETRY"
+        internal const val BOOT_RETRY_DELAY_MS = 15_000L
+        internal const val BOOT_RETRY_REQUEST = 2001
+
+        /** Pure (JVM tested): a banned immediate boot start schedules exactly one alarm retry -
+         *  never when the start succeeded, never from the retry delivery itself (no loop). */
+        internal fun bootRetryNeeded(started: Boolean, isRetryDelivery: Boolean): Boolean =
+            !started && !isRetryDelivery
     }
 }
 
@@ -206,6 +240,9 @@ internal fun restartAction(action: String?): Boolean = when (action) {
  *  direct boot, quick boot, and package-replaced. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (restartAction(intent.action)) TriggerService.update(context)
+        when (intent.action) {
+            TriggerService.ACTION_BOOT_RETRY -> TriggerService.update(context, isRetry = true)   // banned boot start: the alarm's one retry
+            else -> if (restartAction(intent.action)) TriggerService.update(context)
+        }
     }
 }

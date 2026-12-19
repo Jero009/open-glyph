@@ -27,7 +27,8 @@ class AodGalleryToyService : Service() {
     private val animator = object : Runnable {
         override fun run() {
             // each tick re-reads the design, so switching designs changes the cadence without a restart:
-            // animated custom glyphs step at their own frameDurMs, built-ins stay at 1 fps.
+            // animated custom glyphs step at their own frameDurMs (store v4: each frame its own
+            // duration), built-ins stay at 1 fps.
             // While the status service is up it owns the process session in app mode (it composes
             // the AOD design itself); the toy only pushes when no tools are running.
             val delay = if (!TriggerService.RUNNING) { tick++; render() } else 1000L
@@ -69,7 +70,9 @@ class AodGalleryToyService : Service() {
         val f = d.render(n, tick, LocalDateTime.now())   // clocks use now, ambient/seasonal/custom use tick
         MatrixController.log("toy render id=${d.id} n=$n lit=${f.count { it > 0 }}")
         MatrixController.showToy(f)
-        return animationDelayMs(d)
+        // the wait that just started covers the frame just pushed: its own v4 duration when the
+        // design carries a per-frame list, the uniform delay otherwise
+        return animationDelayMs(d, tick)
     }
 
     companion object { const val ACTION_REFRESH = "com.jero009.openglyph.aod.ACTION_REFRESH" }

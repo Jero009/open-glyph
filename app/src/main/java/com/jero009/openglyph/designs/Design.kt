@@ -39,9 +39,20 @@ fun frameIndex(tick: Int, frames: Int): Int = if (frames <= 0) 0 else ((tick % f
 /** Sweep: the frame an animated design shows [elapsedMs] into playback, paced exactly by
  *  [animationDelayMs] in wall time - the same frame sequence no matter how often the render
  *  loop polls (the loop used to advance one frame per tick, so dropping it to 100 ms sped
- *  every animated design up 2.5x). Single-frame designs always map to 0. */
-fun frameIndexAt(d: Design, elapsedMs: Long): Int =
-    frameIndex((elapsedMs / animationDelayMs(d).coerceAtLeast(1)).toInt(), d.frames)
+ *  every animated design up 2.5x). Single-frame designs always map to 0.
+ *  Store v4: a matching frameDurMsList accumulates per-frame durations (each clamped exactly
+ *  like [animationDelayMs] handles it) instead of striding at the uniform mean. */
+fun frameIndexAt(d: Design, elapsedMs: Long): Int {
+    if (d.frames <= 1) return 0
+    val list = d.frameDurMsList
+    if (list != null && list.size == d.frames) {
+        val durs = IntArray(d.frames) { animationDelayMs(d, it).toInt() }
+        var t = elapsedMs.coerceAtLeast(0).mod(durs.sumOf { it.toLong() })
+        for (i in durs.indices) { t -= durs[i]; if (t < 0) return i }
+        return durs.size - 1
+    }
+    return frameIndex((elapsedMs / animationDelayMs(d).coerceAtLeast(1)).toInt(), d.frames)
+}
 
 object Designs {
     val all = listOf(
