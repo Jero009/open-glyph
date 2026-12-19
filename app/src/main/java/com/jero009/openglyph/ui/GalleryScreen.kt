@@ -166,7 +166,7 @@ fun nameOf(d: Design, ctx: android.content.Context): String =
 private fun exportCustom(ctx: android.content.Context, d: Design) {
     val g = Settings.customGlyphs(ctx).firstOrNull { it.id == d.id } ?: return
     GlyphShare.share(ctx, sanitizeFileName(g.name) + ".glyph",
-        glyphToJson(g.name, GLYPH_TYPE_DESIGN, g.frames, g.frameDurMs))
+        glyphToJson(g.name, GLYPH_TYPE_DESIGN, g.frames, g.frameDurMs, g.frameDurMsList))
 }
 
 /** Round preview: re-renders at the design's own cadence (built-ins 1 fps, animated customs their duration). */

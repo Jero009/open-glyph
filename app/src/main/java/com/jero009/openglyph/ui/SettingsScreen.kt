@@ -45,6 +45,7 @@ import com.jero009.openglyph.data.GLYPH_TYPE_DESIGN
 import com.jero009.openglyph.data.GlyphDoc
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.data.backupToJson
+import com.jero009.openglyph.data.glyphDocOf
 import com.jero009.openglyph.data.parseBackupJson
 import com.jero009.openglyph.data.sanitizeFileName
 import com.jero009.openglyph.designs.Designs
@@ -150,7 +151,7 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
             PrimaryButton(stringResource(R.string.settings_backup_export), {
                 val active = Settings.volumeActivePackId(ctx)
                 val json = backupToJson(
-                    Settings.customGlyphs(ctx).map { g -> GlyphDoc(g.name, GLYPH_TYPE_DESIGN, g.frames, g.frameDurMs) },
+                    Settings.customGlyphs(ctx).map { g -> glyphDocOf(g) },
                     Settings.volumePacks(ctx).map { pack ->
                         BackupPack(pack.id, pack.name, pack.id == active,
                             Settings.packStepIcons(ctx, pack.id).mapValues { (_, f) -> hexOf(f) })

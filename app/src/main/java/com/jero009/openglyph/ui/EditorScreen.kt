@@ -330,7 +330,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, copyFromDesignId: St
             confirmButton = {
                 TextButton(onClick = {
                     GlyphShare.share(ctx, sanitizeFileName(saved) + ".glyph",
-                        glyphToJson(saved, GLYPH_TYPE_DESIGN, doc.frames, durMs))
+                        glyphToJson(saved, GLYPH_TYPE_DESIGN, doc.frames, durMs, durList?.takeIf { it.size == doc.frames.size }))
                     onBack()
                 }) { Text(stringResource(R.string.ui_export).uppercase(), color = White) }
             },
