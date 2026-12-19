@@ -19,18 +19,31 @@ object AppMode {
     private var showing: Frame? = null
     private val endFlash = Runnable { flash.value = null }
 
+    /**
+     * Wake hook for the service's adaptive render loop: at the 1000 ms idle cadence a hold
+     * appearing/disappearing, a flash starting or a toy taking the matrix must not wait for the
+     * next slow tick. Set by TriggerService; other components (games, tools) fire it for free.
+     */
+    var onFrameNudge: (() -> Unit)? = null
+    private fun nudge() { onFrameNudge?.invoke() }
+
     /** Shows a frame for [ms], then falls back to the current hold (or clears). */
     fun flash(frame: Frame, ms: Long = 1500) {
         flash.value = frame
         handler.removeCallbacks(endFlash)
         handler.postDelayed(endFlash, ms)
+        nudge()
     }
 
     /** Registers a persistent frame provider under [id]; pass null to remove it. Re-registering replaces the provider and moves it last. */
     fun hold(id: String, provider: (() -> Frame?)?) {
         synchronized(lock) {
+            val had = holds.containsKey(id)
             if (provider == null) holds.remove(id)
             else { holds.remove(id); holds[id] = provider }
+            // only real appear/disappear transitions wake the loop - frequent re-registrations
+            // (visualizer, triggers tick) must not add churn
+            if (had != (provider != null)) nudge()
         }
     }
 
@@ -45,7 +58,10 @@ object AppMode {
     fun hasHold(id: String): Boolean = synchronized(lock) { holds.containsKey(id) }
 
     /** An in-app toy takes the matrix (games, coin); the service loop stops drawing until release. */
-    fun own(id: String?) { synchronized(lock) { owner = id } }
+    fun own(id: String?) {
+        val changed: Boolean = synchronized(lock) { val prev = owner; owner = id; prev != id }
+        if (changed) nudge()
+    }
 
     /** True while a game or other in-app screen owns the matrix. */
     fun owned(): Boolean = synchronized(lock) { owner != null }
