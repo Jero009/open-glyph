@@ -50,6 +50,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jero009.openglyph.R
 import com.jero009.openglyph.data.GLYPH_TYPE_DESIGN
@@ -249,10 +251,14 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, copyFromDesignId: St
             verticalAlignment = Alignment.CenterVertically) {
             itemsIndexed(doc.frames) { i, f ->
                 val selected = i == doc.current
+                val frameCd = stringResource(R.string.cd_frame, i + 1)
+                val selectLabel = stringResource(R.string.cd_select_frame)
+                val deleteCd = stringResource(R.string.cd_delete_frame)
                 Box(Modifier.size(56.dp)) {
                     Box(Modifier.fillMaxSize().background(Black, CircleShape)
                         .border(1.dp, if (selected) White else Hairline, CircleShape)
-                        .clickable { selectFrame(i) }
+                        .semantics { contentDescription = frameCd }
+                        .clickable(onClickLabel = selectLabel) { selectFrame(i) }
                         .padding(4.dp)) {
                         MatrixView(f, 13, Modifier.fillMaxSize())
                     }
@@ -261,12 +267,16 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, copyFromDesignId: St
                         modifier = Modifier.align(Alignment.TopEnd)
                             .background(Black, CircleShape)
                             .border(1.dp, SignalRed, CircleShape)
+                            .semantics { contentDescription = deleteCd }
                             .clickable { deleteFrame(i) }
                             .padding(horizontal = 5.dp, vertical = 2.dp))
                 }
             }
             item {
-                Box(Modifier.size(56.dp).background(SurfaceHigh, CircleShape).clickable { addFrame() },
+                val addCd = stringResource(R.string.cd_add_frame)
+                Box(Modifier.size(56.dp).background(SurfaceHigh, CircleShape)
+                    .semantics { contentDescription = addCd }
+                    .clickable { addFrame() },
                     contentAlignment = Alignment.Center) {
                     Text("+", style = MaterialTheme.typography.titleLarge, color = White)
                 }

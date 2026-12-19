@@ -32,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jero009.openglyph.R
 import com.jero009.openglyph.data.Settings
@@ -52,6 +54,7 @@ fun PackChipsRow(ctx: Context, onChanged: () -> Unit = {}) {
         verticalAlignment = Alignment.CenterVertically) {
         items(packs, key = { it.id }) { pack ->
             val isActive = pack.id == active
+            val deleteCd = stringResource(R.string.cd_delete_pack)
             Row(Modifier.background(if (isActive) White else SurfaceHigh, PillShape)
                 .clickable {
                     if (!isActive) { Settings.setVolumeActivePack(ctx, pack.id); refresh++; onChanged() }
@@ -62,12 +65,15 @@ fun PackChipsRow(ctx: Context, onChanged: () -> Unit = {}) {
                     color = if (isActive) Black else White)
                 if (!isActive && packs.size > 1)
                     Text("x", style = MaterialTheme.typography.labelMedium, color = Dim,
-                        modifier = Modifier.clickable { deleting = pack }.padding(2.dp))
+                        modifier = Modifier.semantics { contentDescription = deleteCd }
+                            .clickable { deleting = pack }.padding(2.dp))
             }
         }
         item {
+            val addCd = stringResource(R.string.cd_add_pack)
             Text("+", style = MaterialTheme.typography.titleMedium, color = White,
                 modifier = Modifier.background(SurfaceHigh, PillShape)
+                    .semantics { contentDescription = addCd }
                     .clickable { createOpen = true }
                     .padding(horizontal = 12.dp, vertical = 4.dp))
         }

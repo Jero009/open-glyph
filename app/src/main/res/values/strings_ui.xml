@@ -175,4 +175,12 @@
     <string name="settings_restart_hint">If tools do not come back after a restart, allow Open Glyph in your battery / autostart settings.</string>
     <string name="settings_restart_open">Open app settings</string>
     <string name="gallery_no_designs">No designs yet</string>
+    <string name="cd_hero_phone">Open Glyph phone with the live Glyph Matrix preview, opens the AOD gallery</string>
+    <string name="cd_settings">Open Glyph settings</string>
+    <string name="cd_frame">Frame %1$d</string>
+    <string name="cd_select_frame">Select frame</string>
+    <string name="cd_delete_frame">Delete frame</string>
+    <string name="cd_add_frame">Add frame</string>
+    <string name="cd_delete_pack">Delete volume pack</string>
+    <string name="cd_add_pack">New volume pack</string>
 </resources>
