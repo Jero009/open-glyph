@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import com.jero009.openglyph.status.PushDedupe
 import com.nothing.ketchum.Common
 import com.nothing.ketchum.Glyph
 import com.nothing.ketchum.GlyphMatrixManager
@@ -20,6 +21,8 @@ object MatrixController {
     private var pendingPush: (() -> Unit)? = null   // frame to push once the rebuilt session is up
     private var rebuilding = false                  // a session rebuild is in flight
     private var lastAppPushAt = 0L                  // elapsedRealtime of the last app-mode push
+    private var lastInvalidatedAtMs = 0L            // elapsedRealtime of the last dedupe-cache drop
+    private val pushDedupe = PushDedupe()           // last frame actually accepted by the SDK
 
     /** elapsedRealtime of the last extended-scale volume event; classic duplicates within 1 s are dropped. */
     var lastExtendedAtMs = 0L
@@ -59,7 +62,7 @@ object MatrixController {
                 log("service connected, register($dev)=$ready")
                 pendingPush?.invoke(); pendingPush = null
             }
-            override fun onServiceDisconnected(name: ComponentName) { ready = false; armed = null; log("service disconnected") }
+            override fun onServiceDisconnected(name: ComponentName) { ready = false; armed = null; invalidateAppPush(); log("service disconnected") }
         })
     }
 
@@ -75,6 +78,7 @@ object MatrixController {
         val dev = device() ?: return
         pendingPush = push
         rebuilding = true
+        invalidateAppPush()   // re-registration resets the display slot - the queued push must go out even if content-equal
         runCatching { gmm?.unInit() }
         val m = GlyphMatrixManager.getInstance(ctx) ?: run { rebuilding = false; return }
         gmm = m
@@ -87,7 +91,7 @@ object MatrixController {
                 log("re-armed $mode ready=$ready")
                 pendingPush?.invoke(); pendingPush = null
             }
-            override fun onServiceDisconnected(name: ComponentName) { ready = false; log("service disconnected") }
+            override fun onServiceDisconnected(name: ComponentName) { ready = false; invalidateAppPush(); log("service disconnected") }
         })
     }
 
@@ -95,11 +99,36 @@ object MatrixController {
         arm("toy") { runCatching { gmm?.setMatrixFrame(f) }.onSuccess { log("toy setMatrixFrame ok") }.onFailure { log("toy setMatrixFrame failed: $it") } }
     }
 
+    /**
+     * Pushes an app-mode frame, skipping redundant SDK writes: the matrix keeps the last frame,
+     * so a content-equal frame (static AOD design at a 1000 ms tick, unchanged hold) is not sent
+     * again. The dedupe cache is only valid while the app session is still armed with exactly
+     * the recorded frame on the slot - closeApp, session rebuilds and disconnects invalidate it.
+     */
     fun showApp(f: Frame) {
         live.value = f
-        lastAppPushAt = nowMs()
-        arm("app") { runCatching { gmm?.setAppMatrixFrame(f) }.onFailure { log("setAppMatrixFrame failed: $it") } }
+        lastAppPushAt = nowMs()   // kept truthful even when the write is deduped: the app IS drawing
+        if (!pushDedupe.shouldPush(f)) return
+        arm("app") {
+            runCatching { gmm?.setAppMatrixFrame(f) }
+                .onSuccess { pushDedupe.record(f) }
+                .onFailure { log("setAppMatrixFrame failed: $it") }
+        }
     }
+
+    /** Drops the push-dedupe cache: the next app frame goes to the SDK even if content-equal
+     *  to the last one (hold/toy transitions, closeApp, session rebuild). Never leaves the
+     *  display slot showing content the cache wrongly believes is already there. */
+    fun invalidateAppPush() {
+        pushDedupe.invalidate()
+        lastInvalidatedAtMs = nowMs()
+    }
+
+    /** ms since the last cache invalidation (Long.MAX_VALUE when never) - the service keeps the
+     *  fast tick briefly after an invalidation so the changed frame is pushed without waiting
+     *  a full slow tick. */
+    fun msSinceAppInvalidation(nowMs: Long): Long =
+        if (lastInvalidatedAtMs == 0L) Long.MAX_VALUE else nowMs - lastInvalidatedAtMs
 
     /** True while tools or flashes own the matrix (plus a cooldown) - the AOD toy must yield. */
     fun appRecentlyActive(): Boolean =
@@ -107,6 +136,7 @@ object MatrixController {
 
     fun closeApp() {
         live.value = null
+        invalidateAppPush()   // the slot is (about to be) dark - the returning design must push, not dedupe-skip
         runCatching { gmm?.closeAppMatrix() }.onFailure { log("closeAppMatrix failed: $it") }
     }
 }
