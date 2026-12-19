@@ -88,12 +88,13 @@ while the phone lies face down.
 
 ## Screenshots
 
-Placeholders — capture on the (4a) Pro and drop into `docs/screenshots/`
-before publishing the release post.
+| Home | Gallery | Design detail |
+|---|---|---|
+| ![Home](docs/screenshots/home.png) | ![Gallery](docs/screenshots/gallery.png) | ![Design detail](docs/screenshots/design.png) |
 
-| Gallery | Design detail | Tool detail | Game | Widget |
-|---|---|---|---|---|
-| `docs/screenshots/gallery.png` | `docs/screenshots/design.png` | `docs/screenshots/tool.png` | `docs/screenshots/game.png` | `docs/screenshots/widget.png` |
+| Tools | Tool detail | Games | Widgets |
+|---|---|---|---|
+| ![Tools](docs/screenshots/tools.png) | ![Tool detail](docs/screenshots/tool.png) | ![Games](docs/screenshots/game.png) | ![Widgets](docs/screenshots/widget.png) |
 
 ## Install (adb debug build)
 
