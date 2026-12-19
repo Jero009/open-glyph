@@ -47,7 +47,7 @@ internal fun frameIndexAt(elapsedMs: Long, durations: List<Int>): Int {
 object Settings {
     private fun p(ctx: Context) = ctx.getSharedPreferences("open_glyph", Context.MODE_PRIVATE)
 
-    fun brightness(ctx: Context): Int = p(ctx).getInt("brightness", 200)
+    fun brightness(ctx: Context): Int = p(ctx).getInt("brightness", 200).coerceIn(20, 255)   // read-side clamp: the restore path writes raw
     fun setBrightness(ctx: Context, v: Int) = p(ctx).edit().putInt("brightness", v.coerceIn(20, 255)).apply()
 
     fun aodDesignId(ctx: Context): String = p(ctx).getString("aod_design", "classic")!!
@@ -74,7 +74,7 @@ object Settings {
     fun volumeStyleRaw(ctx: Context): String = p(ctx).getString("volume_style", "BAR")!!
     fun setVolumeStyle(ctx: Context, style: VolumeStyle) = setVolumeStyle(ctx, style.name)
     fun setVolumeStyle(ctx: Context, raw: String) = p(ctx).edit().putString("volume_style", raw).apply()
-    fun volumeSeconds(ctx: Context): Int = p(ctx).getInt("volume_seconds", 3)
+    fun volumeSeconds(ctx: Context): Int = p(ctx).getInt("volume_seconds", 3).coerceIn(1, 10)   // read-side clamp: the restore path writes raw
     fun setVolumeSeconds(ctx: Context, s: Int) = p(ctx).edit().putInt("volume_seconds", s.coerceIn(1, 10)).apply()
 
     /** Custom glyph per volume bucket (0..100 in steps of 10, 11 buckets); "" = the default level indicator.
@@ -314,8 +314,8 @@ object Settings {
     fun pomodoroSound(ctx: Context): Int = p(ctx).getInt("pomodoro_sound", 1).coerceIn(1, 7)
     fun setPomodoroSound(ctx: Context, n: Int) = p(ctx).edit().putInt("pomodoro_sound", n.coerceIn(1, 7)).apply()
 
-    fun pomodoroWork(ctx: Context): Int = p(ctx).getInt("pomodoro_work", 25)
-    fun pomodoroBreak(ctx: Context): Int = p(ctx).getInt("pomodoro_break", 5)
+    fun pomodoroWork(ctx: Context): Int = p(ctx).getInt("pomodoro_work", 25).coerceIn(1, 120)   // read-side clamp: the restore path writes raw
+    fun pomodoroBreak(ctx: Context): Int = p(ctx).getInt("pomodoro_break", 5).coerceIn(1, 60)
     fun setPomodoro(ctx: Context, work: Int, brk: Int) = p(ctx).edit().putInt("pomodoro_work", work.coerceIn(1, 120))
         .putInt("pomodoro_break", brk.coerceIn(1, 60)).apply()
 

@@ -49,9 +49,11 @@ class Bughunt25StoreBackupTest {
     @Test fun backupWriter_emitsPerFrameDurations_forV4Glyphs() {
         val g = Settings.decodeGlyphLine("gif|100,250,2000|$H0|$H1|$H2")!!
         assertEquals(listOf(100, 250, 2000), g.frameDurMsList)
-        val json = backupToJson(listOf(GlyphDoc("gif", "design", g.frames, g.frameDurMs)), emptyList(), emptyMap())
+        val json = backupToJson(listOf(GlyphDoc("gif", "design", g.frames, g.frameDurMs, g.frameDurMsList)), emptyList(), emptyMap())
         assertTrue("every frame exported with the same durMs: $json", json.contains("\"durMs\":250"))
         assertTrue("every frame exported with the same durMs: $json", json.contains("\"durMs\":2000"))
+        // and a v4 glyph converts to its export doc with the list intact (the one-token ui/ adoption)
+        assertEquals(g.frameDurMsList, com.jero009.openglyph.data.glyphDocOf(g).frameDurMsList)
     }
 
     @Test fun restore_ofDistinctDurMs_keepsPerFramePlayback() {
@@ -131,6 +133,18 @@ class Bughunt25StoreBackupTest {
         assertEquals(200, extra.frameDurMs)
         // single frame, no comma: the plain v3 uniform line
         assertEquals(100, Settings.decodeGlyphLine("anim|100|$H0")!!.frameDurMs)
+    }
+
+    @Test fun singleGlyphFile_roundTripsPerFrameDurations() {
+        val g = Settings.decodeGlyphLine("gif|100,250,2000|$H0|$H1|$H2")!!
+        val json = glyphToJson("gif", "design", g.frames, g.frameDurMs, g.frameDurMsList)
+        val doc = (parseGlyphJson(json) as GlyphParseResult.Ok).doc
+        assertEquals(listOf(100, 250, 2000), doc.frameDurMsList)
+        assertEquals(783, doc.frameDurMs)   // uniform mean, same as the store decode
+        val (store, _) = mergeGlyphsOp("", listOf(doc))
+        val back = Settings.decodeGlyphStore(store).single()
+        assertEquals(listOf(100, 250, 2000), back.frameDurMsList)
+        assertTrue(back.frames[2].contentEquals(F2))
     }
 
     @Test fun mixedV3V4Store_backupMergeNeverCrashes_andKeepsUniformGlyphs() {

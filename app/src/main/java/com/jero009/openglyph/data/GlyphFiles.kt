@@ -18,8 +18,15 @@ const val GLYPH_FORMAT_VERSION = 1
 const val GLYPH_TYPE_DESIGN = "design"
 const val GLYPH_TYPE_ICON = "icon"
 
-/** One exported glyph document: the `.glyph` payload in typed form. */
-data class GlyphDoc(val name: String, val type: String, val frames: List<Frame>, val frameDurMs: Int)
+/** One exported glyph document: the `.glyph` payload in typed form. [frameDurMsList] (store v4)
+ *  carries one duration per frame; null = the uniform v3 case. */
+data class GlyphDoc(val name: String, val type: String, val frames: List<Frame>, val frameDurMs: Int,
+                    val frameDurMsList: List<Int>? = null)
+
+/** A saved glyph as its export document: store-v4 glyphs keep their per-frame durations so the
+ *  backup round trip cannot flatten an imported GIF back to uniform playback. */
+fun glyphDocOf(g: com.jero009.openglyph.data.CustomGlyph, type: String = GLYPH_TYPE_DESIGN): GlyphDoc =
+    GlyphDoc(g.name, type, g.frames, g.frameDurMs, g.frameDurMsList)
 
 sealed interface GlyphParseResult {
     data class Ok(val doc: GlyphDoc) : GlyphParseResult
@@ -41,9 +48,10 @@ sealed interface BackupParseResult {
 
 // ---- single glyph codec ----
 
-fun glyphToJson(name: String, type: String, frames: List<Frame>, frameDurMs: Int): String {
-    val dur = frameDurMs.coerceIn(MIN_FRAME_MS, MAX_FRAME_MS)
-    val fs = frames.joinToString(",") { "{\"durMs\":$dur,\"hex\":\"${hexOf(it)}\"}" }
+fun glyphToJson(name: String, type: String, frames: List<Frame>, frameDurMs: Int,
+                frameDurMsList: List<Int>? = null): String {
+    val durs = perFrameDurList(frames.size, frameDurMs, frameDurMsList)
+    val fs = frames.mapIndexed { i, f -> "{\"durMs\":${durs[i]},\"hex\":\"${hexOf(f)}\"}" }.joinToString(",")
     return "{\"version\":$GLYPH_FORMAT_VERSION,\"type\":\"${jsonEscape(type)}\"," +
         "\"name\":\"${jsonEscape(name)}\",\"frames\":[$fs]}"
 }
@@ -56,31 +64,37 @@ fun parseGlyphJson(text: String): GlyphParseResult {
     return parseGlyphEntry(root)?.let { GlyphParseResult.Ok(it) } ?: GlyphParseResult.Malformed
 }
 
-/** The glyph entry shared by the single file (inside version) and the backup's glyphs array. */
+/** The glyph entry shared by the single file (inside version) and the backup's glyphs array.
+ *  Frames carrying distinct durMs values are a store-v4 glyph: the per-frame list (clamped into
+ *  the v4 range) is rebuilt; all-equal durations stay the uniform v3 case (today's contract). */
 internal fun parseGlyphEntry(obj: Json.Obj): GlyphDoc? {
     val type = obj.obj("type")?.str ?: return null
     if (type != GLYPH_TYPE_DESIGN && type != GLYPH_TYPE_ICON) return null
     val name = obj.obj("name")?.str ?: return null
     val framesArr = obj.obj("frames")?.arr ?: return null
     if (framesArr.isEmpty()) return null
-    var firstDur = -1
     val frames = ArrayList<Frame>(framesArr.size)
+    val durs = ArrayList<Int>(framesArr.size)
     for (f in framesArr) {
         val fo = f as? Json.Obj ?: return null
         val dur = fo.obj("durMs")?.int ?: return null
         val hex = fo.obj("hex")?.str ?: return null
         frames.add(validFrameHex(hex) ?: return null)
-        if (firstDur < 0) firstDur = dur.coerceIn(MIN_FRAME_MS, MAX_FRAME_MS)   // the store folds one duration
+        durs.add(dur)
     }
+    val perFrame = if (durs.size > 1 && durs.distinct().size > 1)
+        durs.map { it.coerceIn(Settings.V4_MIN_FRAME_MS, Settings.V4_MAX_FRAME_MS) } else null
+    val uniform = (perFrame?.let { Settings.uniformDurOf(it) } ?: durs.first().coerceIn(MIN_FRAME_MS, MAX_FRAME_MS))
     val safeName = Settings.sanitizeGlyphName(name).ifEmpty { "glyph" }
-    return GlyphDoc(safeName, type, frames, firstDur)
+    return GlyphDoc(safeName, type, frames, uniform, perFrame)
 }
 
 // ---- backup codec ----
 
 fun backupToJson(glyphs: List<GlyphDoc>, packs: List<BackupPack>, settings: Map<String, String>): String {
     val gs = glyphs.joinToString(",") { g ->
-        val fs = g.frames.joinToString(",") { "{\"durMs\":${g.frameDurMs.coerceIn(MIN_FRAME_MS, MAX_FRAME_MS)},\"hex\":\"${hexOf(it)}\"}" }
+        val durs = perFrameDurList(g.frames.size, g.frameDurMs, g.frameDurMsList)
+        val fs = g.frames.mapIndexed { i, f -> "{\"durMs\":${durs[i]},\"hex\":\"${hexOf(f)}\"}" }.joinToString(",")
         "{\"type\":\"${jsonEscape(g.type)}\",\"name\":\"${jsonEscape(g.name)}\",\"frames\":[$fs]}"
     }
     val ps = packs.joinToString(",") { p ->
@@ -186,10 +200,21 @@ internal fun exportSettingsMap(all: Map<String, *>): Map<String, String> {
 internal val BACKUP_INT_KEYS = setOf("brightness", "volume_seconds", "pomodoro_sound", "pomodoro_work", "pomodoro_break")
 internal val BACKUP_BOOL_KEYS = setOf("music_no_mic")
 
+/** Pure (JVM tested): a restored int setting gets the same clamp its setter applies - a corrupt
+ *  or hostile backup must not write an unclamped value past the write-side check. */
+internal fun clampBackupInt(key: String, v: Int): Int = when (key) {
+    "brightness" -> v.coerceIn(20, 255)
+    "volume_seconds" -> v.coerceIn(1, 10)
+    "pomodoro_sound" -> v.coerceIn(1, 7)
+    "pomodoro_work" -> v.coerceIn(1, 120)
+    "pomodoro_break" -> v.coerceIn(1, 60)
+    else -> v
+}
+
 internal fun applySetting(edit: android.content.SharedPreferences.Editor, key: String, raw: String) {
     fun bool(): Boolean? = raw.toBooleanStrictOrNull()
     when {
-        key in BACKUP_INT_KEYS -> raw.toIntOrNull()?.let { edit.putInt(key, it) }
+        key in BACKUP_INT_KEYS -> raw.toIntOrNull()?.let { edit.putInt(key, clampBackupInt(key, it)) }
         key in BACKUP_BOOL_KEYS -> bool()?.let { edit.putBoolean(key, it) }
         key.startsWith("tool_") -> bool()?.let { edit.putBoolean(key, it) }
         key.startsWith("trigger_invert_") -> bool()?.let { edit.putBoolean(key, it) }
@@ -215,7 +240,7 @@ internal fun mergeGlyphsOp(store: String, docs: List<GlyphDoc>): Pair<String, Li
     for (doc in docs) {
         val clean = Settings.sanitizeGlyphName(doc.name).ifEmpty { "glyph" }
         val name = uniqueGlyphName(glyphs.map { it.name }, clean)
-        glyphs.add(CustomGlyph("custom:$name", name, doc.frames, doc.frameDurMs))
+        glyphs.add(CustomGlyph("custom:$name", name, doc.frames, doc.frameDurMs, doc.frameDurMsList))
         names.add(name)
     }
     return Pair(Settings.encodeGlyphStore(glyphs), names)
@@ -266,6 +291,14 @@ fun sanitizeFileName(name: String): String {
 
 private const val MIN_FRAME_MS = 50
 private const val MAX_FRAME_MS = 10000
+
+/** The durMs written per frame: the store-v4 per-frame list when it matches the frames (v4 range,
+ *  so every imported GIF duration survives the round trip exactly), the clamped uniform duration
+ *  otherwise (unchanged output for v3 glyphs and pre-v4 backups). */
+internal fun perFrameDurList(frameCount: Int, frameDurMs: Int, frameDurMsList: List<Int>?): List<Int> =
+    if (frameDurMsList != null && frameCount > 1 && frameDurMsList.size == frameCount)
+        frameDurMsList.map { it.coerceIn(Settings.V4_MIN_FRAME_MS, Settings.V4_MAX_FRAME_MS) }
+    else List(frameCount) { frameDurMs.coerceIn(MIN_FRAME_MS, MAX_FRAME_MS) }
 
 /** A full 169-dot hex frame field (2 chars per dot), any case; null otherwise. */
 internal fun validFrameHex(hex: String): Frame? =

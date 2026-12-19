@@ -122,13 +122,23 @@ class GlyphJsonTest {
         assertEquals(10000, fast.frameDurMs)
     }
 
-    @Test fun parser_firstFrameDurationWins_theStoreFoldsOneDuration() {
+    @Test fun parser_distinctDurations_areAStoreV4Glyph_uniformDurationsFold() {
+        // 2.5.0 bug fix: distinct per-frame durMs values are a store-v4 glyph (imported GIF
+        // timing survives the round trip); the old reader folded them to the FIRST frame's
+        // duration, which silently flattened every restored GIF glyph to uniform playback.
         val hex0 = hexOf(F0); val hex1 = hexOf(F1)
         val json = "{\"version\":1,\"type\":\"design\",\"name\":\"a\",\"frames\":" +
             "[{\"durMs\":100,\"hex\":\"$hex0\"},{\"durMs\":900,\"hex\":\"$hex1\"}]}"
         val doc = (parseGlyphJson(json) as GlyphParseResult.Ok).doc
-        assertEquals(100, doc.frameDurMs)
+        assertEquals(listOf(100, 900), doc.frameDurMsList)
+        assertEquals(500, doc.frameDurMs)   // uniform mean, matching the store-v4 decode
         assertEquals(2, doc.frames.size)
+        // all-equal durations stay the uniform v3 case - no list
+        val uniform = "{\"version\":1,\"type\":\"design\",\"name\":\"a\",\"frames\":" +
+            "[{\"durMs\":300,\"hex\":\"$hex0\"},{\"durMs\":300,\"hex\":\"$hex1\"}]}"
+        val udoc = (parseGlyphJson(uniform) as GlyphParseResult.Ok).doc
+        assertEquals(null, udoc.frameDurMsList)
+        assertEquals(300, udoc.frameDurMs)
     }
 
     @Test fun parser_rejectsBlankNames_toGlyphFallback() {

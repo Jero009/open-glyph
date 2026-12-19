@@ -92,18 +92,7 @@ object Triggers {
         }, IntentFilter().apply { addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED) })
 
         reg(ctx, object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                val next = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime ?: 0L
-                if (next == lastAlarm) return
-                val isNew = next > 0L
-                lastAlarm = next
-                if (!isNew) { AppMode.hold("trigger:alarm", null); return }
-                if (!Prefs.toolEnabled(context, StatusTools.TRIGGERS)) return
-                when (Prefs.triggerMode(context, "alarm")) {
-                    TriggerMode.HOLD -> AppMode.hold("trigger:alarm") { dim(animIcon(context, "alarm")) }
-                    TriggerMode.FLASH -> flash(context, "alarm")
-                }
-            }
+            override fun onReceive(context: Context, intent: Intent) { alarmChanged(context) }
         }, IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED))
 
         cameraManager = ctx.getSystemService(CameraManager::class.java)
@@ -117,6 +106,24 @@ object Triggers {
         }
         ctx.contentResolver.registerContentObserver(Settings.Global.getUriFor("mobile_data"), true, dataObserver!!)
         set(ctx, "data", dataOn(ctx))
+        alarmChanged(ctx)   // first-sample seed: an already-set alarm holds its icon after a restart, like every other trigger
+    }
+
+    /** Shared alarm sampling (receiver + the start seed): a changed next-alarm registers the
+     *  alarm trigger per its stored mode; no alarm clears the hold. The seed matters - the
+     *  broadcast only fires on CHANGE, so without it an alarm set before a service restart
+     *  never re-registered until the user changed the alarm. */
+    private fun alarmChanged(ctx: Context) {
+        val next = ctx.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime ?: 0L
+        if (next == lastAlarm) return
+        val isNew = next > 0L
+        lastAlarm = next
+        if (!isNew) { AppMode.hold("trigger:alarm", null); return }
+        if (!Prefs.toolEnabled(ctx, StatusTools.TRIGGERS)) return
+        when (Prefs.triggerMode(ctx, "alarm")) {
+            TriggerMode.HOLD -> AppMode.hold("trigger:alarm") { dim(animIcon(ctx, "alarm")) }
+            TriggerMode.FLASH -> flash(ctx, "alarm")
+        }
     }
 
     /** Polled once per second by the service. */
@@ -145,6 +152,7 @@ object Triggers {
         dataObserver?.let { ctx.contentResolver.unregisterContentObserver(it) }
         dataObserver = null
         state.clear()
+        lastAlarm = 0L   // the next start() re-seeds the alarm trigger (broadcast-only sampling never re-fires unchanged)
         pacer.clear()
     }
 
@@ -214,7 +222,7 @@ object Triggers {
     private fun animIcon(ctx: Context, id: String): Frame {
         val g = TriggerIcons.assignedMulti(ctx, id)
         if (g == null) { pacer.reset(id); return icon(ctx, id) }
-        val i = pacer.next(id, g.id, g.frames.size, g.frameDurMs, System.currentTimeMillis())
+        val i = pacer.next(id, g.id, g.frames.size, g.frameDurMsList, g.frameDurMs, System.currentTimeMillis())
         val f = g.frames[i].copyOf()
         return if (Prefs.triggerInvert(ctx, id)) invert(f) else f
     }
@@ -229,27 +237,45 @@ object Triggers {
 }
 
 /** Sequential, duration-paced frame advance for animated trigger icons (pure, JVM tested).
- *  Frames advance strictly in order, exactly one step per glyph frameDurMs in wall time, no
- *  matter how often the render loop polls. State restarts at frame 0 when the assigned glyph
- *  changes and can be dropped per trigger ([reset]) or wholesale ([clear]) - the previous
- *  animPos map kept stale indices forever when a glyph was reassigned or deleted. */
+ *  Frames advance strictly in order, exactly one step per frame duration in wall time (the
+ *  per-frame overload honours store-v4 durations), no matter how often the render loop polls.
+ *  State restarts at frame 0 when the assigned glyph changes and can be dropped per trigger
+ *  ([reset]) or wholesale ([clear]) - the previous animPos map kept stale indices forever when
+ *  a glyph was reassigned or deleted. */
 internal class FramePacer {
     private data class State(val glyphId: String, val index: Int, val anchoredAtMs: Long)
     private val states = HashMap<String, State>()
 
     /** Frame index to show for [key] at [nowMs]: glyph [glyphId] with [frames] frames at [durMs] per frame. */
-    fun next(key: String, glyphId: String, frames: Int, durMs: Int, nowMs: Long): Int {
+    fun next(key: String, glyphId: String, frames: Int, durMs: Int, nowMs: Long): Int =
+        next(key, glyphId, frames, null, durMs, nowMs)
+
+    /** Per-frame variant: [durations] (one per frame) paces each step its own duration (store v4);
+     *  null or a count mismatch falls back to the uniform [durMs] stride. */
+    fun next(key: String, glyphId: String, frames: Int, durations: List<Int>?, durMs: Int, nowMs: Long): Int {
         if (frames <= 0) return 0
         val s = states[key]
         if (frames == 1 || s == null || s.glyphId != glyphId) {
             states[key] = State(glyphId, 0, nowMs)
             return 0
         }
-        val dur = durMs.coerceAtLeast(1)
-        val steps = ((nowMs - s.anchoredAtMs) / dur).toInt()
-        if (steps <= 0) return s.index % frames
-        val index = (s.index + steps) % frames
-        states[key] = State(glyphId, index, s.anchoredAtMs + steps.toLong() * dur)
+        if (durations == null || durations.size != frames) {
+            val dur = durMs.coerceAtLeast(1)
+            val steps = ((nowMs - s.anchoredAtMs) / dur).toInt()
+            if (steps <= 0) return s.index % frames
+            val index = (s.index + steps) % frames
+            states[key] = State(glyphId, index, s.anchoredAtMs + steps.toLong() * dur)
+            return index
+        }
+        val durs = LongArray(frames) { durations.getOrElse(it) { 1 }.toLong().coerceAtLeast(1L) }
+        val total = durs.sum()
+        var elapsed = (nowMs - s.anchoredAtMs).coerceAtLeast(0)
+        if (elapsed <= 0) return s.index % frames
+        val cycles = elapsed / total                       // whole cycles fold without walking
+        elapsed -= cycles * total
+        var index = (s.index + (cycles % frames)).mod(frames)
+        while (elapsed >= durs[index]) { elapsed -= durs[index]; index = (index + 1) % frames }
+        states[key] = State(glyphId, index, nowMs - elapsed)
         return index
     }
 

@@ -31,14 +31,15 @@ object VolumeIndicator {
                 if (!Settings.toolEnabled(context, StatusTools.VOLUME)) return
                 val type = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1)
                 val value = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1)
-                val max = context.getSystemService(AudioManager::class.java)?.getStreamMaxVolume(type) ?: 0
+                // a bogus stream type from a hostile broadcast must not crash (AudioService throws)
+                val max = runCatching { context.getSystemService(AudioManager::class.java)?.getStreamMaxVolume(type) }.getOrDefault(0) ?: 0
                 if (value < 0 || max <= 0) return
                 val glyphs = Settings.customGlyphs(context)
                 val raw = Settings.volumeStyleRaw(context)
                 val custom = customStyleGlyphId(raw)?.let { id -> glyphs.firstOrNull { it.id == id }?.frame }
                 val extended = value > max
-                val now = SystemClock.elapsedRealtime()
-                if (!extended && now - MatrixController.lastExtendedAtMs < 1000) return   // classic-scale duplicate of the same press
+                val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)   // JVM-reachable: unmocked SystemClock throws
+                if (classicDuplicateDropped(extended, now, MatrixController.lastExtendedAtMs)) return
                 if (extended) MatrixController.lastExtendedAtMs = now
                 val bucket = volumeBucket(value, max)
                 MatrixController.log("volume $value/$max -> bucket $bucket style=$raw")
@@ -60,6 +61,7 @@ object VolumeIndicator {
         }
         receiver = r
         ContextCompat.registerReceiver(ctx, r, IntentFilter("android.media.VOLUME_CHANGED_ACTION"), ContextCompat.RECEIVER_NOT_EXPORTED)
+        MatrixController.log("volume receiver registered")   // diagnostics: first link of the register -> event -> render chain
     }
 
     fun stop(ctx: Context) {
@@ -67,6 +69,12 @@ object VolumeIndicator {
         receiver = null
     }
 }
+
+/** Pure (JVM tested): a classic-scale event is dropped as the duplicate of an extended-scale
+ *  press while it lands within the 1 s window (2.4.11: the phone fires TWO events per press on
+ *  different scales). Exactly 1 s after the extended event the window has closed. */
+internal fun classicDuplicateDropped(extended: Boolean, nowMs: Long, lastExtendedAtMs: Long): Boolean =
+    !extended && nowMs - lastExtendedAtMs < 1000
 
 /** Prefix marking a volume style backed by a saved custom glyph; the rest is the glyph id. */
 const val CUSTOM_STYLE_PREFIX = "custom:"
