@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.jero009.openglyph.R
 import com.jero009.openglyph.designs.Design
@@ -56,7 +57,7 @@ internal fun HeroPhone(design: Design, modifier: Modifier = Modifier, onOpen: ()
     BoxWithConstraints(modifier.clickable(onClick = onOpen)) {
         val g = remember(maxWidth, maxHeight) { HeroGeom(maxWidth.value, maxHeight.value) }
         Box(Modifier.fillMaxSize()) {
-            Image(painterResource(R.drawable.hero_phone_4a), contentDescription = null,
+            Image(painterResource(R.drawable.hero_phone_4a), contentDescription = stringResource(R.string.cd_hero_phone),
                 Modifier.offset(g.bodyLeft.dp, g.bodyTop.dp).size(g.bodyW.dp, g.bodyH.dp),
                 contentScale = ContentScale.FillBounds)
             Canvas(Modifier.fillMaxSize()) { drawGlyphHousing(g) }
