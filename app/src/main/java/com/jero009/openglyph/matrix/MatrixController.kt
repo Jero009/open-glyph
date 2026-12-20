@@ -163,6 +163,14 @@ object MatrixController {
         lastInvalidatedAtMs = nowMs()
     }
 
+    /** Fresh failure budget: a charging plug/unplug transition starts a new system-animation
+     *  cycle that can kill the session repeatedly; without this, heal attempts carried over
+     *  from the previous transition could exhaust the 3-per-30 s cap and leave the glyph dark. */
+    fun resetHealBudget() {
+        healCount = 0
+        lastHealAt = 0
+    }
+
     /** ms since the last cache invalidation (Long.MAX_VALUE when never) - the service keeps the
      *  fast tick briefly after an invalidation so the changed frame is pushed without waiting
      *  a full slow tick. */
