@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.media.AudioManager
 import androidx.core.content.ContextCompat
@@ -25,9 +27,36 @@ object VolumeIndicator {
     private var logged = false
     private var lastEventMs = 0L     // diagnostics: ms gap between consecutive volume events
     private var lastExtendedBucket = Int.MIN_VALUE   // bucket of the last authoritative x10 event
+    private val handler = Handler(Looper.getMainLooper())
+    private var pendingDisplay: Runnable? = null
+    private var lastDisplayMs = 0L
 
-    /** Displays the volume indicator for [bucket] - the single display path for every event kind. */
+    /** Min gap between matrix writes while volume events stream (press-and-hold emits one every
+     *  ~10-40 ms; a binder write per event queues a backlog and the display falls behind). */
+    private val DISPLAY_MIN_INTERVAL = 100L
+
+    /** Displays the volume indicator for [bucket] - throttled during event streams (holds), with
+     *  the LATEST volume always winning; single presses pass through instantly. */
     private fun show(context: Context, raw: String, custom: Frame?, bucket: Int, value: Int, max: Int) {
+        val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
+        val since = now - lastDisplayMs
+        if (since < DISPLAY_MIN_INTERVAL) {
+            pendingDisplay?.let { handler.removeCallbacks(it) }
+            val display = Runnable {
+                pendingDisplay = null
+                lastDisplayMs = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
+                displayNow(context, raw, custom, bucket, value, max)
+            }
+            pendingDisplay = display
+            handler.postDelayed(display, DISPLAY_MIN_INTERVAL - since)
+            return
+        }
+        lastDisplayMs = now
+        displayNow(context, raw, custom, bucket, value, max)
+    }
+
+    /** The single display path for every event kind. */
+    private fun displayNow(context: Context, raw: String, custom: Frame?, bucket: Int, value: Int, max: Int) {
         if (raw == STEPS_VOLUME_STYLE) {
             // STEPS: the drawn glyph for the nearest bucket at or below the current volume
             // (falling back upward, then to plain BAR when the pack is empty) + BAR level dots
