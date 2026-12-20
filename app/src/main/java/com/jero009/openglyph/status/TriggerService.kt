@@ -43,7 +43,13 @@ class TriggerService : Service() {
     private var holdsWereActive = false
     private var wasOwned = false
     private var designWasUp = false   // diagnostics: the loop logs the tick the design comes back
+    private var lastForcedMs = 0L     // last anti-zombie forced design refresh (see FORCED_REFRESH_MS)
     private val loopEpoch = java.util.concurrent.atomic.AtomicLong()
+
+    /** While the AOD design is up, force one real SDK write per this interval: a push swallowed
+     *  by the system charge animation poisons the dedupe cache and leaves the panel dark with no
+     *  failure to heal from (2.6.5). 30 s bounds the dark time at one forced-write cycle. */
+    private val FORCED_REFRESH_MS = 30_000L
 
     /** Re-posts the render loop for an immediate tick: at the 1000 ms idle cadence a hold
      *  appearing/disappearing, a flash or a toy taking the matrix must show at once, not after
@@ -79,9 +85,21 @@ class TriggerService : Service() {
                 }
                 val d = Designs.resolve(this@TriggerService, id)
                 if (d != null) {
-                    if (!designWasUp) MatrixController.log("design resumed")   // diagnostics: tools let go, clock is back
+                    if (!designWasUp) {
+                        MatrixController.log("design resumed")   // diagnostics: tools let go, clock is back
+                        // 2.6.5: a push swallowed by the system charge animation poisons the dedupe
+                        // cache ("already on the matrix" while the panel is dark) - forcing a real
+                        // write on every resume surfaces a dead session to the self-heal
+                        MatrixController.invalidateAppPush()
+                    }
                     designUp = true
                     val nowMs = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
+                    // anti-zombie heartbeat: while the design is up, force ONE real write per 30 s
+                    // so a silently-swallowed push can never leave the panel dark for longer
+                    if (nowMs - lastForcedMs > FORCED_REFRESH_MS) {
+                        MatrixController.invalidateAppPush()
+                        lastForcedMs = nowMs
+                    }
                     if (designAnchorMs == 0L) designAnchorMs = nowMs
                     val now = LocalDateTime.now()
                     // MatrixController skips the SDK write when the frame is content-equal to the
