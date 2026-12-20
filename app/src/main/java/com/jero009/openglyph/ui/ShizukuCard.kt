@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import com.jero009.openglyph.R
+import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.matrix.MatrixController
 import com.jero009.openglyph.shizuku.ShizukuTool
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +51,22 @@ fun ShizukuCard() {
                 Modifier.fillMaxWidth())
         }
         if (st.permitted) {
+            var pin by remember { mutableStateOf(Settings.chargingMeterPin(ctx)) }
+            SwitchRow(stringResource(R.string.shizuku_pin_meter),
+                sub = stringResource(R.string.shizuku_pin_meter_sub),
+                checked = pin,
+                onChecked = { on ->
+                    pin = on
+                    Settings.setChargingMeterPin(ctx, on)
+                    busy = true
+                    scope.launch(Dispatchers.IO) {
+                        val out = if (on) ShizukuTool.pinChargingMeterOff()
+                        else ShizukuTool.restoreChargingMeter()
+                        MatrixController.log("charging meter pin " +
+                            (if (on) "ON" else "OFF (restored to enabled)") + ": ${out?.takeLast(40) ?: "shizuku unreachable"}")
+                        busy = false
+                    }
+                })
             GhostButton(stringResource(R.string.shizuku_dump), {
                 busy = true
                 scope.launch(Dispatchers.IO) {

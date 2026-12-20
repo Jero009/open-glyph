@@ -8,6 +8,7 @@ import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.Grid
+import com.jero009.openglyph.shizuku.ShizukuTool
 import java.util.Locale
 import kotlin.math.abs
 
@@ -15,6 +16,7 @@ import kotlin.math.abs
 object BatteryTool {
     private var charging = false
     private var lastLevel = 100
+    private var pinTicks = 0   // charging ticks since the last Charging-meter pin (re-assert every 30)
 
     fun tick(ctx: Context) {
         if (!Settings.toolEnabled(ctx, StatusTools.BATTERY)) {
@@ -36,6 +38,12 @@ object BatteryTool {
         charging = nowCharging
         // the shake sensor lives exactly as long as the cable: register on plug-in, drop on unplug
         if (charging) ChargeShake.start(ctx) else ChargeShake.stop(ctx)
+        // the Charging meter pin is re-asserted on plug-in and every 30 s while charging: Nothing
+        // keeps re-enabling it, and this flips it back through Shizuku (background - shell round trip)
+        if (charging && Settings.chargingMeterPin(ctx)) {
+            pinTicks++
+            if (pinTicks == 1 || pinTicks % 30 == 0) Thread { ShizukuTool.pinChargingMeterOff() }.start()
+        } else pinTicks = 0
         val uA = bm?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: Long.MIN_VALUE
         val mV = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)?.toLong() ?: Long.MIN_VALUE
         // the wattage readout has its own switch (v2.6): off -> the hold is dropped, percent flash stays

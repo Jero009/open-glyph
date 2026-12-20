@@ -20,11 +20,14 @@ object ShizukuTool {
     data class State(val binderAlive: Boolean = false, val permitted: Boolean = false)
 
     private var pkg = ""
+    private var initialized = false
 
-    /** Registers listeners. Call once from MainActivity.onCreate. Works with any Shizuku-API
-     *  compatible server (Shizuku, Shevery, ...). */
+    /** Registers listeners. Idempotent - callable from MainActivity.onCreate AND
+     *  TriggerService.onCreate (the pin enforcement needs the state while the app UI is closed). */
     fun init(packageName: String) {
         pkg = packageName
+        if (initialized) return
+        initialized = true
         Shizuku.addBinderReceivedListenerSticky {
             state.value = State(binderAlive = true, permitted = permittedOrDefault())
         }
@@ -74,6 +77,20 @@ object ShizukuTool {
     /** The three settings namespaces joined - the caller filters for glyph-related lines. */
     fun settingsDump(): String? =
         runShell("settings list secure; settings list global; settings list system")
+
+    /** The system Charging meter key (verified from Jernej's dump 2026-12-20): the built-in
+     *  wiggle-while-face-down-charging animation that Nothing OS keeps re-enabling. */
+    const val CHARGING_METER_KEY = "flip_to_glyph_charging_meter_enabled"
+
+    /** Pins the Charging meter off, whatever namespace Nothing stored it in (idempotent shell loop). */
+    fun pinChargingMeterOff(): String? =
+        runShell("for ns in secure global system; do v=\$(settings get \$ns $CHARGING_METER_KEY); " +
+            "if [ \"\$v\" != \"null\" ] && [ -n \"\$v\" ]; then settings put \$ns $CHARGING_METER_KEY 0; fi; done")
+
+    /** Restores the Charging meter to enabled (full undo of [pinChargingMeterOff]). */
+    fun restoreChargingMeter(): String? =
+        runShell("for ns in secure global system; do v=\$(settings get \$ns $CHARGING_METER_KEY); " +
+            "if [ \"\$v\" != \"null\" ] && [ -n \"\$v\" ]; then settings put \$ns $CHARGING_METER_KEY 1; fi; done")
 
     /** Pure (JVM tested): settings-dump lines that could hold the glyph feature toggles. */
     fun filterGlyphSettings(dump: String): List<String> = dump.lines()

@@ -391,6 +391,11 @@ object Settings {
     fun wattageEnabled(ctx: Context): Boolean = p(ctx).getBoolean("battery_wattage", true)
     fun setWattageEnabled(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("battery_wattage", on).apply()
 
+    /** Pin Nothing's Charging meter off through Shizuku (v2.6.1): enforced on plug-in and while
+     *  charging, because the OS keeps re-enabling it. Default off - an explicit user choice. */
+    fun chargingMeterPin(ctx: Context): Boolean = p(ctx).getBoolean("pin_charging_meter", false)
+    fun setChargingMeterPin(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("pin_charging_meter", on).apply()
+
     /** Clears the active pack's glyph reference for a bucket; the plain percent number shows again. */
     fun clearChargeGlyph(ctx: Context, bucket: Int) {
         p(ctx).edit().remove(packChargeIconKey(chargeActivePackId(ctx), bucket)).apply()

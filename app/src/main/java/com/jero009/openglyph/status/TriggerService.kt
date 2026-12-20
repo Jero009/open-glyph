@@ -22,6 +22,7 @@ import com.jero009.openglyph.designs.Designs
 import com.jero009.openglyph.designs.frameIndexAt
 import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.MatrixController
+import com.jero009.openglyph.shizuku.ShizukuTool
 import java.time.LocalDateTime
 
 /**
@@ -127,6 +128,7 @@ class TriggerService : Service() {
         handler = Handler(thread.looper)
         RUNNING = true
         live.value = true
+        ShizukuTool.init(packageName)   // the charging-meter pin needs the state even with the app UI closed
         // Holds appearing/disappearing, flashes and toy ownership wake this loop for an immediate
         // tick even at the 1000 ms idle cadence.
         AppMode.onFrameNudge = { wakeRenderLoop() }
