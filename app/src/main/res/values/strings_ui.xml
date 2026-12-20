@@ -169,7 +169,7 @@
     <string name="shizuku_copy">Copy</string>
     <string name="shizuku_hint">Shizuku lets Open Glyph see (and later pin off) Nothing\'s own glyph settings, like the Charging meter that keeps re-enabling itself.</string>
     <string name="shizuku_pin_meter">Keep Charging meter off</string>
-    <string name="shizuku_pin_meter_sub">Pins Nothing\'s Charging meter (the wiggle-while-charging animation that keeps re-enabling itself) to off while the phone charges. Everything else stays on. Turning this off restores the system setting to enabled.</string>
+    <string name="shizuku_pin_meter_sub">Pins Nothing\'s system charging animations to off while the phone charges: the Charging meter wiggle AND the wired/wireless plug-in effects. Everything else stays on. Turning this off restores all of them to enabled.</string>
     <string name="editor_save_charge">Saves into the charging pack (%1$s) - the glyph also lands in the gallery</string>
     <string name="charge_picker_title">Pick a glyph</string>
     <string name="charge_pack_link_sub">Pick the glyph each percent shows when you shake while charging</string>

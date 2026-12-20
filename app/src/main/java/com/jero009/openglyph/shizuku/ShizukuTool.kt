@@ -82,15 +82,25 @@ object ShizukuTool {
      *  wiggle-while-face-down-charging animation that Nothing OS keeps re-enabling. */
     const val CHARGING_METER_KEY = "flip_to_glyph_charging_meter_enabled"
 
-    /** Pins the Charging meter off, whatever namespace Nothing stored it in (idempotent shell loop). */
-    fun pinChargingMeterOff(): String? =
-        runShell("for ns in secure global system; do v=\$(settings get \$ns $CHARGING_METER_KEY); " +
-            "if [ \"\$v\" != \"null\" ] && [ -n \"\$v\" ]; then settings put \$ns $CHARGING_METER_KEY 0; fi; done")
+    /** Keys of every SYSTEM charging animation: the wiggle meter + the wired and wireless
+     *  plug-in LED effects (all =1 in Jernej's dump before pinning). */
+    val PINNED_KEYS = listOf(
+        CHARGING_METER_KEY,
+        "led_effect_charging_enable",
+        "led_effect_wlr_charging_enable")
 
-    /** Restores the Charging meter to enabled (full undo of [pinChargingMeterOff]). */
-    fun restoreChargingMeter(): String? =
-        runShell("for ns in secure global system; do v=\$(settings get \$ns $CHARGING_METER_KEY); " +
-            "if [ \"\$v\" != \"null\" ] && [ -n \"\$v\" ]; then settings put \$ns $CHARGING_METER_KEY 1; fi; done")
+    /** Shared shell loop: for each key, pin it to [value] in whatever namespace holds it. */
+    private fun pinKeysTo(value: Int): String? = runShell(
+        PINNED_KEYS.joinToString("; ") { key ->
+            "for ns in secure global system; do v=\$(settings get \$ns $key); " +
+                "if [ \"\$v\" != \"null\" ] && [ -n \"\$v\" ]; then settings put \$ns $key $value; fi; done"
+        })
+
+    /** Pins ALL system charging animations off (meter + plug-in + wireless LED effects). */
+    fun pinChargingAnimationsOff(): String? = pinKeysTo(0)
+
+    /** Full undo of [pinChargingAnimationsOff] - every key back to enabled. */
+    fun restoreChargingAnimations(): String? = pinKeysTo(1)
 
     /** Pure (JVM tested): settings-dump lines that could hold the glyph feature toggles. */
     fun filterGlyphSettings(dump: String): List<String> = dump.lines()

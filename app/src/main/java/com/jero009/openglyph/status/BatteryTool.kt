@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.SystemClock
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.Frame
@@ -34,7 +35,12 @@ object BatteryTool {
             lastLevel = level
         }
         val nowCharging = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) == BatteryManager.BATTERY_STATUS_CHARGING
-        if (nowCharging && !charging && percentFlashAllowed(AppMode.flashBusy())) AppMode.flash(percentFrame(level), 2000)
+        if (nowCharging && !charging && percentFlashAllowed(AppMode.flashBusy())) {
+            // v2.6.1: the charging pack owns the plug-in moment - pack glyph (or loop) for the
+            // bucket, the plain percent number only when the slot is empty
+            val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
+            if (!ChargeShake.playPackGlyph(ctx, level, now)) AppMode.flash(percentFrame(level), 2000)
+        }
         charging = nowCharging
         // the shake sensor lives exactly as long as the cable: register on plug-in, drop on unplug
         if (charging) ChargeShake.start(ctx) else ChargeShake.stop(ctx)
@@ -42,7 +48,7 @@ object BatteryTool {
         // keeps re-enabling it, and this flips it back through Shizuku (background - shell round trip)
         if (charging && Settings.chargingMeterPin(ctx)) {
             pinTicks++
-            if (pinTicks == 1 || pinTicks % 30 == 0) Thread { ShizukuTool.pinChargingMeterOff() }.start()
+            if (pinTicks == 1 || pinTicks % 30 == 0) Thread { ShizukuTool.pinChargingAnimationsOff() }.start()
         } else pinTicks = 0
         val uA = bm?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: Long.MIN_VALUE
         val mV = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)?.toLong() ?: Long.MIN_VALUE

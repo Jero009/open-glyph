@@ -60,8 +60,8 @@ fun ShizukuCard() {
                     Settings.setChargingMeterPin(ctx, on)
                     busy = true
                     scope.launch(Dispatchers.IO) {
-                        val out = if (on) ShizukuTool.pinChargingMeterOff()
-                        else ShizukuTool.restoreChargingMeter()
+                        val out = if (on) ShizukuTool.pinChargingAnimationsOff()
+                        else ShizukuTool.restoreChargingAnimations()
                         MatrixController.log("charging meter pin " +
                             (if (on) "ON" else "OFF (restored to enabled)") + ": ${out?.takeLast(40) ?: "shizuku unreachable"}")
                         busy = false
