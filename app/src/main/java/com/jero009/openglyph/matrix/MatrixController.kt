@@ -98,7 +98,7 @@ object MatrixController {
     }
 
     fun showToy(frame: Frame) {
-        val f = applyDisplayGamma(frame)
+        val f = toHardwareLevels(frame)
         fun payload() {
             runCatching { gmm?.setMatrixFrame(f) }
                 .onSuccess { log("toy setMatrixFrame ok") }
@@ -145,8 +145,8 @@ object MatrixController {
      * the recorded frame on the slot - closeApp, session rebuilds and disconnects invalidate it.
      */
     fun showApp(frame: Frame) {
-        val f = applyDisplayGamma(frame)
-        live.value = f
+        live.value = frame   // the hero preview mirrors the AUTHORED frame; only the SDK write is scaled
+        val f = toHardwareLevels(frame)
         lastAppPushAt = nowMs()   // kept truthful even when the write is deduped: the app IS drawing
         if (!pushDedupe.shouldPush(f)) return
         fun payload() {

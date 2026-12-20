@@ -109,9 +109,9 @@ object VolumeIndicator {
  *  different scales). Exactly 1 s after the extended event the window has closed. */
 /** Pure (JVM tested): a /15 classic event's bucket on the real volume scale - the classic value
  *  is the step on a 15-step slider, and the real scale is the 16-step slider * 10 (7/15 -> 70,
- *  12/15 -> 130). Before 2.6.12 these flashed garbage buckets (7/15 -> 0). */
+ *  12/15 -> 130). FLOOR division, never rounding: 8/15 -> 80 (rounding gave 90, one step up). */
 internal fun classicBucket(value: Int): Int =
-    ((value / 15f * 16).roundToInt() * 10).coerceAtMost(160)
+    ((value * 16 / 15) * 10).coerceAtMost(160)
 
 internal fun classicDuplicateDropped(extended: Boolean, nowMs: Long, lastExtendedAtMs: Long): Boolean =
     !extended && nowMs - lastExtendedAtMs < 1000

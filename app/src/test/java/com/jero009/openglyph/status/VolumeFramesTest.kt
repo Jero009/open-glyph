@@ -64,9 +64,11 @@ class VolumeFramesTest {
     }
     @Test fun classicBucket_mapsThe15StepScaleToTheRealBuckets() {
         assertEquals(70, classicBucket(7))     // 7/15 pressed down from 130: was glyph 0 before 2.6.12
-        assertEquals(130, classicBucket(12))   // 12/15 was glyph 10 before
+        assertEquals(120, classicBucket(12))   // floor: the x10 twin of 12/15 is 120/16
         assertEquals(10, classicBucket(1))
         assertEquals(160, classicBucket(15))
+        assertEquals(80, classicBucket(8))     // FLOOR: rounding gave 90, one step up (2.6.15)
+        assertEquals(100, classicBucket(10))   // was 110 with rounding
     }
 
     @Test fun x1SliderTwins_mapToTenTimesTheirStep() {

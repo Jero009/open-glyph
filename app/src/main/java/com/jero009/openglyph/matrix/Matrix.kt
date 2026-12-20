@@ -85,14 +85,21 @@ const val DISPLAY_FLOOR = 60
 
 /** Pure (JVM tested): display curve v -> gamma spread -> visibility-floor lift.
  *  255 stays 255; 0 stays off; everything else lands in 60..255. */
-fun applyDisplayGamma(frame: Frame): Frame = Frame(frame.size) { i ->
+/** HARDWARE FACT (Nothing-Developer-Programme/GlyphMatrix-Developer-Kit issue #8, official
+ *  answer): the raw frame array passed to setMatrixFrame/setAppMatrixFrame takes 12-bit-ish
+ *  levels with an official maximum of 2047 - NOT 0-255. Pushing 0-255 draws in the bottom
+ *  eighth of the panel's range: full dots looked dim and 100-vs-255 was indistinguishable
+ *  (Jernej: "255 and 100 are too similar on the actual glyph"). Frames are authored 0-255 and
+ *  scaled x8 into the real range here, once, at push time. */
+const val HARDWARE_MAX_LEVEL = 2047
+
+/** Pure (JVM tested): authored 0-255 brightness -> hardware 0-2047 levels, linear, so the
+ *  on-panel ratios match the app preview and a full dot is actual full brightness. */
+fun toHardwareLevels(frame: Frame): Frame = Frame(frame.size) { i ->
     val v = frame[i]
     when {
-        v <= 0 -> v
-        v >= WHITE -> WHITE
-        else -> {
-            val g = (255.0 * Math.pow(v / 255.0, DISPLAY_GAMMA)).roundToInt()
-            if (g < DISPLAY_FLOOR) DISPLAY_FLOOR else g
-        }
+        v < 0 -> HARDWARE_MAX_LEVEL        // ARGB white marker = full
+        v == 0 -> 0
+        else -> (v * 8).coerceAtMost(HARDWARE_MAX_LEVEL)
     }
 }

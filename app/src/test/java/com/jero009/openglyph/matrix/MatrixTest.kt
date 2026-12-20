@@ -68,13 +68,13 @@ class MatrixTest {
         })
     }
 
-    @Test fun applyDisplayGamma_spreadsMidTones_keepsFull_andLiftsTheInvisibleFloor() {
-        val f = Frame(5); f[0] = 0; f[1] = 15; f[2] = 150; f[3] = 200; f[4] = 255
-        val g = applyDisplayGamma(f)
-        assertEquals(0, g[0])                         // off stays off
-        assertEquals(255, g[4])                       // full stays full
-        assertEquals(60, g[1])                        // 15 would be invisible -> lifted to the floor
-        assertTrue(g[3] > g[2] && g[2] > g[1])        // 149 > 79 > 60: shading preserved, all visible
-        assertTrue(g[2] >= 60 && g[1] >= 60)          // every non-zero dot is at least at the floor
+    @Test fun toHardwareLevels_scalesIntoTheOfficial2047Range_linearly() {
+        val f = Frame(5); f[0] = 0; f[1] = 1; f[2] = 100; f[3] = 200; f[4] = 255
+        val g = toHardwareLevels(f)
+        assertEquals(0, g[0])                          // off stays off
+        assertEquals(8, g[1])                          // 1 -> the bottom of the real range
+        assertEquals(800, g[2])                        // linear: ratios match the app preview
+        assertEquals(1600, g[3])
+        assertEquals(2040, g[4])                       // full dot = 2040 of the official 2047 max
     }
 }
