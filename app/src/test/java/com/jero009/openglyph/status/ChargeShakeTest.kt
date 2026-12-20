@@ -39,9 +39,10 @@ class ChargeShakeTest {
     // ---- shakeDetected: threshold + refractory window ----
 
     @Test fun shakeDetection_needsPeakAboveThreshold() {
-        assertTrue(shakeDetected(20f, 0L, 2000L))
-        assertTrue(shakeDetected(15.1f, 0L, 2000L))
-        assertFalse(shakeDetected(15f, 0L, 2000L))     // exactly at threshold: not a shake
+        assertTrue(shakeDetected(25f, 0L, 2000L))
+        assertTrue(shakeDetected(20.1f, 0L, 2000L))
+        assertFalse(shakeDetected(20f, 0L, 2000L))     // exactly at threshold: not a shake
+        assertFalse(shakeDetected(15f, 0L, 2000L))     // a hard table knock - 2.6.1 raised the bar
         assertFalse(shakeDetected(10f, 0L, 2000L))     // pocket wiggle on the cable
     }
 
@@ -175,5 +176,20 @@ class ChargeShakeTest {
         assertNull(Settings.parseChargeIconKey("chargeicon_junk"))
         assertNull(Settings.parseChargeIconKey("stepicon_Default_40"))      // volume domain
         assertNull(Settings.parseChargeIconKey("custom_glyphs"))
+    }
+    @Test fun isLayingFlat_faceDownAndFaceUpYes_handNo() {
+        assertTrue(isLayingFlat(0.3f, -0.5f, -9.7f))    // face down on a table
+        assertTrue(isLayingFlat(-1f, 1f, 9.6f))         // face up on a table
+        assertTrue(isLayingFlat(2f, -2f, -7f))          // slightly tilted, still flat
+        assertFalse(isLayingFlat(0f, 0f, 0f))           // standing upright (no gravity on z)
+        assertFalse(isLayingFlat(9.6f, 0f, -0.5f))      // on its side
+        assertFalse(isLayingFlat(0f, 8f, -3f))          // leaning on an edge
+    }
+
+    @Test fun chargeIconRefToGlyphId_stripsPrefixOnly() {
+        assertEquals("80", Settings.chargeIconRefToGlyphId("custom:80"))
+        assertNull(Settings.chargeIconRefToGlyphId("custom:"))
+        assertNull(Settings.chargeIconRefToGlyphId(""))
+        assertNull(Settings.chargeIconRefToGlyphId("builtin:full"))
     }
 }

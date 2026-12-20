@@ -168,7 +168,7 @@ private fun triggerName(tid: String): String = when (tid) {
 
 @Composable
 private fun TriggerControls(ctx: Context, tid: String, onOpenEditor: (String) -> Unit, onChanged: () -> Unit) {
-    val customs = Settings.customGlyphs(ctx)
+    val customs = Settings.visibleCustomGlyphs(ctx)
     var pickerOpen by remember { mutableStateOf(false) }
     var mode by remember { mutableStateOf(Settings.triggerMode(ctx, tid)) }
     var icon by remember { mutableStateOf(Settings.triggerIcon(ctx, tid)) }
@@ -263,7 +263,7 @@ private fun VolumeControls(ctx: Context, onOpenEditor: (String) -> Unit) {
     var style by remember { mutableStateOf(Settings.volumeStyleRaw(ctx)) }
     var seconds by remember { mutableIntStateOf(Settings.volumeSeconds(ctx)) }
     var stepsOpen by remember { mutableStateOf(false) }
-    val customs = remember { Settings.customGlyphs(ctx) }
+    val customs = remember { Settings.visibleCustomGlyphs(ctx) }
     SectionHeader(stringResource(R.string.tool_volume))
     NtCard {
         Kicker(stringResource(R.string.tool_style))
@@ -363,7 +363,7 @@ private fun VisualizerControls(ctx: Context, onOpenEditor: (String) -> Unit) {
     var noMic by remember { mutableStateOf(Settings.musicNoMic(ctx)) }
     var sessions by remember { mutableStateOf(emptyList<Pair<String, Int>>()) }
     // re-read per recomposition: returning from the editor refreshes the glyph picker
-    val customs = Settings.customGlyphs(ctx)
+    val customs = Settings.visibleCustomGlyphs(ctx)
     SectionHeader(stringResource(R.string.tool_visualizer))
     NtCard {
         Kicker(stringResource(R.string.tool_style))

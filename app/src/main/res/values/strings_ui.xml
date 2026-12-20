@@ -156,8 +156,8 @@
     <string name="charge_row_pick">Pick</string>
     <string name="charge_mode_coarse">10% steps</string>
     <string name="charge_mode_fine">Every 1%</string>
-    <string name="tool_battery_wattage">Live wattage</string>
-    <string name="tool_battery_wattage_sub">Watts and milliamps on the matrix while charging. Off = only the shake packs run.</string>
+    <string name="tool_battery_wattage">Wattage at plug-in</string>
+    <string name="tool_battery_wattage_sub">Watts and milliamps on the matrix for a few seconds when the cable goes in, then the AOD design resumes. Off = the design never pauses.</string>
     <string name="tool_battery_plugflash">Animation at plug-in</string>
     <string name="tool_battery_plugflash_sub">Play your pack glyph when the cable goes in. Off = the pack answers the shake only.</string>
     <string name="shizuku_kicker">SHIZUKU</string>
@@ -172,8 +172,9 @@
     <string name="shizuku_hint">Shizuku lets Open Glyph see (and later pin off) Nothing\'s own glyph settings, like the Charging meter that keeps re-enabling itself.</string>
     <string name="shizuku_pin_meter">Keep Charging meter off</string>
     <string name="shizuku_pin_meter_sub">Pins Nothing\'s system charging animations to off while the phone charges: the Charging meter wiggle AND the wired/wireless plug-in effects. Everything else stays on. Turning this off restores all of them to enabled.</string>
-    <string name="editor_save_charge">Saves into the charging pack (%1$s) - the glyph also lands in the gallery</string>
+    <string name="editor_save_charge">Saves into the charging pack (%1$s) - managed on the charging pack page, hidden from the gallery</string>
     <string name="charge_picker_title">Pick a glyph</string>
+    <string name="charge_picker_delete_hint">Tap to assign · hold to delete</string>
     <string name="charge_pack_link_sub">Pick the glyph each percent shows when you shake while charging</string>
     <string name="charge_picker_none">None</string>
     <string name="settings_custom_glyphs">Custom glyphs</string>

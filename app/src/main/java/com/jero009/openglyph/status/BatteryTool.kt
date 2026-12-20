@@ -18,6 +18,7 @@ object BatteryTool {
     private var charging = false
     private var lastLevel = 100
     private var pinTicks = 0   // charging ticks since the last Charging-meter pin (re-assert every 30)
+    private var plugAtMs = 0L  // elapsedRealtime of the last plug-in: the wattage readout window anchor
 
     fun tick(ctx: Context) {
         if (!Settings.toolEnabled(ctx, StatusTools.BATTERY)) {
@@ -43,8 +44,8 @@ object BatteryTool {
             if (!ChargeShake.playPackGlyph(ctx, level, now)) AppMode.flash(percentFrame(level), 2000)
         }
         charging = nowCharging
-        // the shake sensor lives exactly as long as the cable: register on plug-in, drop on unplug
-        if (charging) ChargeShake.start(ctx) else ChargeShake.stop(ctx)
+        // the shake sensor runs while the tool is on, charging or not; the wake lock follows the cable
+        ChargeShake.sync(ctx, charging)
         // the Charging meter pin is re-asserted on plug-in and every 30 s while charging: Nothing
         // keeps re-enabling it, and this flips it back through Shizuku (background - shell round trip)
         if (charging && Settings.chargingMeterPin(ctx)) {
@@ -53,12 +54,20 @@ object BatteryTool {
         } else pinTicks = 0
         val uA = bm?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: Long.MIN_VALUE
         val mV = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)?.toLong() ?: Long.MIN_VALUE
-        // the wattage readout has its own switch (v2.6): off -> the hold is dropped, percent flash stays
-        if (!charging || !Settings.wattageEnabled(ctx)) AppMode.hold("battery", null)
+        // 2.6.1: the wattage readout is a TIMED post-plug-in readout, not a full-charge hold - a
+        // continuous hold starved the AOD design for the whole charging session (Jernej: "fix the
+        // aod disappearing when charging"). ~5 s after plug-in the design takes the matrix back.
+        if (nowCharging && !charging) plugAtMs = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
+        val showWatts = charging && Settings.wattageEnabled(ctx) &&
+            runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L) - plugAtMs < WATTAGE_SHOW_MS
+        if (!showWatts) AppMode.hold("battery", null)
         else if (uA != Long.MIN_VALUE && mV > 0)
             AppMode.hold("battery") { wattageFrame(abs(mV) * abs(uA) / 1.0e9, (uA / 1000).toInt()) }
     }
 }
+
+/** How long the wattage readout holds the matrix after plug-in before the AOD design resumes. */
+const val WATTAGE_SHOW_MS = 5000L
 
 /** Sweep: ownership of the plug-in moment. Plugging the charger fires the charging trigger's
  *  icon flash AND the battery tool's percent flash; when both landed the later one ate the

@@ -374,6 +374,31 @@ object Settings {
         p(ctx).edit().putString(packChargeIconKey(chargeActivePackId(ctx), bucket), glyphId).apply()
     }
 
+    /** Pure (JVM tested): a slot reference "custom:<glyphId>" -> the glyph id, else null. */
+    internal fun chargeIconRefToGlyphId(ref: String): String? =
+        if (ref.startsWith("custom:")) ref.removePrefix("custom:").takeIf { it.isNotEmpty() } else null
+
+    /** Glyph ids referenced by ANY charge pack slot (any pack, not just the active one). These
+     *  are hidden from the gallery and the other pickers (2.6.1) - they are managed on the
+     *  TOOLS page, mirroring how the volume step icons never pollute the shared lists. */
+    fun chargePackGlyphIds(ctx: Context): Set<String> =
+        p(ctx).all.keys.mapNotNull { key ->
+            if (parseChargeIconKey(key) == null) null else p(ctx).getString(key, "")!!
+        }.mapNotNull(::chargeIconRefToGlyphId).toSet()
+
+    /** The custom glyphs the REST of the app sees (gallery, visualizer, trigger icon picker,
+     *  settings list): charge-pack glyphs filtered out. NOTE: custom store ids carry the
+     *  "custom:" prefix, slot refs and ids must be compared on the same normalized form. */
+    fun visibleCustomGlyphs(ctx: Context): List<CustomGlyph> {
+        val hidden = chargePackGlyphIds(ctx)
+        return if (hidden.isEmpty()) customGlyphs(ctx)
+        else customGlyphs(ctx).filter { it.id.removePrefix("custom:") !in hidden }
+    }
+
+    /** True when [id] (with or without the "custom:" prefix) is a charge-pack slot's glyph. */
+    fun isChargePackGlyphId(ctx: Context, id: String): Boolean =
+        id.removePrefix("custom:") in chargePackGlyphIds(ctx)
+
     /** The saved glyph of the nearest bucket at or below [bucket] (then nearest above) - the
      *  charging editor's template prefill, mirroring [stepTemplate]. Scans EVERY percent so both
      *  granularities feed the nearest search. Null when the pack is empty. */

@@ -85,7 +85,8 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
     }
 
     val designs = Designs.all.filter { matches(nameOf(it, ctx), q) }
-    val customsShown = customs.filter { matches(nameOf(it, ctx), q) }
+    // charge-pack glyphs are managed on the TOOLS page and hidden here (2.6.1, like volume steps)
+    val customsShown = customs.filter { matches(nameOf(it, ctx), q) && !Settings.isChargePackGlyphId(ctx, it.id) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Black).padding(horizontal = 20.dp)) {

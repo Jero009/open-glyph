@@ -1,8 +1,10 @@
 package com.jero009.openglyph.ui
 
 import android.content.Context
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -213,9 +215,11 @@ fun chargeGlyphFor(ctx: Context, bucket: Int): CustomGlyph? {
 }
 
 /** The glyph picker: one row per saved gallery glyph (frame-0 preview), plus a None row. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ChargeGlyphPicker(ctx: Context, onPick: (String) -> Unit, onClose: () -> Unit) {
-    val customs = remember { Settings.customGlyphs(ctx) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val customs = remember(refresh) { Settings.customGlyphs(ctx) }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.charge_picker_title), color = White) },
@@ -225,10 +229,16 @@ fun ChargeGlyphPicker(ctx: Context, onPick: (String) -> Unit, onClose: () -> Uni
                     Text(stringResource(R.string.tool_custom_styles_empty),
                         style = MaterialTheme.typography.bodySmall, color = Dim)
                 customs.forEach { g ->
-                    NtRow(onClick = { onPick(g.id) },
-                        modifier = Modifier.background(Color.Transparent, RoundedCornerShape(8.dp))) {
+                    // long-press deletes the glyph: pack glyphs are hidden everywhere else (2.6.1),
+                    // this picker is the only place that still lists (and can remove) them
+                    NtRow(
+                        modifier = Modifier.background(Color.Transparent, RoundedCornerShape(8.dp))
+                            .combinedClickable(onClick = { onPick(g.id) }, onLongClick = {
+                                Settings.deleteCustomGlyph(ctx, g.id)
+                                refresh++
+                            })) {
                         MatrixView(g.frame, 13, Modifier.size(32.dp))
-                        MainLabel(g.name)
+                        MainLabel(g.name, stringResource(R.string.charge_picker_delete_hint))
                     }
                 }
                 NtRow(onClick = { onPick("") }) {

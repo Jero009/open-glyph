@@ -15,18 +15,26 @@ import com.jero009.openglyph.data.Settings.V4_MAX_FRAME_MS
 import com.jero009.openglyph.data.Settings.V4_MIN_FRAME_MS
 import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.MatrixController
+import kotlin.math.abs
 import kotlin.math.sqrt
 
-/** v2.6 charging shake percent pack. While the phone is CHARGING, an accelerometer listener
- *  (registered only then - zero cost unplugged) detects a shake and flashes the active charge
- *  pack's glyph for the current battery percent bucket: an animated glyph plays ONE full cycle
- *  at its own per-frame durations, a static glyph flashes 2 s, an empty slot falls back to the
- *  plain percent number. Requires the Battery tool (it owns the charging state that gates the
- *  sensor). */
+/** v2.6 charging shake percent pack. While the Battery tool is on, an accelerometer listener
+ *  detects a shake and flashes the active charge pack's glyph for the current battery percent
+ *  bucket: an animated glyph plays ONE full cycle at its own per-frame durations, a static glyph
+ *  flashes 4 s, an empty slot falls back to the plain percent number. Fires only when the phone
+ *  is LAYING FLAT (2.6.1), plugged in or not. */
 
-/** Raw-magnitude shake threshold in m/s^2: a deliberate shake peaks 20-40, gravity 9.8,
- *  cable/pocket wiggle stays under ~12. Tune from Diagnostics peak logs on the phone. */
-const val SHAKE_THRESHOLD_MS2 = 15f
+/** Raw-magnitude shake threshold in m/s^2: a deliberate shake peaks 25-40, gravity 9.8,
+ *  cable/pocket wiggle stays under ~15. Jernej: it fired too easily (2.6.1). */
+const val SHAKE_THRESHOLD_MS2 = 20f
+
+/** Pure (JVM tested): the phone is LAYING FLAT - gravity along the device z axis (either face
+ *  down or face up on a table). The shake pack only fires from this pose (Jernej, 2.6.1). */
+internal fun isLayingFlat(gx: Float, gy: Float, gz: Float): Boolean =
+    abs(gx) < 4f && abs(gy) < 4f && abs(gz) > 6f
+
+/** Low-pass factor for the smoothed gravity vector the pose gate reads (per sample). */
+internal const val GRAVITY_EMA = 0.15f
 
 /** Minimum gap between two shake triggers, ms - one shake fires one flash. */
 const val SHAKE_REFRACTORY_MS = 1500L
@@ -86,9 +94,11 @@ fun shakeFrameIndex(glyph: CustomGlyph, elapsedMs: Long): Int {
     return -1
 }
 
-/** The shake sensor session: registered ONLY while charging (see [BatteryTool.tick]), with a
- *  partial wake lock so the soC keeps delivering samples while the screen is off and dozing -
- *  the phone is on external power for the whole session, so the cost is acceptable. */
+/** The shake sensor session (2.6.1): runs whenever the Battery tool is on, CHARGING OR NOT -
+ *  the pose gate (laying flat) replaces charging as the trigger condition. The partial wake
+ *  lock is only held while plugged in (external power, screen-off shakes must work there);
+ *  unplugged the sensor sleeps with the SoC in doze, so a shake may not register until the
+ *  screen wakes - accepted, a permanent wake lock would drain the battery. */
 object ChargeShake {
     private const val HOLD_ID = "charge_shake"
     private var sensorManager: SensorManager? = null
@@ -100,16 +110,39 @@ object ChargeShake {
         AppMode.render()   // drop the hold on the next tick so the AOD design resumes
     }
     @Volatile private var lastTriggerMs = 0L
+    /** Smoothed gravity (ema per axis) - the pose gate reads this, never a raw shake sample. */
+    private var sgx = 0f; private var sgy = 0f; private var sgz = 0f
 
-    fun start(ctx: Context) {
+    /** Ensures the sensor matches the Battery tool state: registered while the tool is on,
+     *  unregistered when it goes off. The wake lock follows the CABLE, not the session. */
+    fun sync(ctx: Context, charging: Boolean) {
+        if (listener == null) start(ctx)
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        if (charging && wakeLock == null) {
+            wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "openglyph:charge_shake")?.apply {
+                setReferenceCounted(false)
+                acquire(SHAKE_MAX_SESSION_MS)
+            }
+            MatrixController.log("charge shake wake lock on")
+        } else if (!charging && wakeLock != null) {
+            runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
+            wakeLock = null
+            MatrixController.log("charge shake wake lock off")
+        }
+    }
+
+    private fun start(ctx: Context) {
         if (listener != null) return
         val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
         val l = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 val v = event.values
+                sgx += (v[0] - sgx) * GRAVITY_EMA
+                sgy += (v[1] - sgy) * GRAVITY_EMA
+                sgz += (v[2] - sgz) * GRAVITY_EMA
                 val magnitude = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
                 val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
-                if (shakeDetected(magnitude, lastTriggerMs, now)) {
+                if (isLayingFlat(sgx, sgy, sgz) && shakeDetected(magnitude, lastTriggerMs, now)) {
                     lastTriggerMs = now
                     onShake(ctx, now)
                 }
@@ -120,11 +153,6 @@ object ChargeShake {
         listener = l
         sm.registerListener(l, sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), SensorManager.SENSOR_DELAY_GAME,
             Handler(Looper.getMainLooper()))
-        val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "openglyph:charge_shake")?.apply {
-            setReferenceCounted(false)
-            acquire(SHAKE_MAX_SESSION_MS)
-        }
         MatrixController.log("charge shake sensor on")
     }
 
@@ -178,7 +206,7 @@ object ChargeShake {
         return true
     }
 
-    /** The sensor session is bounded by the charging state, not by this cap; the cap is a
-     *  leak-protection ceiling in case a stop is somehow missed while plugged in forever. */
+    /** The session is bounded by the Battery tool state, not by this cap; the cap is a
+     *  leak-protection ceiling in case a stop is somehow missed while the tool stays on forever. */
     private const val SHAKE_MAX_SESSION_MS = 24 * 60 * 60 * 1000L
 }

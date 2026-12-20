@@ -71,3 +71,14 @@ fun gradient(n: Int): Frame = Grid(n).apply {
 
 /** One dot moving along the middle row: the fps test animation. */
 fun bounce(n: Int, t: Int): Frame = Grid(n).apply { set(t % n, n / 2) }.frame()
+
+/** Pure (JVM tested): the Settings brightness slider as a GAIN on every frame pushed to the
+ *  matrix - unity at the 200 default, OVERDRIVE at 255 (a dot authored at 200 reaches full
+ *  brightness), dimmer below 200. Negative values (ARGB white markers) and zeros pass through. */
+fun applyBrightnessGain(frame: Frame, brightness: Int): Frame {
+    if (brightness == 200) return frame   // the default is unity, no allocation
+    return Frame(frame.size) { i ->
+        val v = frame[i]
+        if (v <= 0) v else ((v * brightness) / 200).coerceAtMost(255)
+    }
+}

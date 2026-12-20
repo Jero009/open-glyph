@@ -62,7 +62,7 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
                   onOpenEditor: (String) -> Unit) {
     val ctx = LocalContext.current
     var brightness by remember { mutableFloatStateOf(Settings.brightness(ctx).toFloat()) }
-    var customs by remember { mutableStateOf(Settings.customGlyphs(ctx)) }
+    var customs by remember { mutableStateOf(Settings.visibleCustomGlyphs(ctx)) }
     var pending by remember { mutableStateOf<Frame?>(null) }
     var name by remember { mutableStateOf("") }
     var backup by remember { mutableStateOf<BackupData?>(null) }
@@ -128,7 +128,7 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
                     }
                     TextButton(onClick = {
                         Settings.deleteCustomGlyph(ctx, g.id)
-                        customs = Settings.customGlyphs(ctx)
+                        customs = Settings.visibleCustomGlyphs(ctx)
                     }) { Text(stringResource(R.string.settings_delete).uppercase(), color = SignalRed) }
                 }
             }
@@ -154,7 +154,7 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
             PrimaryButton(stringResource(R.string.settings_backup_export), {
                 val active = Settings.volumeActivePackId(ctx)
                 val json = backupToJson(
-                    Settings.customGlyphs(ctx).map { g -> glyphDocOf(g) },
+                    Settings.visibleCustomGlyphs(ctx).map { g -> glyphDocOf(g) },
                     Settings.volumePacks(ctx).map { pack ->
                         BackupPack(pack.id, pack.name, pack.id == active,
                             Settings.packStepIcons(ctx, pack.id).mapValues { (_, f) -> hexOf(f) })
@@ -213,7 +213,7 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
             confirmButton = {
                 TextButton(onClick = {
                     Settings.addCustomGlyph(ctx, name.trim().ifEmpty { "glyph" }, frame)
-                    customs = Settings.customGlyphs(ctx)
+                    customs = Settings.visibleCustomGlyphs(ctx)
                     pending = null
                 }) { Text(stringResource(R.string.settings_save).uppercase(), color = White) }
             },
@@ -231,7 +231,7 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
             confirmButton = {
                 TextButton(onClick = {
                     val (g, p) = Settings.applyBackup(ctx, b)
-                    customs = Settings.customGlyphs(ctx)
+                    customs = Settings.visibleCustomGlyphs(ctx)
                     backup = null
                     Toast.makeText(ctx, ctx.getString(R.string.backup_restored, g, p), Toast.LENGTH_SHORT).show()
                 }) { Text(stringResource(R.string.ui_import).uppercase(), color = White) }
