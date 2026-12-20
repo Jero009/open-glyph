@@ -29,6 +29,15 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.OpenGlyph">
 
+        <!-- Shizuku bridge: shell-level settings access for the charging-meter kill switch -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
         <!-- Kept for Android 14-15 system versions; ignored on Android 16+ -->
         <meta-data android:name="NothingKey" android:value="test" />
 

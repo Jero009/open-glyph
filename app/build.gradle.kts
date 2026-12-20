@@ -20,8 +20,8 @@ android {
         applicationId = "com.jero009.openglyph"
         minSdk = 34
         targetSdk = 36
-        versionCode = 62
-        versionName = "2.6.0-alpha6"
+        versionCode = 63
+        versionName = "2.6.0-alpha7"
     }
     signingConfigs {
         create("release") {
@@ -43,7 +43,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; aidl = true }
 }
 
 kotlin {
@@ -52,6 +52,8 @@ kotlin {
 
 dependencies {
     implementation(files("libs/glyph-matrix-sdk-2.0.aar"))
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
     implementation("androidx.core:core-ktx:1.18.0")
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation(platform("androidx.compose:compose-bom:2026.02.01"))

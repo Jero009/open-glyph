@@ -158,6 +158,16 @@
     <string name="charge_mode_fine">Every 1%</string>
     <string name="tool_battery_wattage">Live wattage</string>
     <string name="tool_battery_wattage_sub">Watts and milliamps on the matrix while charging. Off = only the shake packs run.</string>
+    <string name="shizuku_kicker">SHIZUKU</string>
+    <string name="shizuku_not_running">Not running - start Shizuku via wireless debugging first</string>
+    <string name="shizuku_needs_permission">Running - permission needed</string>
+    <string name="shizuku_ready">Ready</string>
+    <string name="shizuku_grant">Grant</string>
+    <string name="shizuku_dump">Dump glyph settings</string>
+    <string name="shizuku_dump_title">Glyph-related system settings</string>
+    <string name="shizuku_dump_empty">No glyph-related settings found in the dump</string>
+    <string name="shizuku_copy">Copy</string>
+    <string name="shizuku_hint">Shizuku lets Open Glyph see (and later pin off) Nothing\'s own glyph settings, like the Charging meter that keeps re-enabling itself.</string>
     <string name="editor_save_charge">Saves into the charging pack (%1$s) - the glyph also lands in the gallery</string>
     <string name="charge_picker_title">Pick a glyph</string>
     <string name="charge_pack_link_sub">Pick the glyph each percent shows when you shake while charging</string>

@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.games.GameScreen
+import com.jero009.openglyph.shizuku.ShizukuTool
 
 /** Hand-rolled navigation: one activity, a sealed screen and a back stack list. */
 sealed class Screen {
@@ -58,6 +59,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        ShizukuTool.init(packageName)
         // Status/notification-driven tools need the notification channel; ask before any service can start.
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) {
