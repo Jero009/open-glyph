@@ -23,6 +23,8 @@ object MatrixController {
     private var lastAppPushAt = 0L                  // elapsedRealtime of the last app-mode push
     private var lastInvalidatedAtMs = 0L            // elapsedRealtime of the last dedupe-cache drop
     private val pushDedupe = PushDedupe()           // last frame actually accepted by the SDK
+    private var healCount = 0                       // consecutive push failures -> re-arm attempts
+    private var lastHealAt = 0L                     // elapsedRealtime of the last re-arm attempt
 
     /** elapsedRealtime of the last extended-scale volume event; classic duplicates within 1 s are dropped. */
     var lastExtendedAtMs = 0L
@@ -96,7 +98,43 @@ object MatrixController {
     }
 
     fun showToy(f: Frame) {
-        arm("toy") { runCatching { gmm?.setMatrixFrame(f) }.onSuccess { log("toy setMatrixFrame ok") }.onFailure { log("toy setMatrixFrame failed: $it") } }
+        fun payload() {
+            runCatching { gmm?.setMatrixFrame(f) }
+                .onSuccess { log("toy setMatrixFrame ok") }
+                .onFailure { sdkFailed("toy", ::payload, it) }
+        }
+        arm("toy", ::payload)
+    }
+
+    /**
+     * A failed SDK write means the session died under us (another glyph SDK consumer like
+     * Snapchat can tear it down, or the service dropped it): without a rebuild every later
+     * push fails the same way and the matrix looks dead. Tear the session down and re-arm in
+     * the same mode, then retry the exact frame. Rate-limited: max 3 attempts per 30 s window
+     * so a permanently hostile slot cannot turn into a rebuild loop (a success resets the count).
+     */
+    private fun sdkFailed(mode: String, retry: () -> Unit, err: Throwable) {
+        val now = nowMs()
+        log("$mode push failed: $err -> re-arming session")
+        if (now - lastHealAt > 30_000L) healCount = 0   // a quiet window resets the failure budget
+        if (healCount >= 3) {
+            log("re-arm skipped: too many failures in the window")
+        } else {
+            healCount++
+            lastHealAt = now
+            runCatching { gmm?.unInit() }
+            ready = false
+            armed = null
+            rebuilding = false
+            invalidateAppPush()
+            arm(mode, retry)
+        }
+    }
+
+    internal fun healAllowed(nowMs: Long, lastHealAtMs: Long, count: Int,
+                             windowMs: Long, maxHeals: Int): Boolean {
+        val c = if (nowMs - lastHealAtMs > windowMs) 0 else count   // quiet window resets the budget
+        return c < maxHeals
     }
 
     /**
@@ -109,11 +147,12 @@ object MatrixController {
         live.value = f
         lastAppPushAt = nowMs()   // kept truthful even when the write is deduped: the app IS drawing
         if (!pushDedupe.shouldPush(f)) return
-        arm("app") {
+        fun payload() {
             runCatching { gmm?.setAppMatrixFrame(f) }
-                .onSuccess { pushDedupe.record(f) }
-                .onFailure { log("setAppMatrixFrame failed: $it") }
+                .onSuccess { pushDedupe.record(f); healCount = 0 }
+                .onFailure { sdkFailed("app", ::payload, it) }
         }
+        arm("app", ::payload)
     }
 
     /** Drops the push-dedupe cache: the next app frame goes to the SDK even if content-equal
