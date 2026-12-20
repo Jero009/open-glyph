@@ -390,6 +390,10 @@ object Settings {
     /** Separate wattage readout toggle (v2.6): the live watts/mA hold while charging. */
     fun wattageEnabled(ctx: Context): Boolean = p(ctx).getBoolean("battery_wattage", true)
     fun setWattageEnabled(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("battery_wattage", on).apply()
+    /** v2.6.1: plug-in playback of the charging pack (or the plain percent flash) - off = the pack
+     *  answers the SHAKE only. */
+    fun plugFlashEnabled(ctx: Context): Boolean = p(ctx).getBoolean("battery_plug_flash", true)
+    fun setPlugFlashEnabled(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("battery_plug_flash", on).apply()
 
     /** Pin Nothing's Charging meter off through Shizuku (v2.6.1): enforced on plug-in and while
      *  charging, because the OS keeps re-enabling it. Default off - an explicit user choice. */

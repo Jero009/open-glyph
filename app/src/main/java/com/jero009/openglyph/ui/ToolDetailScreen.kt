@@ -241,6 +241,13 @@ private fun BatteryControls(ctx: Context, onOpenChargePacks: () -> Unit) {
             onChecked = { on -> wattage = on; Settings.setWattageEnabled(ctx, on) })
         Text(stringResource(R.string.tool_battery_wattage_sub),
             style = MaterialTheme.typography.bodySmall, color = Dim)
+        // v2.6.1: the plug-in moment belongs to the pack by default, but it is switchable
+        var plugFlash by remember { mutableStateOf(Settings.plugFlashEnabled(ctx)) }
+        SwitchRow(stringResource(R.string.tool_battery_plugflash),
+            checked = plugFlash,
+            onChecked = { on -> plugFlash = on; Settings.setPlugFlashEnabled(ctx, on) })
+        Text(stringResource(R.string.tool_battery_plugflash_sub),
+            style = MaterialTheme.typography.bodySmall, color = Dim)
     }
     NtCard {
         NtRow(onClick = onOpenChargePacks) {

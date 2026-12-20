@@ -158,6 +158,8 @@
     <string name="charge_mode_fine">Every 1%</string>
     <string name="tool_battery_wattage">Live wattage</string>
     <string name="tool_battery_wattage_sub">Watts and milliamps on the matrix while charging. Off = only the shake packs run.</string>
+    <string name="tool_battery_plugflash">Animation at plug-in</string>
+    <string name="tool_battery_plugflash_sub">Play your pack glyph when the cable goes in. Off = the pack answers the shake only.</string>
     <string name="shizuku_kicker">SHIZUKU</string>
     <string name="shizuku_not_running">Not running - start Shevery or Shizuku first</string>
     <string name="shizuku_needs_permission">Running - permission needed</string>

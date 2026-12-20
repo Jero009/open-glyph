@@ -35,7 +35,8 @@ object BatteryTool {
             lastLevel = level
         }
         val nowCharging = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) == BatteryManager.BATTERY_STATUS_CHARGING
-        if (nowCharging && !charging && percentFlashAllowed(AppMode.flashBusy())) {
+        // v2.6.1: plug-in playback is switchable - off = the charging pack answers the shake only
+        if (nowCharging && !charging && Settings.plugFlashEnabled(ctx) && percentFlashAllowed(AppMode.flashBusy())) {
             // v2.6.1: the charging pack owns the plug-in moment - pack glyph (or loop) for the
             // bucket, the plain percent number only when the slot is empty
             val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
