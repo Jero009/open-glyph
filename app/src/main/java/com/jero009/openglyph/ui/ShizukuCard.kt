@@ -53,7 +53,7 @@ fun ShizukuCard() {
             GhostButton(stringResource(R.string.shizuku_dump), {
                 busy = true
                 scope.launch(Dispatchers.IO) {
-                    val dump = ShizukuTool.ensureServiceAndRun(ctx.packageName) { ShizukuTool.settingsDump() }
+                    val dump = ShizukuTool.settingsDump()
                     val filtered = ShizukuTool.filterGlyphSettings(dump.orEmpty())
                     dumpText = if (filtered.isEmpty()) ctx.getString(R.string.shizuku_dump_empty)
                     else filtered.joinToString("\n")
