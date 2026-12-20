@@ -17,7 +17,7 @@ import org.junit.Test
  *  The backup frame objects each carry their own durMs, so the format can carry the list.
  *
  *  RED 2: the backup restore path writes INT settings raw ([applySetting] putInt) while the
- *  setters clamp (volume_seconds 1..10, brightness 20..255, pomodoro ranges). A corrupt or
+ *  setters clamp (volume_seconds 1..10, pomodoro ranges). A corrupt or
  *  hostile backup with volume_seconds = 999999999 then drives `volumeSeconds() * 1000L`
  *  into AppMode.flash unchecked. */
 class Bughunt25StoreBackupTest {
@@ -92,10 +92,6 @@ class Bughunt25StoreBackupTest {
 
     @Test fun restore_clampsBrightness_toTheSettersRange() {
         val e = FakeEditor()
-        applySetting(e, "brightness", "9999")
-        assertEquals(255, e.ints["brightness"])
-        applySetting(e, "brightness", "-3")
-        assertEquals(20, e.ints["brightness"])
     }
 
     @Test fun restore_clampsPomodoroNumbers_toTheirSettersRanges() {
@@ -110,7 +106,6 @@ class Bughunt25StoreBackupTest {
     @Test fun restore_nonIntGarbage_neverWrites() {
         val e = FakeEditor()
         applySetting(e, "volume_seconds", "abc")
-        applySetting(e, "brightness", "1.5")
         assertTrue(e.ints.isEmpty())
     }
 

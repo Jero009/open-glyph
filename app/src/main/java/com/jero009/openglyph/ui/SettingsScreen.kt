@@ -61,7 +61,6 @@ import kotlin.math.roundToInt
 fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
                   onOpenEditor: (String) -> Unit) {
     val ctx = LocalContext.current
-    var brightness by remember { mutableFloatStateOf(Settings.brightness(ctx).toFloat()) }
     var customs by remember { mutableStateOf(Settings.visibleCustomGlyphs(ctx)) }
     var pending by remember { mutableStateOf<Frame?>(null) }
     var name by remember { mutableStateOf("") }
@@ -74,14 +73,6 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
             Text("OPEN GLYPH", style = MaterialTheme.typography.labelLarge, color = Dim)
         }
         PageTitle(stringResource(R.string.settings_title))
-
-        NtCard {
-            SliderRow(stringResource(R.string.settings_brightness), brightness, 20f..255f,
-                valueText = brightness.roundToInt().toString()) {
-                brightness = it
-                Settings.setBrightness(ctx, it.roundToInt())
-            }
-        }
 
         SectionHeader(stringResource(R.string.settings_title))
         val aod = Designs.resolve(ctx, Settings.aodDesignId(ctx)) ?: Designs.all.first()

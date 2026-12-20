@@ -7,7 +7,6 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.status.PushDedupe
 import com.nothing.ketchum.Common
 import com.nothing.ketchum.Glyph
@@ -99,9 +98,8 @@ object MatrixController {
     }
 
     fun showToy(f: Frame) {
-        val out = displayFrame(f)
         fun payload() {
-            runCatching { gmm?.setMatrixFrame(out) }
+            runCatching { gmm?.setMatrixFrame(f) }
                 .onSuccess { log("toy setMatrixFrame ok") }
                 .onFailure { sdkFailed("toy", ::payload, it) }
         }
@@ -146,24 +144,15 @@ object MatrixController {
      * the recorded frame on the slot - closeApp, session rebuilds and disconnects invalidate it.
      */
     fun showApp(f: Frame) {
-        val out = displayFrame(f)
-        live.value = out
+        live.value = f
         lastAppPushAt = nowMs()   // kept truthful even when the write is deduped: the app IS drawing
-        if (!pushDedupe.shouldPush(out)) return
+        if (!pushDedupe.shouldPush(f)) return
         fun payload() {
-            runCatching { gmm?.setAppMatrixFrame(out) }
-                .onSuccess { pushDedupe.record(out); healCount = 0 }
+            runCatching { gmm?.setAppMatrixFrame(f) }
+                .onSuccess { pushDedupe.record(f); healCount = 0 }
                 .onFailure { sdkFailed("app", ::payload, it) }
         }
         arm("app", ::payload)
-    }
-
-    /** The Settings brightness slider, applied to EVERY matrix output (designs, tools, flashes,
-     *  toys): unity at the 200 default, overdrive to full at 255. The dedupe cache compares the
-     *  scaled frames, so moving the slider pushes the change on the next render tick. */
-    private fun displayFrame(f: Frame): Frame {
-        val b = appCtx?.let { runCatching { Settings.brightness(it) }.getOrDefault(200) } ?: 200
-        return applyBrightnessGain(f, b)
     }
 
     /** Drops the push-dedupe cache: the next app frame goes to the SDK even if content-equal

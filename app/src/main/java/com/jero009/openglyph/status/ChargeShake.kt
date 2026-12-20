@@ -24,9 +24,10 @@ import kotlin.math.sqrt
  *  flashes 4 s, an empty slot falls back to the plain percent number. Fires only when the phone
  *  is LAYING FLAT (2.6.1), plugged in or not. */
 
-/** Raw-magnitude shake threshold in m/s^2: a deliberate shake peaks 25-40, gravity 9.8,
- *  cable/pocket wiggle stays under ~15. Jernej: it fired too easily (2.6.1). */
-const val SHAKE_THRESHOLD_MS2 = 20f
+/** Raw-magnitude shake threshold in m/s^2: a deliberate shake peaks 30-40, gravity 9.8,
+ *  cable/pocket wiggle and table knocks stay below ~22. Jernej: 15 and 20 both fired too
+ *  easily (2.6.1); tune from Diagnostics if the phone disagrees. */
+const val SHAKE_THRESHOLD_MS2 = 25f
 
 /** Pure (JVM tested): the phone is LAYING FLAT - gravity along the device z axis (either face
  *  down or face up on a table). The shake pack only fires from this pose (Jernej, 2.6.1). */

@@ -162,11 +162,12 @@ private fun parsePackEntry(v: Json): BackupPack? {
 
 // ---- settings allowlist ----
 
-/** Keys a backup restores: the AOD design, volume/download/visualizer styles, brightness, the
+/** Keys a backup restores: the AOD design, volume/download/visualizer styles, the
  *  pomodoro numbers, tool enables, trigger modes/icons/inverts. Custom glyphs and the pack
- *  registry travel in their own sections; unknown keys stay local. */
+ *  registry travel in their own sections; unknown keys stay local ("brightness" died in 2.6.1
+ *  - old backups carrying it restore as an ignored unknown key). */
 internal val BACKUP_SETTING_KEYS = setOf(
-    "brightness", "aod_design", "volume_style", "volume_seconds", "download_style",
+    "aod_design", "volume_style", "volume_seconds", "download_style",
     "visualizer_style", "music_no_mic", "pomodoro_sound", "pomodoro_work", "pomodoro_break",
 )
 
@@ -197,13 +198,12 @@ internal fun exportSettingsMap(all: Map<String, *>): Map<String, String> {
 }
 
 /** Restore typing: which allowlisted keys are ints / booleans, everything else is a string. */
-internal val BACKUP_INT_KEYS = setOf("brightness", "volume_seconds", "pomodoro_sound", "pomodoro_work", "pomodoro_break")
+internal val BACKUP_INT_KEYS = setOf("volume_seconds", "pomodoro_sound", "pomodoro_work", "pomodoro_break")
 internal val BACKUP_BOOL_KEYS = setOf("music_no_mic")
 
 /** Pure (JVM tested): a restored int setting gets the same clamp its setter applies - a corrupt
  *  or hostile backup must not write an unclamped value past the write-side check. */
 internal fun clampBackupInt(key: String, v: Int): Int = when (key) {
-    "brightness" -> v.coerceIn(20, 255)
     "volume_seconds" -> v.coerceIn(1, 10)
     "pomodoro_sound" -> v.coerceIn(1, 7)
     "pomodoro_work" -> v.coerceIn(1, 120)

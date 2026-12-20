@@ -110,7 +110,6 @@ class VolumePackTest {
             "stepicon_160" to "aa55",
             "volume_step_30" to "custom:heart",     // legacy glyph id: migrates lazily into the ACTIVE pack, not here
             "custom_glyphs" to "heart|200|ff",
-            "brightness" to 200,
         )
         val (store, moves) = Settings.bootstrapPackMigration(prefs)
         assertEquals(listOf(Settings.VolumePack("Default", "Default")), Settings.decodePacks(store))

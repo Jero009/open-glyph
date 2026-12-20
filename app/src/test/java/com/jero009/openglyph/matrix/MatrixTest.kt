@@ -2,7 +2,6 @@ package com.jero009.openglyph.matrix
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -68,15 +67,5 @@ class MatrixTest {
             f.forEach { v -> val g = v and 0xFF; append("$g $g $g\n") }
         })
     }
-    @Test fun applyBrightnessGain_unityAtDefault_overdriveAtMax_dimmerBelow() {
-        val f = Frame(4); f[0] = 0; f[1] = 100; f[2] = 200; f[3] = -1   // -1: ARGB white marker
-        assertSame(f, applyBrightnessGain(f, 200))                       // default = identity, no copy
-        val full = applyBrightnessGain(f, 255)
-        assertEquals(0, full[0])
-        assertEquals(127, full[1])                                       // 100 * 255/200
-        assertEquals(255, full[2])                                       // authored 200 reaches FULL
-        assertEquals(-1, full[3])                                        // markers pass through
-        val dim = applyBrightnessGain(f, 100)
-        assertEquals(50, dim[1]); assertEquals(100, dim[2])
-    }
+
 }

@@ -39,10 +39,10 @@ class ChargeShakeTest {
     // ---- shakeDetected: threshold + refractory window ----
 
     @Test fun shakeDetection_needsPeakAboveThreshold() {
-        assertTrue(shakeDetected(25f, 0L, 2000L))
-        assertTrue(shakeDetected(20.1f, 0L, 2000L))
-        assertFalse(shakeDetected(20f, 0L, 2000L))     // exactly at threshold: not a shake
-        assertFalse(shakeDetected(15f, 0L, 2000L))     // a hard table knock - 2.6.1 raised the bar
+        assertTrue(shakeDetected(30f, 0L, 2000L))
+        assertTrue(shakeDetected(25.1f, 0L, 2000L))
+        assertFalse(shakeDetected(25f, 0L, 2000L))     // exactly at threshold: not a shake
+        assertFalse(shakeDetected(20f, 0L, 2000L))     // a hard table knock - 2.6.1 raised the bar twice
         assertFalse(shakeDetected(10f, 0L, 2000L))     // pocket wiggle on the cable
     }
 

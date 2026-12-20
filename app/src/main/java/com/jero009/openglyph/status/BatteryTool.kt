@@ -9,6 +9,7 @@ import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.Grid
+import com.jero009.openglyph.matrix.MatrixController
 import com.jero009.openglyph.shizuku.ShizukuTool
 import java.util.Locale
 import kotlin.math.abs
@@ -36,6 +37,12 @@ object BatteryTool {
             lastLevel = level
         }
         val nowCharging = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) == BatteryManager.BATTERY_STATUS_CHARGING
+        // 2.6.1: charging transitions re-arm the push path - the system plug/unplug animations can
+        // tear the SDK session down BETWEEN our pushes; without this the dedupe cache believes the
+        // last frame is still on the matrix, skips every push (no failure -> no self-heal) and the
+        // glyph goes dark with the AOD flashing back once before it (Jernej's unplug report).
+        // MUST run before `charging = nowCharging`: the comparison needs the PREVIOUS state.
+        if (nowCharging != charging) MatrixController.invalidateAppPush()
         // v2.6.1: plug-in playback is switchable - off = the charging pack answers the shake only
         if (nowCharging && !charging && Settings.plugFlashEnabled(ctx) && percentFlashAllowed(AppMode.flashBusy())) {
             // v2.6.1: the charging pack owns the plug-in moment - pack glyph (or loop) for the

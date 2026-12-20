@@ -5,6 +5,7 @@ import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.frameOf
 import com.jero009.openglyph.matrix.hexOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,7 +26,7 @@ class GlyphBackupTest {
             glyphs = listOf(doc("heart ♥"), GlyphDoc("dot", "icon", listOf(F0), 200)),
             packs = listOf(BackupPack("Default", "Default", true, mapOf(40 to hexOf(F0), 100 to hexOf(F1))),
                 BackupPack("Night", "Night", false, emptyMap())),
-            settings = mapOf("brightness" to "200", "tool_torch" to "true", "volume_style" to "custom:anim"),
+            settings = mapOf("tool_torch" to "true", "volume_style" to "custom:anim"),
         )
         val r = parseBackupJson(backupToJson(data.glyphs, data.packs, data.settings))
         assertTrue(r is BackupParseResult.Ok)
@@ -101,7 +102,7 @@ class GlyphBackupTest {
     @Test fun allowlist_coversThePlannedKeys() {
         assertTrue(isBackupSettingKey("aod_design"))
         assertTrue(isBackupSettingKey("volume_style"))
-        assertTrue(isBackupSettingKey("brightness"))
+        assertFalse(isBackupSettingKey("brightness"))   // brightness died in 2.6.1: old backups ignore it
         assertTrue(isBackupSettingKey("tool_torch"))
         assertTrue(isBackupSettingKey("trigger_mode_torch"))
         assertTrue(isBackupSettingKey("trigger_invert_torch"))
@@ -116,7 +117,6 @@ class GlyphBackupTest {
 
     @Test fun exportSettingsMap_normalizesTypes_andDropsNonAllowlisted() {
         val all: Map<String, *> = mapOf(
-            "brightness" to 200,
             "aod_design" to "classic",
             "volume_style" to "BAR",
             "volume_seconds" to 2,
@@ -139,7 +139,7 @@ class GlyphBackupTest {
         )
         val exported = exportSettingsMap(all)
         assertEquals(mapOf(
-            "brightness" to "200", "aod_design" to "classic", "volume_style" to "BAR",
+            "aod_design" to "classic", "volume_style" to "BAR",
             "volume_seconds" to "2", "download_style" to "RING", "visualizer_style" to "bars",
             "music_no_mic" to "true", "pomodoro_sound" to "3", "pomodoro_work" to "25",
             "pomodoro_break" to "5", "tool_torch" to "true", "tool_fan" to "false",

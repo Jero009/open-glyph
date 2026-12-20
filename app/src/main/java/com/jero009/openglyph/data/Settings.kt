@@ -47,9 +47,6 @@ internal fun frameIndexAt(elapsedMs: Long, durations: List<Int>): Int {
 object Settings {
     private fun p(ctx: Context) = ctx.getSharedPreferences("open_glyph", Context.MODE_PRIVATE)
 
-    fun brightness(ctx: Context): Int = p(ctx).getInt("brightness", 200).coerceIn(20, 255)   // read-side clamp: the restore path writes raw
-    fun setBrightness(ctx: Context, v: Int) = p(ctx).edit().putInt("brightness", v.coerceIn(20, 255)).apply()
-
     fun aodDesignId(ctx: Context): String = p(ctx).getString("aod_design", "classic")!!
     fun setAodDesignId(ctx: Context, id: String) = p(ctx).edit().putString("aod_design", id).apply()
 
