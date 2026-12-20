@@ -43,8 +43,8 @@ object BatteryTool {
         // glyph goes dark with the AOD flashing back once before it (Jernej's unplug report).
         // MUST run before `charging = nowCharging`: the comparison needs the PREVIOUS state.
         if (nowCharging != charging) {
-            MatrixController.invalidateAppPush()
             MatrixController.resetHealBudget()   // new transition = fresh self-heal budget
+            Thread { MatrixController.rebuildAppSession() }.start()   // zombie sessions need a rebuild, not a push
         }
         // v2.6.1: plug-in playback is switchable - off = the charging pack answers the shake only
         if (nowCharging && !charging && Settings.plugFlashEnabled(ctx) && percentFlashAllowed(AppMode.flashBusy())) {

@@ -171,6 +171,20 @@ object MatrixController {
         lastHealAt = 0
     }
 
+    /** Full session teardown + re-arm in app mode - the PROACTIVE version of the failure heal.
+     *  After charging transitions the session can go zombie: pushes "succeed" into a slot the
+     *  system AOD pipeline owns, the user sees dark, and only a rebuild (which opening the app
+     *  also triggers) re-registers and brings the pixels back. */
+    fun rebuildAppSession() {
+        log("rebuilding app session (charging transition)")
+        runCatching { gmm?.unInit() }
+        ready = false
+        armed = null
+        rebuilding = false
+        invalidateAppPush()
+        arm("app") { }
+    }
+
     /** ms since the last cache invalidation (Long.MAX_VALUE when never) - the service keeps the
      *  fast tick briefly after an invalidation so the changed frame is pushed without waiting
      *  a full slow tick. */
