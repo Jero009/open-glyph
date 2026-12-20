@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.media.AudioManager
 import androidx.core.content.ContextCompat
@@ -23,6 +25,27 @@ import kotlin.math.sqrt
 object VolumeIndicator {
     private var receiver: BroadcastReceiver? = null
     private var logged = false
+    private var lastEventMs = 0L   // diagnostics: ms gap between consecutive volume events
+    private val handler = Handler(Looper.getMainLooper())
+    private var pendingX1: Runnable? = null
+
+    /** Displays the volume indicator for [bucket] - the single display path for every event kind. */
+    private fun show(context: Context, raw: String, custom: Frame?, bucket: Int, value: Int, max: Int) {
+        if (raw == STEPS_VOLUME_STYLE) {
+            // STEPS: the drawn glyph for the nearest bucket at or below the current volume
+            // (falling back upward, then to plain BAR when the pack is empty) + BAR level dots
+            AppMode.flash(stepsVolumeFrame(Settings.nearestStepIcon(context, bucket), bucket),
+                Settings.volumeSeconds(context) * 1000L)
+        } else if (custom != null) {
+            // a drawn custom indicator replaces the whole frame - no level dots over it
+            AppMode.flash(custom, Settings.volumeSeconds(context) * 1000L)
+        } else {
+            val (style, _) = resolveVolumeStyle(raw, null)
+            AppMode.flash(volumeFrame(style, value, max), Settings.volumeSeconds(context) * 1000L)
+        }
+        if (!logged) { logged = true; MatrixController.log("volume indicator active") }
+        AppMode.render()   // push the volume frame NOW - waiting for the next 100 ms tick made the takeover feel late
+    }
 
     fun start(ctx: Context) {
         if (receiver != null) return
@@ -41,22 +64,34 @@ object VolumeIndicator {
                 val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)   // JVM-reachable: unmocked SystemClock throws
                 if (classicDuplicateDropped(extended, now, MatrixController.lastExtendedAtMs)) return
                 if (extended) MatrixController.lastExtendedAtMs = now
-                val bucket = volumeBucket(value, max)
-                MatrixController.log("volume $value/$max -> bucket $bucket style=$raw")
-                if (raw == STEPS_VOLUME_STYLE) {
-                    // STEPS: the drawn glyph for the nearest bucket at or below the current volume
-                    // (falling back upward, then to plain BAR when the pack is empty) + BAR level dots
-                    AppMode.flash(stepsVolumeFrame(Settings.nearestStepIcon(context, bucket), bucket),
-                        Settings.volumeSeconds(context) * 1000L)
-                } else if (custom != null) {
-                    // a drawn custom indicator replaces the whole frame - no level dots over it
-                    AppMode.flash(custom, Settings.volumeSeconds(context) * 1000L)
-                } else {
-                    val (style, _) = resolveVolumeStyle(raw, null)
-                    AppMode.flash(volumeFrame(style, value, max), Settings.volumeSeconds(context) * 1000L)
+                // 2.6.7: the /16 slider-unit twin (value <= max, e.g. 13/16 for real volume 130) is
+                // always followed by its x10 event (130/16) carrying the real bucket - displaying the
+                // twin flashes the WRONG nearest-bucket glyph (13 -> 10) for a split second, which
+                // reads as skipped/janky steps. The twin is DEFERRED 150 ms: if the x10 twin arrives
+                // in that window (it always does on a press) it does the display; a lone x1 (volume 0
+                // from the slider) still shows, just 150 ms late.
+                if (!extended && max == 16) {
+                    MatrixController.log("volume $value/$max x1 deferred (+${now - lastEventMs}ms)")
+                    lastEventMs = now
+                    pendingX1?.let { handler.removeCallbacks(it) }
+                    val scheduledAt = now
+                    val eventValue = value
+                    val display = Runnable {
+                        pendingX1 = null
+                        if (MatrixController.lastExtendedAtMs > scheduledAt) return@Runnable   // x10 twin handled it
+                        val b = volumeBucket(eventValue, max)
+                        MatrixController.log("volume $eventValue/$max -> bucket $b style=$raw (x1 late)")
+                        show(context, raw, custom, b, eventValue, max)
+                    }
+                    pendingX1 = display
+                    handler.postDelayed(display, 150)
+                    return
                 }
-                if (!logged) { logged = true; MatrixController.log("volume indicator active") }
-                AppMode.render()   // push the volume frame NOW - waiting for the next 100 ms tick made the takeover feel late
+                val gap = now - lastEventMs
+                lastEventMs = now
+                val bucket = volumeBucket(value, max)
+                MatrixController.log("volume $value/$max -> bucket $bucket style=$raw +${gap}ms")
+                show(context, raw, custom, bucket, value, max)
             }
         }
         receiver = r
