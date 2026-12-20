@@ -92,11 +92,12 @@ object ShizukuTool {
         "led_effect_wlr_charging_enable",
         "led_effect_gestures_flip_ebable")
 
-    /** Shared shell loop: for each key, pin it to [value] in whatever namespace holds it. */
+    /** Shared shell loop: for each key, pin it to [value] in ALL three namespaces - an
+     *  unconditional write creates keys Nothing only keeps as in-code defaults (an existence
+     *  check would skip exactly those, which is why the first pin missed the plug-in effect). */
     private fun pinKeysTo(value: Int): String? = runShell(
         PINNED_KEYS.joinToString("; ") { key ->
-            "for ns in secure global system; do v=\$(settings get \$ns $key); " +
-                "if [ \"\$v\" != \"null\" ] && [ -n \"\$v\" ]; then settings put \$ns $key $value; fi; done"
+            "settings put secure $key $value; settings put global $key $value; settings put system $key $value"
         })
 
     /** Pins ALL system charging animations off (meter + plug-in + wireless LED effects). */
