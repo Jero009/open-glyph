@@ -289,6 +289,96 @@ object Settings {
         }.toMap()
     }
 
+    // ---- v2.6 charging shake percent pack: chargeicon_<pack>_<bucket> holds a glyph REFERENCE
+    // ("custom:<glyphId>" into the shared custom store, "" = empty slot -> plain number), so the
+    // multi-frame v4 animations with per-frame durations come from the existing custom glyph store
+    // for free. Registry mirrors the volume packs (shared encode/decode ops, own keys).
+
+    private const val CHARGE_PACKS = "charge_packs"
+    private const val CHARGE_ACTIVE_PACK = "charge_active_pack"
+
+    /** The charge glyph reference key of one percent bucket inside a pack; bucket coerced to 0..100 step 10. */
+    internal fun packChargeIconKey(packId: String, bucket: Int): String {
+        val b = ((bucket / 10).coerceIn(0, 10)) * 10
+        return "chargeicon_${packId}_$b"
+    }
+
+    /** Pure (JVM tested): "chargeicon_Default_40" -> ("Default", 40); only pack-scoped keys parse,
+     *  the bucket is coerced to 0..100 step 10. Not a charge icon key -> null. */
+    internal fun parseChargeIconKey(key: String): Pair<String, Int>? {
+        if (!key.startsWith("chargeicon_")) return null
+        val rest = key.removePrefix("chargeicon_")
+        val bucket = rest.substringAfterLast('_').toIntOrNull() ?: return null
+        val pack = rest.substringBeforeLast('_', "")
+        if (pack.isEmpty()) return null
+        return pack to (((bucket / 10).coerceIn(0, 10)) * 10)
+    }
+
+    /** Creates the charge pack registry + active pack on first read (no legacy bootstrap needed). */
+    private fun ensureChargePacks(ctx: Context) {
+        if (p(ctx).getString(CHARGE_PACKS, null) != null) return
+        p(ctx).edit()
+            .putString(CHARGE_PACKS, encodePacks(listOf(VolumePack(DEFAULT_PACK_ID, DEFAULT_PACK_ID))))
+            .putString(CHARGE_ACTIVE_PACK, DEFAULT_PACK_ID)
+            .apply()
+    }
+
+    /** Every saved charge pack, in registry order (bootstrapping the "Default" pack on first read). */
+    fun chargePacks(ctx: Context): List<VolumePack> { ensureChargePacks(ctx); return decodePacks(p(ctx).getString(CHARGE_PACKS, "")!!) }
+
+    /** The active charge pack id; falls back to the first pack when the stored id is gone. */
+    fun chargeActivePackId(ctx: Context): String {
+        val packs = chargePacks(ctx)
+        if (packs.isEmpty()) return ""
+        val stored = p(ctx).getString(CHARGE_ACTIVE_PACK, null)
+        val id = stored?.takeIf { s -> packs.any { it.id == s } } ?: packs.first().id
+        if (id != stored) p(ctx).edit().putString(CHARGE_ACTIVE_PACK, id).apply()
+        return id
+    }
+
+    fun setChargeActivePack(ctx: Context, id: String) { ensureChargePacks(ctx); p(ctx).edit().putString(CHARGE_ACTIVE_PACK, id).apply() }
+
+    /** Creates a charge pack from a display name and activates it; null on an empty name. */
+    fun createChargePack(ctx: Context, name: String): String? {
+        ensureChargePacks(ctx)
+        val (store, pack) = createPackOp(p(ctx).getString(CHARGE_PACKS, "")!!, name) ?: return null
+        p(ctx).edit().putString(CHARGE_PACKS, store).putString(CHARGE_ACTIVE_PACK, pack.id).apply()
+        return pack.id
+    }
+
+    /** Deletes a charge pack and its glyph references; the last remaining pack cannot go. When the
+     *  deleted pack was active, the first remaining pack becomes active (fallback). */
+    fun deleteChargePack(ctx: Context, id: String) {
+        ensureChargePacks(ctx)
+        val packs = decodePacks(p(ctx).getString(CHARGE_PACKS, "")!!)
+        if (packs.size <= 1) return
+        val active = chargeActivePackId(ctx)
+        val (store, newActive) = deletePackOp(p(ctx).getString(CHARGE_PACKS, "")!!, id, active)
+        p(ctx).edit().apply {
+            putString(CHARGE_PACKS, store)
+            newActive?.let { putString(CHARGE_ACTIVE_PACK, it) } ?: remove(CHARGE_ACTIVE_PACK)
+            p(ctx).all.keys.filter { parseChargeIconKey(it)?.first == id }.forEach { remove(it) }
+        }.apply()
+    }
+
+    /** How many buckets of a charge pack carry a glyph reference (home/settings subtitle). */
+    fun chargePackGlyphCount(ctx: Context, packId: String): Int =
+        p(ctx).all.keys.count { parseChargeIconKey(it)?.first == packId && !p(ctx).getString(it, "")!!.isEmpty() }
+
+    /** The active charge pack's glyph reference for a percent bucket, "" = empty slot (plain number). */
+    fun chargeGlyphId(ctx: Context, bucket: Int): String =
+        p(ctx).getString(packChargeIconKey(chargeActivePackId(ctx), bucket), "")!!
+
+    /** Saves (overwrites) the active pack's glyph reference for a percent bucket. */
+    fun setChargeGlyph(ctx: Context, bucket: Int, glyphId: String) {
+        p(ctx).edit().putString(packChargeIconKey(chargeActivePackId(ctx), bucket), glyphId).apply()
+    }
+
+    /** Clears the active pack's glyph reference for a bucket; the plain percent number shows again. */
+    fun clearChargeGlyph(ctx: Context, bucket: Int) {
+        p(ctx).edit().remove(packChargeIconKey(chargeActivePackId(ctx), bucket)).apply()
+    }
+
     /** Download progress style; Ring is the default. */
     fun downloadStyle(ctx: Context): VolumeStyle =
         p(ctx).getString("download_style", "RING")!!.let { s -> VolumeStyle.entries.firstOrNull { it.name == s } ?: VolumeStyle.RING }

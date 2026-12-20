@@ -163,6 +163,7 @@ class TriggerService : Service() {
         Triggers.stop(this)
         CallStatus.stop(this)
         VolumeIndicator.stop(this)
+        ChargeShake.stop(this)   // kills the wake lock and sensor listener with the service
         AppMode.clear()
         MatrixController.closeApp()
         RUNNING = false

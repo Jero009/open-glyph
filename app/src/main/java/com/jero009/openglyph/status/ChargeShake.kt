@@ -1,0 +1,155 @@
+package com.jero009.openglyph.status
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import com.jero009.openglyph.data.CustomGlyph
+import com.jero009.openglyph.data.Settings
+import com.jero009.openglyph.data.Settings.V4_MAX_FRAME_MS
+import com.jero009.openglyph.data.Settings.V4_MIN_FRAME_MS
+import com.jero009.openglyph.matrix.AppMode
+import com.jero009.openglyph.matrix.MatrixController
+import kotlin.math.sqrt
+
+/** v2.6 charging shake percent pack. While the phone is CHARGING, an accelerometer listener
+ *  (registered only then - zero cost unplugged) detects a shake and flashes the active charge
+ *  pack's glyph for the current battery percent bucket: an animated glyph plays ONE full cycle
+ *  at its own per-frame durations, a static glyph flashes 2 s, an empty slot falls back to the
+ *  plain percent number. Requires the Battery tool (it owns the charging state that gates the
+ *  sensor). */
+
+/** Raw-magnitude shake threshold in m/s^2: a deliberate shake peaks 20-40, gravity 9.8,
+ *  cable/pocket wiggle stays under ~12. Tune from Diagnostics peak logs on the phone. */
+const val SHAKE_THRESHOLD_MS2 = 15f
+
+/** Minimum gap between two shake triggers, ms - one shake fires one flash. */
+const val SHAKE_REFRACTORY_MS = 1500L
+
+/** Static (empty slot / single-frame glyph) flash length, ms. */
+const val SHAKE_STATIC_MS = 2000L
+
+/** Cap on an animated cycle so a long imported glyph cannot hold the matrix forever. */
+const val SHAKE_MAX_CYCLE_MS = 15000L
+
+/** Pure (JVM tested): battery percent -> charge bucket 0..100 step 10 (11 slots). */
+fun chargeBucket(percent: Int): Int = ((percent / 10).coerceIn(0, 10)) * 10
+
+/** Pure (JVM tested): a raw acceleration magnitude above the threshold, refractory window passed. */
+internal fun shakeDetected(magnitude: Float, lastTriggerMs: Long, nowMs: Long): Boolean =
+    magnitude > SHAKE_THRESHOLD_MS2 && nowMs - lastTriggerMs >= SHAKE_REFRACTORY_MS
+
+/** Pure (JVM tested): the per-frame playback duration of a glyph, clamped like store v4. */
+private fun frameMs(glyph: CustomGlyph, index: Int): Long =
+    glyph.frameDurAt(index).coerceIn(V4_MIN_FRAME_MS, V4_MAX_FRAME_MS).toLong()
+
+/** Pure (JVM tested): total playback length - static 2 s for null/single-frame, else the one-cycle
+ *  sum of the clamped per-frame durations, capped at [SHAKE_MAX_CYCLE_MS]. */
+fun shakeFlashMs(glyph: CustomGlyph?): Long {
+    if (glyph == null || glyph.frames.size <= 1) return SHAKE_STATIC_MS
+    var total = 0L
+    for (i in glyph.frames.indices) total += frameMs(glyph, i)
+    return total.coerceAtMost(SHAKE_MAX_CYCLE_MS)
+}
+
+/** Pure (JVM tested): the frame playing at [elapsedMs] into the cycle - always 0 for a single-frame
+ *  glyph, cumulative-duration walk for animated ones, -1 once the cycle has finished. The walk uses
+ *  the same clamps as [shakeFlashMs] so the release lands exactly when the last frame ends. */
+fun shakeFrameIndex(glyph: CustomGlyph, elapsedMs: Long): Int {
+    if (glyph.frames.size <= 1) return 0
+    var acc = 0L
+    for (i in glyph.frames.indices) {
+        acc += frameMs(glyph, i)
+        if (elapsedMs < acc) return i
+    }
+    return -1
+}
+
+/** The shake sensor session: registered ONLY while charging (see [BatteryTool.tick]), with a
+ *  partial wake lock so the soC keeps delivering samples while the screen is off and dozing -
+ *  the phone is on external power for the whole session, so the cost is acceptable. */
+object ChargeShake {
+    private const val HOLD_ID = "charge_shake"
+    private var sensorManager: SensorManager? = null
+    private var listener: SensorEventListener? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private val handler by lazy { Handler(Looper.getMainLooper()) }
+    private val endPlayback = Runnable {
+        AppMode.hold(HOLD_ID, null)
+        AppMode.render()   // drop the hold on the next tick so the AOD design resumes
+    }
+    @Volatile private var lastTriggerMs = 0L
+
+    fun start(ctx: Context) {
+        if (listener != null) return
+        val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
+        val l = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val v = event.values
+                val magnitude = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+                val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
+                if (shakeDetected(magnitude, lastTriggerMs, now)) {
+                    lastTriggerMs = now
+                    onShake(ctx, now)
+                }
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+        }
+        sensorManager = sm
+        listener = l
+        sm.registerListener(l, sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), SensorManager.SENSOR_DELAY_GAME,
+            Handler(Looper.getMainLooper()))
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "openglyph:charge_shake")?.apply {
+            setReferenceCounted(false)
+            acquire(SHAKE_MAX_SESSION_MS)
+        }
+        MatrixController.log("charge shake sensor on")
+    }
+
+    fun stop(ctx: Context) {
+        if (listener == null && wakeLock == null) return
+        listener?.let { runCatching { sensorManager?.unregisterListener(it) } }
+        listener = null
+        sensorManager = null
+        runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
+        wakeLock = null
+        MatrixController.log("charge shake sensor off")
+    }
+
+    /** The shake moment: resolve the active pack's glyph for the current percent bucket and show it. */
+    private fun onShake(ctx: Context, nowMs: Long) {
+        if (!Settings.toolEnabled(ctx, StatusTools.BATTERY)) return
+        if (AppMode.flashBusy()) return   // same ownership rule as the plug-in percent flash
+        val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager
+        val level = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: Int.MIN_VALUE
+        if (level !in 1..100) return
+        val bucket = chargeBucket(level)
+        val id = Settings.chargeGlyphId(ctx, bucket)
+        val glyph = if (id.isEmpty()) null else Settings.customGlyphs(ctx).firstOrNull { it.id == id }
+        MatrixController.log("charge shake -> bucket $bucket glyph=${glyph?.id ?: "builtin"} level=$level")
+        if (glyph == null || glyph.frames.isEmpty()) {
+            AppMode.flash(percentFrame(level), SHAKE_STATIC_MS)
+            AppMode.render()
+            return
+        }
+        val startMs = nowMs
+        AppMode.hold(HOLD_ID) {
+            val elapsed = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L) - startMs
+            val idx = shakeFrameIndex(glyph, elapsed)
+            if (idx < 0 || idx >= glyph.frames.size) null else glyph.frames[idx]
+        }
+        handler.removeCallbacks(endPlayback)
+        handler.postDelayed(endPlayback, shakeFlashMs(glyph) + 100)   // 100 ms grace over the last frame
+        AppMode.render()   // push frame 0 NOW - waiting a tick made the takeover feel late (volume lesson)
+    }
+
+    /** The sensor session is bounded by the charging state, not by this cap; the cap is a
+     *  leak-protection ceiling in case a stop is somehow missed while plugged in forever. */
+    private const val SHAKE_MAX_SESSION_MS = 24 * 60 * 60 * 1000L
+}

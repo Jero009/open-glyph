@@ -19,6 +19,7 @@ object BatteryTool {
     fun tick(ctx: Context) {
         if (!Settings.toolEnabled(ctx, StatusTools.BATTERY)) {
             if (charging) { charging = false; AppMode.hold("battery", null) }
+            ChargeShake.stop(ctx)   // the shake sensor is a battery-tool feature: disarmed with it
             return
         }
         val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
@@ -33,6 +34,8 @@ object BatteryTool {
         val nowCharging = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) == BatteryManager.BATTERY_STATUS_CHARGING
         if (nowCharging && !charging && percentFlashAllowed(AppMode.flashBusy())) AppMode.flash(percentFrame(level), 2000)
         charging = nowCharging
+        // the shake sensor lives exactly as long as the cable: register on plug-in, drop on unplug
+        if (charging) ChargeShake.start(ctx) else ChargeShake.stop(ctx)
         val uA = bm?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: Long.MIN_VALUE
         val mV = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)?.toLong() ?: Long.MIN_VALUE
         if (charging && uA != Long.MIN_VALUE && mV > 0)
