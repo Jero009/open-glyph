@@ -108,8 +108,10 @@ object ShizukuTool {
     /** Full undo of [pinChargingAnimationsOff] - every key back to enabled. */
     fun restoreChargingAnimations(): String? = pinKeysTo(1)
 
-    /** Pure (JVM tested): settings-dump lines that could hold the glyph feature toggles. */
+    /** Pure (JVM tested): settings-dump lines that could hold the glyph feature toggles. Broad:
+     *  the plug-in bolt key did not match the first filter (no "charging" in its name). */
     fun filterGlyphSettings(dump: String): List<String> = dump.lines()
-        .filter { Regex("charging|glyph|meter|flip|aod", RegexOption.IGNORE_CASE).containsMatchIn(it) }
+        .filter { Regex("charging|charge|glyph|meter|flip|aod|led_|nt_|anim|toy", RegexOption.IGNORE_CASE)
+            .containsMatchIn(it) }
         .distinct()
 }
