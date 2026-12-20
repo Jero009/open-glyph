@@ -4,8 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import android.media.AudioManager
 import androidx.core.content.ContextCompat
@@ -25,9 +23,8 @@ import kotlin.math.sqrt
 object VolumeIndicator {
     private var receiver: BroadcastReceiver? = null
     private var logged = false
-    private var lastEventMs = 0L   // diagnostics: ms gap between consecutive volume events
-    private val handler = Handler(Looper.getMainLooper())
-    private var pendingX1: Runnable? = null
+    private var lastEventMs = 0L     // diagnostics: ms gap between consecutive volume events
+    private var lastExtendedBucket = Int.MIN_VALUE   // bucket of the last authoritative x10 event
 
     /** Displays the volume indicator for [bucket] - the single display path for every event kind. */
     private fun show(context: Context, raw: String, custom: Frame?, bucket: Int, value: Int, max: Int) {
@@ -63,35 +60,35 @@ object VolumeIndicator {
                 val extended = value > max
                 val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)   // JVM-reachable: unmocked SystemClock throws
                 if (classicDuplicateDropped(extended, now, MatrixController.lastExtendedAtMs)) return
-                if (extended) MatrixController.lastExtendedAtMs = now
-                // 2.6.7/2.6.9: EVERY non-x10 event (the /15 classic scale like 7/15 AND the /16
-                // slider-unit twins like 13/16) maps to a WRONG bucket (7/15 -> 0, 13/16 -> 10) and
-                // is always followed within ~100 ms by the authoritative x10 event (70/16, 130/16).
-                // Displaying them flashes a wrong glyph for a split second - the "skipped steps"
-                // jank. All non-x10 events are therefore DEFERRED 150 ms: if the x10 event arrives
-                // in that window (it always does on a press) it does the display; a lone non-x10
-                // state (volume 0) still shows, just 150 ms late.
-                if (!extended) {
-                    MatrixController.log("volume $value/$max pre-x10 deferred (+${now - lastEventMs}ms)")
-                    lastEventMs = now
-                    pendingX1?.let { handler.removeCallbacks(it) }
-                    val scheduledAt = now
-                    val eventValue = value
-                    val eventMax = max
-                    val display = Runnable {
-                        pendingX1 = null
-                        if (MatrixController.lastExtendedAtMs > scheduledAt) return@Runnable   // x10 twin handled it
-                        val b = volumeBucket(eventValue, eventMax)
-                        MatrixController.log("volume $eventValue/$eventMax -> bucket $b style=$raw (deferred)")
-                        show(context, raw, custom, b, eventValue, eventMax)
-                    }
-                    pendingX1 = display
-                    handler.postDelayed(display, 150)
-                    return
-                }
+                // 2.6.12: INSTANT display for every event kind, each mapped by its own scale:
+                // - x10 events (value > max, e.g. 130/16): the authoritative bucket, value/10*10
+                // - /15 classics (e.g. 7/15): the same volume on the 15-step scale -> v/15*16 steps
+                //   *10 (7/15 -> 70, 12/15 -> 130); before 2.6.12 they flashed glyph 0
+                // - /16 slider-unit twins (e.g. 13/16): when value*10 == the last x10 bucket the
+                //   twin is the OLD state re-reported on the small scale (13*10 == 130) -> skipped
+                //   INSTANTLY (no deferral lag); anything else maps value -> bucket as confirmed
+                //   ("UI 10 -> glyph 10")
                 val gap = now - lastEventMs
                 lastEventMs = now
-                val bucket = volumeBucket(value, max)
+                val bucket: Int
+                when {
+                    extended -> {
+                        bucket = volumeBucket(value, max)
+                        lastExtendedBucket = bucket
+                    }
+                    max == 16 && x1IsStale(value, lastExtendedBucket) -> {
+                        MatrixController.log("volume $value/$max stale x1 twin skipped (+${gap}ms)")
+                        return
+                    }
+                    max == 16 -> {
+                        bucket = value.coerceAtMost(160)
+                        lastExtendedBucket = bucket
+                    }
+                    else -> {
+                        bucket = classicBucket(value)
+                        lastExtendedBucket = bucket
+                    }
+                }
                 MatrixController.log("volume $value/$max -> bucket $bucket style=$raw +${gap}ms")
                 show(context, raw, custom, bucket, value, max)
             }
@@ -110,6 +107,16 @@ object VolumeIndicator {
 /** Pure (JVM tested): a classic-scale event is dropped as the duplicate of an extended-scale
  *  press while it lands within the 1 s window (2.4.11: the phone fires TWO events per press on
  *  different scales). Exactly 1 s after the extended event the window has closed. */
+/** Pure (JVM tested): a /15 classic event's bucket on the real volume scale - the classic value
+ *  is the step on a 15-step slider, and the real scale is the 16-step slider * 10 (7/15 -> 70,
+ *  12/15 -> 130). Before 2.6.12 these flashed garbage buckets (7/15 -> 0). */
+internal fun classicBucket(value: Int): Int =
+    ((value / 15f * 16).roundToInt() * 10).coerceAtMost(160)
+
+/** Pure (JVM tested): a /16 slider-unit event is the OLD state re-reported when value*10 equals
+ *  the last authoritative x10 bucket (13*10 == 130) - it must be skipped instantly, not deferred. */
+internal fun x1IsStale(value: Int, lastExtendedBucket: Int): Boolean = value * 10 == lastExtendedBucket
+
 internal fun classicDuplicateDropped(extended: Boolean, nowMs: Long, lastExtendedAtMs: Long): Boolean =
     !extended && nowMs - lastExtendedAtMs < 1000
 

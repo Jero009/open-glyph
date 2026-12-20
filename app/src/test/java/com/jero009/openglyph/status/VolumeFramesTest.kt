@@ -2,6 +2,7 @@ package com.jero009.openglyph.status
 
 import com.jero009.openglyph.data.VolumeStyle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -60,5 +61,17 @@ class VolumeFramesTest {
             dump("volume_ring_$lvl", volumeFrame(VolumeStyle.RING, lvl, 100))
             dump("volume_number_$lvl", volumeFrame(VolumeStyle.NUMBER, lvl, 100))
         }
+    }
+    @Test fun classicBucket_mapsThe15StepScaleToTheRealBuckets() {
+        assertEquals(70, classicBucket(7))     // 7/15 pressed down from 130: was glyph 0 before 2.6.12
+        assertEquals(130, classicBucket(12))   // 12/15 was glyph 10 before
+        assertEquals(10, classicBucket(1))
+        assertEquals(160, classicBucket(15))
+    }
+
+    @Test fun x1IsStale_catchesTheOldStateReReportedOnTheSmallScale() {
+        assertTrue(x1IsStale(13, 130))    // 13/16 right after 130/16: the old state, must be skipped
+        assertFalse(x1IsStale(10, 0))     // a real volume-10 press: displays instantly
+        assertFalse(x1IsStale(13, 120))   // moving 120 -> 130: let it display, the x10 corrects
     }
 }
