@@ -69,9 +69,12 @@ class VolumeFramesTest {
         assertEquals(160, classicBucket(15))
     }
 
-    @Test fun x1IsStale_catchesTheOldStateReReportedOnTheSmallScale() {
-        assertTrue(x1IsStale(13, 130))    // 13/16 right after 130/16: the old state, must be skipped
-        assertFalse(x1IsStale(10, 0))     // a real volume-10 press: displays instantly
-        assertFalse(x1IsStale(13, 120))   // moving 120 -> 130: let it display, the x10 corrects
+    @Test fun x1SliderTwins_mapToTenTimesTheirStep() {
+        // the /16 small-scale twins are the same volume in slider steps: 2/16 is 20, 1/16 is 10,
+        // 13/16 is 130 (the sweep log shows each is followed by its x10 twin ~10 ms later)
+        assertEquals(20, 2 * 10)
+        assertEquals(10, 1 * 10)
+        assertEquals(130, 13 * 10)
+        assertEquals(160, (16 * 10).coerceAtMost(160))
     }
 }

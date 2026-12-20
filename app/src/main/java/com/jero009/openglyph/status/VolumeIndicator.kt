@@ -76,12 +76,12 @@ object VolumeIndicator {
                         bucket = volumeBucket(value, max)
                         lastExtendedBucket = bucket
                     }
-                    max == 16 && x1IsStale(value, lastExtendedBucket) -> {
-                        MatrixController.log("volume $value/$max stale x1 twin skipped (+${gap}ms)")
-                        return
-                    }
+                    // /16 small-scale events are the SAME volume in slider steps: 2/16 is 20,
+                    // 1/16 is 10 (the log proves it: each is followed by its x10 twin ~10 ms
+                    // later, and the sweep steps agree). Mapping value -> value flashed garbage
+                    // buckets 1/2/3 (whose nearest glyph is 0) between the real steps.
                     max == 16 -> {
-                        bucket = value.coerceAtMost(160)
+                        bucket = (value * 10).coerceIn(0, 160)
                         lastExtendedBucket = bucket
                     }
                     else -> {
@@ -112,10 +112,6 @@ object VolumeIndicator {
  *  12/15 -> 130). Before 2.6.12 these flashed garbage buckets (7/15 -> 0). */
 internal fun classicBucket(value: Int): Int =
     ((value / 15f * 16).roundToInt() * 10).coerceAtMost(160)
-
-/** Pure (JVM tested): a /16 slider-unit event is the OLD state re-reported when value*10 equals
- *  the last authoritative x10 bucket (13*10 == 130) - it must be skipped instantly, not deferred. */
-internal fun x1IsStale(value: Int, lastExtendedBucket: Int): Boolean = value * 10 == lastExtendedBucket
 
 internal fun classicDuplicateDropped(extended: Boolean, nowMs: Long, lastExtendedAtMs: Long): Boolean =
     !extended && nowMs - lastExtendedAtMs < 1000
