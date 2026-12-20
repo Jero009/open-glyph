@@ -308,7 +308,8 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 MatrixView(doc.frame, 13, Modifier.height(80.dp).fillMaxWidth())
                 if (stepBucket != null) Kicker(stringResource(R.string.editor_save_step, stepBucket))
-                else if (chargeBucket != null) Kicker(stringResource(R.string.editor_save_charge, chargeBucketLabel(chargeBucket)))
+                else if (chargeBucket != null) Kicker(stringResource(R.string.editor_save_charge,
+                    chargeBucketLabel(chargeBucket, Settings.chargeFine(ctx))))
                 else if (doc.frames.size > 1) Kicker("${doc.frames.size} × $durMs MS")
                 if (stepBucket == null) OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true,
                     placeholder = { Text(stringResource(R.string.settings_name_hint), color = Dim) },

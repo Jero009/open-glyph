@@ -297,21 +297,21 @@ object Settings {
     private const val CHARGE_PACKS = "charge_packs"
     private const val CHARGE_ACTIVE_PACK = "charge_active_pack"
 
-    /** The charge glyph reference key of one percent bucket inside a pack; bucket coerced to 0..100 step 10. */
-    internal fun packChargeIconKey(packId: String, bucket: Int): String {
-        val b = ((bucket / 10).coerceIn(0, 10)) * 10
-        return "chargeicon_${packId}_$b"
-    }
+    /** The charge glyph reference key of one percent bucket inside a pack; bucket clamped 0..100.
+     *  The granularity comes from the caller: coarse mode passes multiples of 10, fine mode any
+     *  percent - the key stores the bucket EXACTLY as asked so both modes coexist per pack. */
+    internal fun packChargeIconKey(packId: String, bucket: Int): String =
+        "chargeicon_${packId}_${bucket.coerceIn(0, 100)}"
 
     /** Pure (JVM tested): "chargeicon_Default_40" -> ("Default", 40); only pack-scoped keys parse,
-     *  the bucket is coerced to 0..100 step 10. Not a charge icon key -> null. */
+     *  the bucket is clamped 0..100 (fine buckets like 44 pass through unrounded). */
     internal fun parseChargeIconKey(key: String): Pair<String, Int>? {
         if (!key.startsWith("chargeicon_")) return null
         val rest = key.removePrefix("chargeicon_")
         val bucket = rest.substringAfterLast('_').toIntOrNull() ?: return null
         val pack = rest.substringBeforeLast('_', "")
         if (pack.isEmpty()) return null
-        return pack to (((bucket / 10).coerceIn(0, 10)) * 10)
+        return pack to bucket.coerceIn(0, 100)
     }
 
     /** Creates the charge pack registry + active pack on first read (no legacy bootstrap needed). */
@@ -375,12 +375,21 @@ object Settings {
     }
 
     /** The saved glyph of the nearest bucket at or below [bucket] (then nearest above) - the
-     *  charging editor's template prefill, mirroring [stepTemplate]. Null when the pack is empty. */
+     *  charging editor's template prefill, mirroring [stepTemplate]. Scans EVERY percent so both
+     *  granularities feed the nearest search. Null when the pack is empty. */
     fun chargeTemplate(ctx: Context, bucket: Int): CustomGlyph? {
-        val drawn = (0..100 step 10).filter { chargeGlyphId(ctx, it).isNotEmpty() }
+        val drawn = (0..100).filter { chargeGlyphId(ctx, it).isNotEmpty() }
         val b = nearestBucket(drawn, bucket) ?: return null
         return customGlyphs(ctx).firstOrNull { it.id == chargeGlyphId(ctx, b) }
     }
+
+    /** Fine-control mode: every percent gets its own slot (v2.6); default off = 10% steps. */
+    fun chargeFine(ctx: Context): Boolean = p(ctx).getBoolean("charge_fine", false)
+    fun setChargeFine(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("charge_fine", on).apply()
+
+    /** Separate wattage readout toggle (v2.6): the live watts/mA hold while charging. */
+    fun wattageEnabled(ctx: Context): Boolean = p(ctx).getBoolean("battery_wattage", true)
+    fun setWattageEnabled(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("battery_wattage", on).apply()
 
     /** Clears the active pack's glyph reference for a bucket; the plain percent number shows again. */
     fun clearChargeGlyph(ctx: Context, bucket: Int) {

@@ -151,9 +151,13 @@
     <string name="settings_pomodoro">Pomodoro</string>
     <string name="charge_packs_title">Charging packs</string>
     <string name="home_charge_packs_sub">%1$d glyphs drawn</string>
-    <string name="charge_pack_hint">While the phone charges, shaking it shows the glyph for the current battery percent. Animated glyphs play one loop, static ones flash 2 s. Empty rows show the plain percent number. Requires the Battery tool.</string>
+    <string name="charge_pack_hint">While the phone charges, shaking it shows the glyph for the current battery percent for at least 4 s (animated glyphs play their full loop, shorter ones repeat). Empty rows show the plain percent number. Requires the Battery tool.</string>
     <string name="charge_row_default">Number</string>
     <string name="charge_row_pick">Pick</string>
+    <string name="charge_mode_coarse">10% steps</string>
+    <string name="charge_mode_fine">Every 1%</string>
+    <string name="tool_battery_wattage">Live wattage</string>
+    <string name="tool_battery_wattage_sub">Watts and milliamps on the matrix while charging. Off = only the shake packs run.</string>
     <string name="editor_save_charge">Saves into the charging pack (%1$s) - the glyph also lands in the gallery</string>
     <string name="charge_picker_title">Pick a glyph</string>
     <string name="charge_pack_link_sub">Pick the glyph each percent shows when you shake while charging</string>

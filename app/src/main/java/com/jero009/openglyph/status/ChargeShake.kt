@@ -32,13 +32,20 @@ const val SHAKE_THRESHOLD_MS2 = 15f
 const val SHAKE_REFRACTORY_MS = 1500L
 
 /** Static (empty slot / single-frame glyph) flash length, ms. */
-const val SHAKE_STATIC_MS = 2000L
+const val SHAKE_STATIC_MS = 4000L
+
+/** Minimum flash length for an animated glyph: a cycle shorter than this LOOPS until 4 s pass
+ *  (Jernej: the takeover was too short to read); a cycle of 4 s+ plays exactly once. */
+const val SHAKE_MIN_MS = 4000L
 
 /** Cap on an animated cycle so a long imported glyph cannot hold the matrix forever. */
 const val SHAKE_MAX_CYCLE_MS = 15000L
 
-/** Pure (JVM tested): battery percent -> charge bucket 0..100 step 10 (11 slots). */
-fun chargeBucket(percent: Int): Int = ((percent / 10).coerceIn(0, 10)) * 10
+/** Pure (JVM tested): battery percent -> charge bucket. Coarse (packs of 10%): 0..100 step 10,
+ *  only exactly 100% hits bucket 100 (91-99% -> 90). Fine mode (per-percent packs): the exact
+ *  clamped percent. */
+fun chargeBucket(percent: Int, fine: Boolean = false): Int =
+    if (fine) percent.coerceIn(0, 100) else ((percent / 10).coerceIn(0, 10)) * 10
 
 /** Pure (JVM tested): a raw acceleration magnitude above the threshold, refractory window passed. */
 internal fun shakeDetected(magnitude: Float, lastTriggerMs: Long, nowMs: Long): Boolean =
@@ -48,24 +55,33 @@ internal fun shakeDetected(magnitude: Float, lastTriggerMs: Long, nowMs: Long): 
 private fun frameMs(glyph: CustomGlyph, index: Int): Long =
     glyph.frameDurAt(index).coerceIn(V4_MIN_FRAME_MS, V4_MAX_FRAME_MS).toLong()
 
-/** Pure (JVM tested): total playback length - static 2 s for null/single-frame, else the one-cycle
- *  sum of the clamped per-frame durations, capped at [SHAKE_MAX_CYCLE_MS]. */
+/** Pure (JVM tested): total playback length - static 4 s for null/single-frame; animated, the one-
+ *  cycle sum of the clamped per-frame durations capped at [SHAKE_MAX_CYCLE_MS], but never shorter
+ *  than [SHAKE_MIN_MS] (a shorter cycle LOOPS until 4 s pass). */
 fun shakeFlashMs(glyph: CustomGlyph?): Long {
     if (glyph == null || glyph.frames.size <= 1) return SHAKE_STATIC_MS
     var total = 0L
     for (i in glyph.frames.indices) total += frameMs(glyph, i)
-    return total.coerceAtMost(SHAKE_MAX_CYCLE_MS)
+    return total.coerceAtLeast(SHAKE_MIN_MS).coerceAtMost(SHAKE_MAX_CYCLE_MS)
 }
 
-/** Pure (JVM tested): the frame playing at [elapsedMs] into the cycle - always 0 for a single-frame
- *  glyph, cumulative-duration walk for animated ones, -1 once the cycle has finished. The walk uses
- *  the same clamps as [shakeFlashMs] so the release lands exactly when the last frame ends. */
+/** Pure (JVM tested): the frame playing at [elapsedMs] into the flash - always 0 for a single-frame
+ *  glyph; for animated ones a cumulative-duration walk that LOOPS while the cycle is shorter than
+ *  [SHAKE_MIN_MS] (matching [shakeFlashMs]'s 4 s floor) and plays ONCE past 4 s, returning -1 once
+ *  the final cycle ends. Uses the same per-frame clamps as [shakeFlashMs]. */
 fun shakeFrameIndex(glyph: CustomGlyph, elapsedMs: Long): Int {
     if (glyph.frames.size <= 1) return 0
+    val capped = shakeFlashMs(glyph)
+    if (elapsedMs >= capped) return -1
+    var cycle = 0L
+    for (i in glyph.frames.indices) cycle += frameMs(glyph, i)
+    if (cycle <= 0) return -1
+    val loops = cycle < SHAKE_MIN_MS
+    val t = if (loops) elapsedMs % cycle else elapsedMs
     var acc = 0L
     for (i in glyph.frames.indices) {
         acc += frameMs(glyph, i)
-        if (elapsedMs < acc) return i
+        if (t < acc) return i
     }
     return -1
 }
@@ -129,10 +145,11 @@ object ChargeShake {
         val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager
         val level = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: Int.MIN_VALUE
         if (level !in 1..100) return
-        val bucket = chargeBucket(level)
+        val fine = Settings.chargeFine(ctx)
+        val bucket = chargeBucket(level, fine)
         val id = Settings.chargeGlyphId(ctx, bucket)
         val glyph = if (id.isEmpty()) null else Settings.customGlyphs(ctx).firstOrNull { it.id == id }
-        MatrixController.log("charge shake -> bucket $bucket glyph=${glyph?.id ?: "builtin"} level=$level")
+        MatrixController.log("charge shake -> bucket $bucket glyph=${glyph?.id ?: "builtin"} level=$level fine=$fine")
         if (glyph == null || glyph.frames.isEmpty()) {
             AppMode.flash(percentFrame(level), SHAKE_STATIC_MS)
             AppMode.render()

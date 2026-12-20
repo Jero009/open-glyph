@@ -50,6 +50,7 @@ import com.jero009.openglyph.data.Settings.VolumePack
 fun ChargePackScreen(onOpenChargeEditor: (Int) -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
+    var fine by remember { mutableStateOf(Settings.chargeFine(ctx)) }
     Column(Modifier.fillMaxSize().background(Black).verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -61,14 +62,21 @@ fun ChargePackScreen(onOpenChargeEditor: (Int) -> Unit, onBack: () -> Unit) {
         NtCard {
             Kicker(stringResource(R.string.pack_kicker))
             ChargePackChipsRow(ctx) { refresh++ }
+            // granularity: 10% steps (11 rows) or EVERY 1% (101 rows) - stored per app, keys per pack
+            Segmented(listOf(stringResource(R.string.charge_mode_coarse), stringResource(R.string.charge_mode_fine)),
+                if (fine) 1 else 0) { i ->
+                fine = i == 1
+                Settings.setChargeFine(ctx, fine)
+                refresh++
+            }
             Text(stringResource(R.string.charge_pack_hint),
                 style = MaterialTheme.typography.bodySmall, color = Dim)
         }
 
         NtCard {
             var pickerBucket by remember { mutableStateOf<Int?>(null) }
-            (0..100 step 10).forEach { bucket ->
-                ChargeGlyphRow(ctx, bucket, refresh,
+            (0..100 step (if (fine) 1 else 10)).forEach { bucket ->
+                ChargeGlyphRow(ctx, bucket, refresh, fine,
                     onOpenEditor = { onOpenChargeEditor(bucket) },
                     onPick = { pickerBucket = bucket },
                     onReset = { Settings.clearChargeGlyph(ctx, bucket); refresh++ })
@@ -166,22 +174,26 @@ fun ChargePackChipsRow(ctx: Context, onChanged: () -> Unit = {}) {
     }
 }
 
-/** Percent-range label for a bucket row: buckets step by 10 and the top bucket is EXACTLY 100%
- *  (91-99% falls into the 90 bucket, only a full battery hits 100). */
-internal fun chargeBucketLabel(bucket: Int): String =
-    if (bucket >= 100) "100%" else "$bucket-${bucket + 9}%"
+/** Percent-range label for a bucket row. Coarse packs: buckets step by 10 and the top bucket is
+ *  EXACTLY 100% (91-99% falls into the 90 bucket). Fine packs: every percent is its own row. */
+internal fun chargeBucketLabel(bucket: Int, fine: Boolean = false): String =
+    when {
+        fine -> "$bucket%"
+        bucket >= 100 -> "100%"
+        else -> "$bucket-${bucket + 9}%"
+    }
 
 /** One percent bucket row: frame-0 preview of the assigned glyph. Tap opens the EDITOR (template
  *  from the nearest assigned bucket, like the volume step icons); PICK selects an existing gallery
  *  glyph instead; reset clears. */
 @Composable
-fun ChargeGlyphRow(ctx: Context, bucket: Int, refresh: Int, onOpenEditor: () -> Unit,
+fun ChargeGlyphRow(ctx: Context, bucket: Int, refresh: Int, fine: Boolean, onOpenEditor: () -> Unit,
                    onPick: () -> Unit, onReset: () -> Unit) {
     // the assigned glyph (or null for an empty slot) - re-read when the pack or picker changes
-    val glyph = remember(bucket, refresh) { chargeGlyphFor(ctx, bucket) }
+    val glyph = remember(bucket, refresh, fine) { chargeGlyphFor(ctx, bucket) }
     NtRow(onClick = onOpenEditor) {
         MatrixView(glyph?.frame, 13, Modifier.size(24.dp))
-        MainLabel(chargeBucketLabel(bucket),
+        MainLabel(chargeBucketLabel(bucket, fine),
             glyph?.name ?: stringResource(R.string.charge_row_default))
         TextButton(onClick = onPick) {
             Text(stringResource(R.string.charge_row_pick).uppercase(), color = Dim)

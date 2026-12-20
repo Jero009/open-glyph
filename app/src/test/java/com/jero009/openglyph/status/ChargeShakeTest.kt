@@ -53,20 +53,22 @@ class ChargeShakeTest {
 
     // ---- shakeFlashMs: static 2 s, animated one full cycle capped ----
 
-    @Test fun flashDuration_nullAndSingleFrameAreStatic2s() {
-        assertEquals(2000L, shakeFlashMs(null))
-        assertEquals(2000L, shakeFlashMs(glyphOf(1, uniformMs = 1000)))
-        assertEquals(2000L, shakeFlashMs(glyphOf(1, durs = listOf(2000))))
+    @Test fun flashDuration_nullAndSingleFrameAreStatic4s() {
+        assertEquals(4000L, shakeFlashMs(null))
+        assertEquals(4000L, shakeFlashMs(glyphOf(1, uniformMs = 1000)))
+        assertEquals(4000L, shakeFlashMs(glyphOf(1, durs = listOf(2000))))
     }
 
-    @Test fun flashDuration_animatedGlyphPlaysItsOwnCycle() {
-        assertEquals(600L, shakeFlashMs(glyphOf(3, durs = listOf(100, 200, 300))))
-        assertEquals(400L, shakeFlashMs(glyphOf(2, uniformMs = 200)))
+    @Test fun flashDuration_animatedGlyphPlaysItsOwnCycle_orLoopsTo4s() {
+        assertEquals(4000L, shakeFlashMs(glyphOf(3, durs = listOf(100, 200, 300))))  // 600 ms cycle -> loops to 4 s
+        assertEquals(4000L, shakeFlashMs(glyphOf(2, uniformMs = 200)))               // 400 ms cycle -> loops to 4 s
+        // store v4 caps frames at 2000 ms: 2000+2000+1000 = 5000 >= 4 s plays once
+        assertEquals(5000L, shakeFlashMs(glyphOf(3, durs = listOf(2000, 2000, 1000))))
     }
 
     @Test fun flashDuration_perFrameDurationsClamp_thenTotalCaps() {
         // each frame clamps to 20..2000 before summing: a 1 ms or 9999 ms frame cannot skew the cycle
-        assertEquals(2020L, shakeFlashMs(glyphOf(2, durs = listOf(1, 9999))))
+        assertEquals(4000L, shakeFlashMs(glyphOf(2, durs = listOf(1, 9999))))        // 20+2000=2020 -> loops to 4 s
         // 9 frames x 2000 ms = 18000 -> capped at 15000
         assertEquals(15000L, shakeFlashMs(glyphOf(9, durs = List(9) { 2000 })))
     }
@@ -79,35 +81,63 @@ class ChargeShakeTest {
         assertEquals(0, shakeFrameIndex(g, 99999L))
     }
 
-    @Test fun frameIndex_walksCumulativeDurations() {
-        val g = glyphOf(3, durs = listOf(100, 200, 300))
+    @Test fun frameIndex_walksCumulativeDurations_thenLoopsBelow4s() {
+        val g = glyphOf(3, durs = listOf(100, 200, 300))   // 600 ms cycle, loops to 4 s
         assertEquals(0, shakeFrameIndex(g, 0L))
         assertEquals(0, shakeFrameIndex(g, 99L))
         assertEquals(1, shakeFrameIndex(g, 100L))
         assertEquals(1, shakeFrameIndex(g, 299L))
         assertEquals(2, shakeFrameIndex(g, 300L))
         assertEquals(2, shakeFrameIndex(g, 599L))
-        assertEquals(-1, shakeFrameIndex(g, 600L))
+        assertEquals(0, shakeFrameIndex(g, 600L))          // loops: cycle restarts
+        assertEquals(1, shakeFrameIndex(g, 700L))
+        assertEquals(0, shakeFrameIndex(g, 3600L))         // 3600 % 600 = 0 -> first frame, inside 4 s
+        assertEquals(2, shakeFrameIndex(g, 3999L))         // last frame right before the 4 s release
+        assertEquals(-1, shakeFrameIndex(g, 4000L))        // window over, release
+    }
+
+    @Test fun frameIndex_singlePassWhenCycleReaches4s() {
+        val g = glyphOf(3, durs = listOf(2000, 2000, 1000)) // 5000 ms >= 4 s: plays ONCE, no loop
+        assertEquals(0, shakeFrameIndex(g, 1999L))
+        assertEquals(1, shakeFrameIndex(g, 2000L))
+        assertEquals(2, shakeFrameIndex(g, 4000L))
+        assertEquals(2, shakeFrameIndex(g, 4999L))
         assertEquals(-1, shakeFrameIndex(g, 5000L))
+        assertEquals(-1, shakeFrameIndex(g, 9000L))        // no wraparound past the single pass
     }
 
     @Test fun frameIndex_clampsMatchFlashDuration() {
         // the walk must use the same per-frame clamp as shakeFlashMs or the hold releases early/late
-        val g = glyphOf(2, durs = listOf(1, 9999))
-        assertEquals(2020L, shakeFlashMs(g))
+        val g = glyphOf(2, durs = listOf(1, 9999))         // clamped 20+2000 = 2020 < 4 s -> loops
+        assertEquals(4000L, shakeFlashMs(g))
         assertEquals(0, shakeFrameIndex(g, 19L))
         assertEquals(1, shakeFrameIndex(g, 20L))
-        assertEquals(-1, shakeFrameIndex(g, 2020L))
+        assertEquals(0, shakeFrameIndex(g, 2020L))         // wrapped to the first frame
+        assertEquals(-1, shakeFrameIndex(g, 4000L))
     }
 
     // ---- uniform-duration glyphs walk at frameDurMs ----
 
     @Test fun frameIndex_uniformDurations() {
-        val g = glyphOf(3, uniformMs = 200)
+        val g = glyphOf(3, uniformMs = 200)                // 600 ms cycle -> loops to 4 s
         assertEquals(0, shakeFrameIndex(g, 199L))
         assertEquals(1, shakeFrameIndex(g, 200L))
         assertEquals(2, shakeFrameIndex(g, 400L))
-        assertEquals(-1, shakeFrameIndex(g, 600L))
+        assertEquals(0, shakeFrameIndex(g, 600L))
+        assertEquals(-1, shakeFrameIndex(g, 4000L))
+    }
+
+    // ---- chargeBucket fine mode: every percent its own bucket ----
+
+    @Test fun chargeBucket_fineModeUsesTheExactPercent() {
+        assertEquals(44, chargeBucket(44, fine = true))
+        assertEquals(7, chargeBucket(7, fine = true))
+        assertEquals(0, chargeBucket(0, fine = true))
+        assertEquals(100, chargeBucket(100, fine = true))
+        assertEquals(100, chargeBucket(130, fine = true))
+        assertEquals(0, chargeBucket(-3, fine = true))
+        // coarse default unchanged
+        assertEquals(50, chargeBucket(55))
     }
 
     // ---- row labels: bucket 100 is exactly 100%, not 100-110% ----
@@ -119,12 +149,19 @@ class ChargeShakeTest {
         assertEquals("100%", chargeBucketLabel(100))
     }
 
-    // ---- storage keys: chargeicon_<pack>_<bucket> ----
+    @Test fun bucketLabels_fineModeLabelsEachPercent() {
+        assertEquals("0%", chargeBucketLabel(0, fine = true))
+        assertEquals("44%", chargeBucketLabel(44, fine = true))
+        assertEquals("100%", chargeBucketLabel(100, fine = true))
+    }
 
-    @Test fun packChargeIconKey_coercesTheBucketTo0to100Step10() {
+    // ---- storage keys: chargeicon_<pack>_<bucket> (bucket stored EXACTLY as asked: the mode
+    // decides the granularity - coarse callers pass multiples of 10, fine callers any 0..100) ----
+
+    @Test fun packChargeIconKey_clampsTheBucketTo0to100() {
         assertEquals("chargeicon_Default_0", Settings.packChargeIconKey("Default", 0))
-        assertEquals("chargeicon_Numbers_40", Settings.packChargeIconKey("Numbers", 44))
-        assertEquals("chargeicon_Numbers_50", Settings.packChargeIconKey("Numbers", 55))
+        assertEquals("chargeicon_Numbers_44", Settings.packChargeIconKey("Numbers", 44))
+        assertEquals("chargeicon_Numbers_40", Settings.packChargeIconKey("Numbers", 40))
         assertEquals("chargeicon_Numbers_100", Settings.packChargeIconKey("Numbers", 100))
         assertEquals("chargeicon_Numbers_0", Settings.packChargeIconKey("Numbers", -5))
         assertEquals("chargeicon_Numbers_100", Settings.packChargeIconKey("Numbers", 170))
@@ -132,7 +169,8 @@ class ChargeShakeTest {
 
     @Test fun parseChargeIconKey_onlyAcceptsPackScopedKeys() {
         assertEquals("Default" to 40, Settings.parseChargeIconKey("chargeicon_Default_40"))
-        assertEquals("My_Pack" to 100, Settings.parseChargeIconKey("chargeicon_My_Pack_160"))  // coerced
+        assertEquals("My_Pack" to 44, Settings.parseChargeIconKey("chargeicon_My_Pack_44"))   // fine bucket
+        assertEquals("My_Pack" to 100, Settings.parseChargeIconKey("chargeicon_My_Pack_160")) // clamped
         assertNull(Settings.parseChargeIconKey("chargeicon_40"))            // no pack segment
         assertNull(Settings.parseChargeIconKey("chargeicon_junk"))
         assertNull(Settings.parseChargeIconKey("stepicon_Default_40"))      // volume domain

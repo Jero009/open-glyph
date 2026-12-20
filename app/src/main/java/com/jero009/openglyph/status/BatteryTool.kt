@@ -38,9 +38,10 @@ object BatteryTool {
         if (charging) ChargeShake.start(ctx) else ChargeShake.stop(ctx)
         val uA = bm?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: Long.MIN_VALUE
         val mV = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)?.toLong() ?: Long.MIN_VALUE
-        if (charging && uA != Long.MIN_VALUE && mV > 0)
+        // the wattage readout has its own switch (v2.6): off -> the hold is dropped, percent flash stays
+        if (!charging || !Settings.wattageEnabled(ctx)) AppMode.hold("battery", null)
+        else if (uA != Long.MIN_VALUE && mV > 0)
             AppMode.hold("battery") { wattageFrame(abs(mV) * abs(uA) / 1.0e9, (uA / 1000).toInt()) }
-        else if (!charging) AppMode.hold("battery", null)
     }
 }
 

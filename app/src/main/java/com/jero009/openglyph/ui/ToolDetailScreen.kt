@@ -108,7 +108,7 @@ fun ToolDetailScreen(id: String, onOpenDesign: (String) -> Unit, onOpenEditor: (
         when (id) {
             StatusTools.TRIGGERS -> TriggersControls(ctx, onOpenEditor)
             StatusTools.VOLUME -> VolumeControls(ctx, onOpenEditor)
-            StatusTools.BATTERY -> ChargingPackLink(onOpenChargePacks)
+            StatusTools.BATTERY -> BatteryControls(ctx, onOpenChargePacks)
             "downloads" -> DownloadsControls(ctx)
             "visualizer" -> VisualizerControls(ctx, onOpenEditor)
             "pomodoro" -> PomodoroControls(ctx)
@@ -230,11 +230,20 @@ private fun IconPicker(ctx: Context, tid: String, customs: List<com.jero009.open
 
 // ---- volume ----
 
-/** Charging pack pointer inside the BATTERY tool: the pack editor lives on the Tools page. */
+/** Charging pack pointer + wattage toggle inside the BATTERY tool: the pack editor lives on the
+ *  Tools page; the wattage readout has its own switch (v2.6). */
 @Composable
-private fun ChargingPackLink(onOpen: () -> Unit) {
+private fun BatteryControls(ctx: Context, onOpenChargePacks: () -> Unit) {
     NtCard {
-        NtRow(onClick = onOpen) {
+        var wattage by remember { mutableStateOf(Settings.wattageEnabled(ctx)) }
+        SwitchRow(stringResource(R.string.tool_battery_wattage),
+            checked = wattage,
+            onChecked = { on -> wattage = on; Settings.setWattageEnabled(ctx, on) })
+        Text(stringResource(R.string.tool_battery_wattage_sub),
+            style = MaterialTheme.typography.bodySmall, color = Dim)
+    }
+    NtCard {
+        NtRow(onClick = onOpenChargePacks) {
             MainLabel(stringResource(R.string.charge_packs_title),
                 stringResource(R.string.charge_pack_link_sub))
             Kicker(">", color = White)
