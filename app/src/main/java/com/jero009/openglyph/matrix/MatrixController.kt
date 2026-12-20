@@ -44,7 +44,10 @@ object MatrixController {
 
     fun log(s: String) {
         Log.i("OpenGlyph", s)
-        lines.add(s)
+        // timestamp prefix (seconds since process start, one decimal): a Diagnostics paste shows
+        // the exact latency chain - event -> push failed -> re-arm -> resumed - without guessing
+        val t = nowMs() / 100.0
+        lines.add("[%8.1fs] %s".format(t, s))
         if (lines.size > 200) lines.removeAt(0)
     }
 
