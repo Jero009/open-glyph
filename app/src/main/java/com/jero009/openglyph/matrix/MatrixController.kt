@@ -97,7 +97,8 @@ object MatrixController {
         })
     }
 
-    fun showToy(f: Frame) {
+    fun showToy(frame: Frame) {
+        val f = applyDisplayGamma(frame)
         fun payload() {
             runCatching { gmm?.setMatrixFrame(f) }
                 .onSuccess { log("toy setMatrixFrame ok") }
@@ -143,7 +144,8 @@ object MatrixController {
      * again. The dedupe cache is only valid while the app session is still armed with exactly
      * the recorded frame on the slot - closeApp, session rebuilds and disconnects invalidate it.
      */
-    fun showApp(f: Frame) {
+    fun showApp(frame: Frame) {
+        val f = applyDisplayGamma(frame)
         live.value = f
         lastAppPushAt = nowMs()   // kept truthful even when the write is deduped: the app IS drawing
         if (!pushDedupe.shouldPush(f)) return

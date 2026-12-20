@@ -68,4 +68,12 @@ class MatrixTest {
         })
     }
 
+    @Test fun applyDisplayGamma_spreadsMidTones_andKeepsFullAndZero() {
+        val f = Frame(4); f[0] = 0; f[1] = 100; f[2] = 200; f[3] = 255
+        val g = applyDisplayGamma(f)
+        assertEquals(0, g[0])
+        assertEquals(255, g[3])
+        assertTrue(g[2] > g[1])                       // 200 stays clearly above 100
+        assertTrue(g[1] < 100)                        // mid-tones drop well below their authored value
+    }
 }

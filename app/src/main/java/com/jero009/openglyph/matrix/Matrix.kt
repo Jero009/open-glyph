@@ -1,6 +1,7 @@
 package com.jero009.openglyph.matrix
 
 import kotlin.math.sqrt
+import kotlin.math.roundToInt
 
 /** One Glyph Matrix frame: n*n brightness values, row-major from the top-left corner. 0 = off, 255 = full (Nothing's demo format). */
 typealias Frame = IntArray
@@ -71,3 +72,18 @@ fun gradient(n: Int): Frame = Grid(n).apply {
 
 /** One dot moving along the middle row: the fps test animation. */
 fun bounce(n: Int, t: Int): Frame = Grid(n).apply { set(t % n, n / 2) }.frame()
+
+/** The Glyph panel compresses brightness: authored values 100-255 all render nearly as bright,
+ *  so shading is invisible and full dots do not stand out (Jernej, 2.6.8: "255 and 100 are too
+ *  similar on the actual glyph"). This display gamma spreads the mid-tones back apart to match
+ *  the in-app preview: 255 stays 255, 100 lands ~60, 50 lands ~16. Applied to every frame at
+ *  push (see MatrixController). */
+const val DISPLAY_GAMMA = 2.2
+
+/** Pure (JVM tested): the display gamma curve, v -> 255 * (v/255)^DISPLAY_GAMMA. */
+fun applyDisplayGamma(frame: Frame): Frame = Frame(frame.size) { i ->
+    val v = frame[i]
+    if (v <= 0) v
+    else if (v >= WHITE) WHITE
+    else (255.0 * Math.pow(v / 255.0, DISPLAY_GAMMA)).roundToInt().coerceIn(0, WHITE)
+}
