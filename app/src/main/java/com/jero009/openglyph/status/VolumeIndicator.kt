@@ -64,24 +64,26 @@ object VolumeIndicator {
                 val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)   // JVM-reachable: unmocked SystemClock throws
                 if (classicDuplicateDropped(extended, now, MatrixController.lastExtendedAtMs)) return
                 if (extended) MatrixController.lastExtendedAtMs = now
-                // 2.6.7: the /16 slider-unit twin (value <= max, e.g. 13/16 for real volume 130) is
-                // always followed by its x10 event (130/16) carrying the real bucket - displaying the
-                // twin flashes the WRONG nearest-bucket glyph (13 -> 10) for a split second, which
-                // reads as skipped/janky steps. The twin is DEFERRED 150 ms: if the x10 twin arrives
-                // in that window (it always does on a press) it does the display; a lone x1 (volume 0
-                // from the slider) still shows, just 150 ms late.
-                if (!extended && max == 16) {
-                    MatrixController.log("volume $value/$max x1 deferred (+${now - lastEventMs}ms)")
+                // 2.6.7/2.6.9: EVERY non-x10 event (the /15 classic scale like 7/15 AND the /16
+                // slider-unit twins like 13/16) maps to a WRONG bucket (7/15 -> 0, 13/16 -> 10) and
+                // is always followed within ~100 ms by the authoritative x10 event (70/16, 130/16).
+                // Displaying them flashes a wrong glyph for a split second - the "skipped steps"
+                // jank. All non-x10 events are therefore DEFERRED 150 ms: if the x10 event arrives
+                // in that window (it always does on a press) it does the display; a lone non-x10
+                // state (volume 0) still shows, just 150 ms late.
+                if (!extended) {
+                    MatrixController.log("volume $value/$max pre-x10 deferred (+${now - lastEventMs}ms)")
                     lastEventMs = now
                     pendingX1?.let { handler.removeCallbacks(it) }
                     val scheduledAt = now
                     val eventValue = value
+                    val eventMax = max
                     val display = Runnable {
                         pendingX1 = null
                         if (MatrixController.lastExtendedAtMs > scheduledAt) return@Runnable   // x10 twin handled it
-                        val b = volumeBucket(eventValue, max)
-                        MatrixController.log("volume $eventValue/$max -> bucket $b style=$raw (x1 late)")
-                        show(context, raw, custom, b, eventValue, max)
+                        val b = volumeBucket(eventValue, eventMax)
+                        MatrixController.log("volume $eventValue/$eventMax -> bucket $b style=$raw (deferred)")
+                        show(context, raw, custom, b, eventValue, eventMax)
                     }
                     pendingX1 = display
                     handler.postDelayed(display, 150)
