@@ -71,6 +71,8 @@ object Designs {
         Design("firework", R.string.design_firework, R.string.design_firework_s, DesignKind.SEASONAL, frames = 6) { n, t, _ -> firework(n, t) },
         Design("candy", R.string.design_candy, R.string.design_candy_s, DesignKind.SEASONAL) { n, _, _ -> candy(n) },
         Design("bell", R.string.design_bell, R.string.design_bell_s, DesignKind.SEASONAL, frames = 2) { n, t, _ -> bell(n, t) },
+        Design("gammaramp", R.string.design_gammaramp, R.string.design_gammaramp_s, DesignKind.AMBIENT,
+            frames = 11, frameDurMs = 300) { n, t, _ -> gammaRamp(n, t) },
     )
 
     fun byId(id: String): Design? = all.firstOrNull { it.id == id }
@@ -91,6 +93,17 @@ object Designs {
 }
 
 private fun frame(n: Int, draw: Grid.() -> Unit): Frame = Grid(n).apply(draw).frame()
+
+// ---- Gamma ramp (2.6.10 test design): the whole round window at ONE brightness, stepping
+// 255 -> 0 over 11 frames - lets the actual panel be judged against the app preview: every
+// step should be VISIBLE as a distinct brightness on the matrix the way it is on screen.
+private fun gammaRamp(n: Int, tick: Int): Frame {
+    val idx = frameIndex(tick, 11)
+    val level = 255 - idx * 26   // 255, 229, 203, ... 0 (11 steps, ~equal gaps)
+    return frame(n) {
+        if (level > 0) for (y in 0 until n) for (x in 0 until n) set(x, y, level)
+    }
+}
 
 // ---- Clocks ----
 
