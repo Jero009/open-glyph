@@ -18,11 +18,14 @@ object ShizukuTool {
     data class State(val binderAlive: Boolean = false, val permitted: Boolean = false)
 
     private var userService: IGlyphUserService? = null
+    private var pkg = ""
 
-    fun init(pkg: String) {
+    /** Registers listeners. Call once from MainActivity.onCreate. Works with any Shizuku-API
+     *  compatible server (Shizuku, Shevery, ...). */
+    fun init(packageName: String) {
+        pkg = packageName
         Shizuku.addBinderReceivedListenerSticky {
-            state.value = state.value.copy(binderAlive = true,
-                permitted = permittedOrDefault())
+            state.value = State(binderAlive = true, permitted = permittedOrDefault())
         }
         Shizuku.addBinderDeadListener {
             state.value = State(binderAlive = false, permitted = false)
