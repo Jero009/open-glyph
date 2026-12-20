@@ -134,6 +134,8 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
             }
         }
 
+        ShizukuCard()
+
         SectionHeader(stringResource(R.string.settings_backup))
         NtCard {
             val importBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

@@ -41,7 +41,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,10 +48,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.jero009.openglyph.matrix.MatrixController
-import com.jero009.openglyph.shizuku.ShizukuTool
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.sp
 import com.jero009.openglyph.R
 import com.jero009.openglyph.data.Settings
@@ -254,70 +249,6 @@ private fun BatteryControls(ctx: Context, onOpenChargePacks: () -> Unit) {
             Kicker(">", color = White)
         }
     }
-    ShizukuCard()
-}
-
-/** Shizuku card: status + permission + a glyph-settings dump into Diagnostics. Nothing's
- *  Charging meter keeps re-enabling itself; the dump (COPY LOG) carries its setting key back
- *  for the kill switch. */
-@Composable
-private fun ShizukuCard() {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val st by ShizukuTool.state
-    var dumpOpen by remember { mutableStateOf(false) }
-    var dumpText by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    NtCard {
-        Kicker(stringResource(R.string.shizuku_kicker), color = White)
-        val status = when {
-            !st.binderAlive -> stringResource(R.string.shizuku_not_running)
-            !st.permitted -> stringResource(R.string.shizuku_needs_permission)
-            else -> stringResource(R.string.shizuku_ready)
-        }
-        Text(status, style = MaterialTheme.typography.bodySmall, color = Dim)
-        if (st.binderAlive && !st.permitted) {
-            GhostButton(stringResource(R.string.shizuku_grant), { ShizukuTool.requestPermission() },
-                Modifier.fillMaxWidth())
-        }
-        if (st.permitted) {
-            GhostButton(stringResource(R.string.shizuku_dump), {
-                busy = true
-                scope.launch(Dispatchers.IO) {
-                    val dump = ShizukuTool.ensureServiceAndRun(ctx.packageName) { ShizukuTool.settingsDump() }
-                    val filtered = ShizukuTool.filterGlyphSettings(dump.orEmpty())
-                    dumpText = if (filtered.isEmpty()) ctx.getString(R.string.shizuku_dump_empty)
-                    else filtered.joinToString("\n")
-                    MatrixController.log("shizuku dump: ${filtered.size} glyph-related lines")
-                    busy = false
-                    dumpOpen = true
-                }
-            }, Modifier.fillMaxWidth(), enabled = !busy)
-        } else {
-            Text(stringResource(R.string.shizuku_hint),
-                style = MaterialTheme.typography.bodySmall, color = Dim)
-        }
-    }
-    if (dumpOpen) AlertDialog(
-        onDismissRequest = { dumpOpen = false },
-        title = { Text(stringResource(R.string.shizuku_dump_title), color = White) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(dumpText, style = MaterialTheme.typography.bodySmall, color = White)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("glyph settings", dumpText))
-                dumpOpen = false
-            }) { Text(stringResource(R.string.shizuku_copy).uppercase(), color = White) }
-        },
-        dismissButton = {
-            TextButton(onClick = { dumpOpen = false }) { Text(stringResource(R.string.settings_cancel).uppercase(), color = Dim) }
-        },
-        containerColor = Surface,
-    )
 }
 
 @Composable
