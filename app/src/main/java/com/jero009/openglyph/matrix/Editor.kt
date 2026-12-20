@@ -40,3 +40,12 @@ fun inverted(f: Frame): Frame {
         else if ((f.getOrNull(i) ?: 0) > 0) 0 else WHITE
     }
 }
+
+/** Pure (JVM tested): scale EVERY frame so the BRIGHTEST dot across all of them hits 255 -
+ *  shading ratios survive, so a glyph painted at a low editor brush brightness becomes full
+ *  without redrawing. Already-full glyphs and empty frames pass through untouched. */
+fun normalizeToFull(frames: List<Frame>): List<Frame> {
+    val max = frames.maxOfOrNull { f -> f.maxOfOrNull { it and 0xFF } ?: 0 } ?: 0
+    if (max >= WHITE || max <= 0) return frames
+    return frames.map { f -> Frame(f.size) { i -> val v = f[i]; if (v <= 0) v else (v * WHITE / max).coerceAtMost(WHITE) } }
+}

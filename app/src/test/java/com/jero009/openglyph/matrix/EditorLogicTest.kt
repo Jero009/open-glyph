@@ -1,5 +1,6 @@
 package com.jero009.openglyph.matrix
 
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -89,5 +90,18 @@ class EditorLogicTest {
             append("P3\n$n $n\n255\n")
             f.forEach { v -> val g = v and 0xFF; append("$g $g $g\n") }
         })
+    }
+    @Test fun normalizeToFull_liftsTheBrightestDotTo255_andKeepsRatios() {
+        val dim = Frame(169)
+        dim[66] = 100
+        dim[68] = 50
+        val out = normalizeToFull(listOf(dim))
+        assertEquals(255, out[0][66])
+        assertEquals(127, out[0][68])   // 50 * 255/100 keeps its ratio to the brightest dot
+        assertEquals(0, out[0][0])
+        // already-full and empty inputs pass through untouched
+        val full = Frame(169) { if (it == 84) 255 else 0 }
+        assertSame(full, normalizeToFull(listOf(full))[0])
+        assertTrue(normalizeToFull(emptyList()).isEmpty())
     }
 }

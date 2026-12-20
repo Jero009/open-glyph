@@ -145,7 +145,8 @@
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="settings_brightness">Brightness</string>
+    <string name="settings_brightness">Brush brightness</string>
+    <string name="editor_normalize_full">Normalize to full brightness</string>
     <string name="settings_aod_glyph">Always-on glyph</string>
     <string name="settings_volume">Volume indicator</string>
     <string name="settings_pomodoro">Pomodoro</string>

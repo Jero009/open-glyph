@@ -68,6 +68,7 @@ import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.cleared
 import com.jero009.openglyph.matrix.inCircle
 import com.jero009.openglyph.matrix.inverted
+import com.jero009.openglyph.matrix.normalizeToFull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -234,6 +235,10 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
         NtCard {
             SliderRow(stringResource(R.string.settings_brightness), brightness.toFloat(), 0f..255f,
                 valueText = brightness.toString(), steps = 254) { brightness = it.roundToInt() }
+            // 2.6.2: glyphs painted at a low brush value stay dim forever - one tap lifts the
+            // brightest dot of every frame to 255 (shading ratios preserved)
+            GhostButton(stringResource(R.string.editor_normalize_full), { push(EditorDoc(normalizeToFull(doc.frames), doc.current)) },
+                Modifier.fillMaxWidth())
         }
 
         if (stepBucket == null)
