@@ -82,18 +82,23 @@ object ShizukuTool {
      *  wiggle-while-face-down-charging animation that Nothing OS keeps re-enabling. */
     const val CHARGING_METER_KEY = "flip_to_glyph_charging_meter_enabled"
 
-    /** Keys of every SYSTEM charging animation our app replaces (all =1 in the full dump before
-     *  pinning): the wiggle meter, wired/wireless plug-in LED effects, nt_first_charging, and the
-     *  flip-face-down glyph effect. NEVER pin led_effect_enable - that is the GLYPH MASTER
-     *  switch: setting it to 0 disables the entire Glyph Interface system-side (alpha17 lesson).
-     *  NOTE: led_effect_gestures_flip_essential_notification_enable is deliberately NOT pinned -
-     *  Essential Island uses that flip path. */
+    /** Keys of every SYSTEM charging animation our app replaces. NEVER includes led_effect_enable
+     *  - that is the GLYPH MASTER switch (alpha17 lesson). */
     val PINNED_KEYS = listOf(
         CHARGING_METER_KEY,
         "led_effect_charging_enable",
         "led_effect_wlr_charging_enable",
         "led_effect_gestures_flip_ebable",
         "nt_first_charging")
+
+    /** The glyph master key. NEVER write 0 to it - 0 disables the entire Glyph Interface. */
+    const val GLYPH_MASTER_KEY = "led_effect_enable"
+
+    /** The glyph master switch, as its own shell segment. EVERY command this object runs asserts
+     *  master=1: the pin never touches it, and both the switch-on and the restore paths re-assert
+     *  it, so a master left at 0 by the old alpha17 build heals on the first toggle (v2.6.0-alpha19). */
+    private const val MASTER_ON =
+        "settings put secure $GLYPH_MASTER_KEY 1; settings put global $GLYPH_MASTER_KEY 1; settings put system $GLYPH_MASTER_KEY 1"
 
     /** Shared shell loop: for each key, pin it to [value] in ALL three namespaces - an
      *  unconditional write creates keys Nothing only keeps as in-code defaults (an existence
@@ -103,11 +108,12 @@ object ShizukuTool {
             "settings put secure $key $value; settings put global $key $value; settings put system $key $value"
         })
 
-    /** Pins ALL system charging animations off (meter + plug-in + wireless LED effects). */
-    fun pinChargingAnimationsOff(): String? = pinKeysTo(0)
+    /** Pins ALL system charging animations off (meter + plug-in + wireless LED effects) and
+     *  always re-asserts glyph master=1 (self-heals a master left at 0 by older builds). */
+    fun pinChargingAnimationsOff(): String? = runShell(pinKeysTo(0) + "; " + MASTER_ON)
 
-    /** Full undo of [pinChargingAnimationsOff] - every key back to enabled. */
-    fun restoreChargingAnimations(): String? = pinKeysTo(1)
+    /** Full undo of [pinChargingAnimationsOff] - every key back to enabled AND master re-asserted. */
+    fun restoreChargingAnimations(): String? = runShell(pinKeysTo(1) + "; " + MASTER_ON)
 
     /** Pure (JVM tested): settings-dump lines that could hold the glyph feature toggles. Broad:
      *  the plug-in bolt key did not match the first filter (no "charging" in its name). */
