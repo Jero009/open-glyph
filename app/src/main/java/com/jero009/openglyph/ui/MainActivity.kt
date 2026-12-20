@@ -39,6 +39,9 @@ sealed class Screen {
     /** The volume pack manager (v2.1): pack chips + the active pack's step icons. */
     data object Packs : Screen()
 
+    /** The charging pack manager (v2.6): pack chips + per-percent glyph references. */
+    data object ChargePacks : Screen()
+
     /** The v2.1 home pages behind the section cards. */
     data object Tools : Screen()
     data object Toys : Screen()
@@ -74,6 +77,7 @@ private fun screenKey(s: Screen): String = when (s) {
     Screen.Settings -> "settings"
     Screen.Onboarding -> "onboarding"
     Screen.Packs -> "packs"
+    Screen.ChargePacks -> "chargepacks"
     Screen.Tools -> "tools"
     Screen.Toys -> "toys"
     is Screen.DesignDetail -> "design:" + s.id
@@ -92,6 +96,7 @@ private fun screenFor(key: String): Screen = when {
     key == "settings" -> Screen.Settings
     key == "onboarding" -> Screen.Onboarding
     key == "packs" -> Screen.Packs
+    key == "chargepacks" -> Screen.ChargePacks
     key == "tools" -> Screen.Tools
     key == "toys" -> Screen.Toys
     key == "create" -> Screen.Gallery   // pre-v2.2 stacks: the CREATE entry now lives on the AOD page
@@ -137,6 +142,7 @@ fun AppRoot() {
             onOpenDesign = { stack.add(Screen.DesignDetail(it)) },
             onOpenTool = { stack.add(Screen.ToolDetail(it)) },
             onOpenEditor = { stack.add(Screen.Editor(it.takeIf { id -> id != "new" })) },
+            onOpenChargePacks = { stack.add(Screen.ChargePacks) },
         )
         is Screen.Onboarding -> OnboardingScreen(onDone = {
             Settings.setOnboardingDone(ctx)
@@ -167,6 +173,9 @@ fun AppRoot() {
         )
         is Screen.Packs -> PackManagerScreen(
             onOpenEditor = { stack.add(editorScreenFor(it)) },
+            onBack = { stack.removeAt(stack.lastIndex) },
+        )
+        is Screen.ChargePacks -> ChargePackScreen(
             onBack = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.Tools -> ToolsScreen(
