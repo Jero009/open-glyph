@@ -28,35 +28,46 @@ object VolumeIndicator {
     private var lastEventMs = 0L     // diagnostics: ms gap between consecutive volume events
     private var lastExtendedBucket = Int.MIN_VALUE   // bucket of the last authoritative x10 event
     private val handler = Handler(Looper.getMainLooper())
-    private var pendingDisplay: Runnable? = null
-    private var lastDisplayMs = 0L
+    private val pendingBuckets = ArrayDeque<Int>()   // buckets waiting for display, oldest first
+    private var pumpScheduled = false
+    private var lastCtx: Context? = null
+    private var lastRaw = ""
+    private var lastCustom: Frame? = null
+    private var lastValue = 0
+    private var lastMax = 0
 
-    /** Min gap between matrix writes while volume events stream (press-and-hold emits one every
-     *  ~10-40 ms; a binder write per event queues a backlog and the display falls behind). */
-    private val DISPLAY_MIN_INTERVAL = 100L
+    /** Dwell per glyph while walking the pending queue: writes spaced wider than the panel's
+     *  tear threshold, so no frame rips mid-update ("intrusion" of the previous glyph). */
+    private val VOLUME_DWELL_MS = 120L
+    private val QUEUE_CAP = 4
 
-    /** Displays the volume indicator for [bucket] - throttled during event streams (holds), with
-     *  the LATEST volume always winning; single presses pass through instantly. */
-    private fun show(context: Context, raw: String, custom: Frame?, bucket: Int, value: Int, max: Int) {
-        val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
-        val since = now - lastDisplayMs
-        if (since < DISPLAY_MIN_INTERVAL) {
-            pendingDisplay?.let { handler.removeCallbacks(it) }
-            val display = Runnable {
-                pendingDisplay = null
-                lastDisplayMs = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
-                displayNow(context, raw, custom, bucket, value, max)
-            }
-            pendingDisplay = display
-            handler.postDelayed(display, DISPLAY_MIN_INTERVAL - since)
-            return
+    /** Queues a mapped bucket for display. The pump walks the queue at [VOLUME_DWELL_MS] per
+     *  glyph: every bucket shows, writes never land close enough to tear a frame, and the queue
+     *  cap keeps the walk at most a few hundred ms behind the finger. */
+    private fun enqueue(bucket: Int, context: Context, raw: String, custom: Frame?, value: Int, max: Int) {
+        lastCtx = context; lastRaw = raw; lastCustom = custom; lastValue = value; lastMax = max
+        if (pendingBuckets.lastOrNull() == bucket) return
+        if (pendingBuckets.size >= QUEUE_CAP) pendingBuckets.removeFirst()
+        val wasEmpty = pendingBuckets.isEmpty()
+        pendingBuckets.addLast(bucket)
+        if (!pumpScheduled) {
+            pumpScheduled = true
+            if (wasEmpty) handler.post(pump) else handler.postDelayed(pump, VOLUME_DWELL_MS)
         }
-        lastDisplayMs = now
-        displayNow(context, raw, custom, bucket, value, max)
+    }
+
+    private val pump = object : Runnable {
+        override fun run() {
+            val b = pendingBuckets.removeFirstOrNull()
+            val ctx = lastCtx
+            if (b == null || ctx == null) { pumpScheduled = false; return }
+            show(ctx, lastRaw, lastCustom, b, lastValue, lastMax)
+            if (pendingBuckets.isNotEmpty()) handler.postDelayed(this, VOLUME_DWELL_MS) else pumpScheduled = false
+        }
     }
 
     /** The single display path for every event kind. */
-    private fun displayNow(context: Context, raw: String, custom: Frame?, bucket: Int, value: Int, max: Int) {
+    private fun show(context: Context, raw: String, custom: Frame?, bucket: Int, value: Int, max: Int) {
         if (raw == STEPS_VOLUME_STYLE) {
             // STEPS: the drawn glyph for the nearest bucket at or below the current volume
             // (falling back upward, then to plain BAR when the pack is empty) + BAR level dots
@@ -119,7 +130,7 @@ object VolumeIndicator {
                     }
                 }
                 MatrixController.log("volume $value/$max -> bucket $bucket style=$raw +${gap}ms")
-                show(context, raw, custom, bucket, value, max)
+                enqueue(bucket, context, raw, custom, value, max)
             }
         }
         receiver = r
@@ -130,6 +141,8 @@ object VolumeIndicator {
     fun stop(ctx: Context) {
         receiver?.let { runCatching { ctx.unregisterReceiver(it) } }
         receiver = null
+        pendingBuckets.clear()
+        pumpScheduled = false
     }
 }
 
