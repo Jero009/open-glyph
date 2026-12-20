@@ -83,11 +83,14 @@ object ShizukuTool {
     const val CHARGING_METER_KEY = "flip_to_glyph_charging_meter_enabled"
 
     /** Keys of every SYSTEM charging animation: the wiggle meter + the wired and wireless
-     *  plug-in LED effects (all =1 in Jernej's dump before pinning). */
+     *  plug-in LED effects (all =1 in Jernej's dump before pinning) + the flip-face-down glyph
+     *  effect (our AOD toy replaces it). NOTE: led_effect_gestures_flip_essential_notification_enable
+     *  is deliberately NOT pinned - Essential Island uses that flip path. */
     val PINNED_KEYS = listOf(
         CHARGING_METER_KEY,
         "led_effect_charging_enable",
-        "led_effect_wlr_charging_enable")
+        "led_effect_wlr_charging_enable",
+        "led_effect_gestures_flip_ebable")
 
     /** Shared shell loop: for each key, pin it to [value] in whatever namespace holds it. */
     private fun pinKeysTo(value: Int): String? = runShell(
