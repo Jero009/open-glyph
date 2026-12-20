@@ -41,6 +41,7 @@ class TriggerService : Service() {
     private var designId = ""         // selected AOD design; a change re-anchors playback and invalidates the push cache
     private var holdsWereActive = false
     private var wasOwned = false
+    private var designWasUp = false   // diagnostics: the loop logs the tick the design comes back
     private val loopEpoch = java.util.concurrent.atomic.AtomicLong()
 
     /** Re-posts the render loop for an immediate tick: at the 1000 ms idle cadence a hold
@@ -77,6 +78,7 @@ class TriggerService : Service() {
                 }
                 val d = Designs.resolve(this@TriggerService, id)
                 if (d != null) {
+                    if (!designWasUp) MatrixController.log("design resumed")   // diagnostics: tools let go, clock is back
                     designUp = true
                     val nowMs = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
                     if (designAnchorMs == 0L) designAnchorMs = nowMs
@@ -94,6 +96,7 @@ class TriggerService : Service() {
             // Adaptive cadence: 100 ms whenever tools (flash/holds), the toy or an animated design
             // can change the matrix frame-by-frame; 1000 ms for a static AOD design - briefly 100 ms
             // after every invalidation so the changed frame is pushed on the very next tick.
+            designWasUp = designUp
             val delay = AdaptiveLoop.tickDelayMs(
                 toolsActive = holds || toolFrame || owned || AppMode.flashBusy(),
                 designUp = designUp,

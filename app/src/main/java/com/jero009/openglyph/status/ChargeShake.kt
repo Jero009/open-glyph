@@ -129,12 +129,16 @@ object ChargeShake {
     }
 
     fun stop(ctx: Context) {
-        if (listener == null && wakeLock == null) return
+        if (listener == null && wakeLock == null && !AppMode.hasHold(HOLD_ID)) return
         listener?.let { runCatching { sensorManager?.unregisterListener(it) } }
         listener = null
         sensorManager = null
         runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
         wakeLock = null
+        // a flash still playing when the cable comes out must not linger: kill the hold and its
+        // scheduled release right here (unplug mid-shake used to leave a dead hold for up to 15 s)
+        handler.removeCallbacks(endPlayback)
+        AppMode.hold(HOLD_ID, null)
         MatrixController.log("charge shake sensor off")
     }
 
