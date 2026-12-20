@@ -73,17 +73,26 @@ fun gradient(n: Int): Frame = Grid(n).apply {
 /** One dot moving along the middle row: the fps test animation. */
 fun bounce(n: Int, t: Int): Frame = Grid(n).apply { set(t % n, n / 2) }.frame()
 
-/** The Glyph panel compresses brightness: authored values 100-255 all render nearly as bright,
- *  so shading is invisible and full dots do not stand out (Jernej, 2.6.8: "255 and 100 are too
- *  similar on the actual glyph"). This display gamma spreads the mid-tones back apart to match
- *  the in-app preview: 255 stays 255, 100 lands ~60, 50 lands ~16. Applied to every frame at
- *  push (see MatrixController). */
+/** Panel facts (Jernej's Gamma Columns photo, 2.6.13): the Glyph panel compresses brightness
+ *  AND has a visibility floor - authored values under ~60 render completely black, and 100-255
+ *  compress together. The display pipeline therefore (1) applies a gamma that spreads mid-tones
+ *  apart, then (2) lifts anything that would land below the visibility floor up to it. Result:
+ *  every non-zero dot is VISIBLE, and shading differences survive on hardware. */
 const val DISPLAY_GAMMA = 2.2
 
-/** Pure (JVM tested): the display gamma curve, v -> 255 * (v/255)^DISPLAY_GAMMA. */
+/** Post-gamma values at or below this render black on the panel - they are lifted to it. */
+const val DISPLAY_FLOOR = 60
+
+/** Pure (JVM tested): display curve v -> gamma spread -> visibility-floor lift.
+ *  255 stays 255; 0 stays off; everything else lands in 60..255. */
 fun applyDisplayGamma(frame: Frame): Frame = Frame(frame.size) { i ->
     val v = frame[i]
-    if (v <= 0) v
-    else if (v >= WHITE) WHITE
-    else (255.0 * Math.pow(v / 255.0, DISPLAY_GAMMA)).roundToInt().coerceIn(0, WHITE)
+    when {
+        v <= 0 -> v
+        v >= WHITE -> WHITE
+        else -> {
+            val g = (255.0 * Math.pow(v / 255.0, DISPLAY_GAMMA)).roundToInt()
+            if (g < DISPLAY_FLOOR) DISPLAY_FLOOR else g
+        }
+    }
 }

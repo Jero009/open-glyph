@@ -106,11 +106,14 @@ private fun gammaRamp(n: Int, tick: Int): Frame {
     }
 }
 
-// 2.6.10: STATIC variant - each of the 13 columns at its own brightness, 255 on the left down
-// to ~0 on the right, all visible SIMULTANEOUSLY (no animation memory needed to judge steps).
+// 2.6.13: STATIC variant - each of the 13 columns at its own brightness, all visible
+// SIMULTANEOUSLY. The authored values are the INVERSE of the display gamma spread over the
+// panel's visible range (255..60), so after applyDisplayGamma every column lands on an evenly
+// spaced VISIBLE step - no columns vanish into the panel's black floor.
+private val GAMMA_COLUMN_LEVELS = intArrayOf(255, 248, 240, 231, 223, 214, 205, 195, 184, 173, 161, 147, 132)
 private fun gammaColumns(n: Int): Frame = frame(n) {
     for (x in 0 until n) {
-        val level = 255 - (x * 255 + n / 2) / (n - 1)   // 255, 234, ... 0 across the columns
+        val level = GAMMA_COLUMN_LEVELS[x.coerceIn(0, GAMMA_COLUMN_LEVELS.size - 1)]
         if (level > 0) for (y in 0 until n) set(x, y, level)
     }
 }

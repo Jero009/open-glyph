@@ -68,12 +68,13 @@ class MatrixTest {
         })
     }
 
-    @Test fun applyDisplayGamma_spreadsMidTones_andKeepsFullAndZero() {
-        val f = Frame(4); f[0] = 0; f[1] = 100; f[2] = 200; f[3] = 255
+    @Test fun applyDisplayGamma_spreadsMidTones_keepsFull_andLiftsTheInvisibleFloor() {
+        val f = Frame(5); f[0] = 0; f[1] = 15; f[2] = 150; f[3] = 200; f[4] = 255
         val g = applyDisplayGamma(f)
-        assertEquals(0, g[0])
-        assertEquals(255, g[3])
-        assertTrue(g[2] > g[1])                       // 200 stays clearly above 100
-        assertTrue(g[1] < 100)                        // mid-tones drop well below their authored value
+        assertEquals(0, g[0])                         // off stays off
+        assertEquals(255, g[4])                       // full stays full
+        assertEquals(60, g[1])                        // 15 would be invisible -> lifted to the floor
+        assertTrue(g[3] > g[2] && g[2] > g[1])        // 149 > 79 > 60: shading preserved, all visible
+        assertTrue(g[2] >= 60 && g[1] >= 60)          // every non-zero dot is at least at the floor
     }
 }
