@@ -3,6 +3,7 @@ package com.jero009.openglyph.status
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.data.CustomGlyph
 import com.jero009.openglyph.matrix.Frame
+import com.jero009.openglyph.ui.chargeBucketLabel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -107,6 +108,15 @@ class ChargeShakeTest {
         assertEquals(1, shakeFrameIndex(g, 200L))
         assertEquals(2, shakeFrameIndex(g, 400L))
         assertEquals(-1, shakeFrameIndex(g, 600L))
+    }
+
+    // ---- row labels: bucket 100 is exactly 100%, not 100-110% ----
+
+    @Test fun bucketLabels_topBucketIsExactly100() {
+        assertEquals("0-9%", chargeBucketLabel(0))
+        assertEquals("40-49%", chargeBucketLabel(40))
+        assertEquals("90-99%", chargeBucketLabel(90))
+        assertEquals("100%", chargeBucketLabel(100))
     }
 
     // ---- storage keys: chargeicon_<pack>_<bucket> ----

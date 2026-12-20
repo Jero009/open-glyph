@@ -72,7 +72,7 @@ fun ChargePackScreen(onBack: () -> Unit) {
                     onReset = { Settings.clearChargeGlyph(ctx, bucket); refresh++ })
             }
             pickerBucket?.let { bucket ->
-                ChargeGlyphPicker(ctx, bucket,
+                ChargeGlyphPicker(ctx,
                     onPick = { Settings.setChargeGlyph(ctx, bucket, it); pickerBucket = null; refresh++ },
                     onClose = { pickerBucket = null })
             }
@@ -164,6 +164,11 @@ fun ChargePackChipsRow(ctx: Context, onChanged: () -> Unit = {}) {
     }
 }
 
+/** Percent-range label for a bucket row: buckets step by 10 and the top bucket is EXACTLY 100%
+ *  (91-99% falls into the 90 bucket, only a full battery hits 100). */
+internal fun chargeBucketLabel(bucket: Int): String =
+    if (bucket >= 100) "100%" else "$bucket-${bucket + 9}%"
+
 /** One percent bucket row: frame-0 preview of the assigned glyph, tap opens the picker, reset clears. */
 @Composable
 fun ChargeGlyphRow(ctx: Context, bucket: Int, refresh: Int, onPick: () -> Unit, onReset: () -> Unit) {
@@ -171,7 +176,7 @@ fun ChargeGlyphRow(ctx: Context, bucket: Int, refresh: Int, onPick: () -> Unit, 
     val glyph = remember(bucket, refresh) { chargeGlyphFor(ctx, bucket) }
     NtRow(onClick = onPick) {
         MatrixView(glyph?.frame, 13, Modifier.size(24.dp))
-        MainLabel("$bucket-${bucket + 10}%",
+        MainLabel(chargeBucketLabel(bucket),
             glyph?.name ?: stringResource(R.string.charge_row_default))
         TextButton(onClick = onReset) {
             Text(stringResource(R.string.tool_icon_reset).uppercase(), color = Dim)
@@ -189,11 +194,11 @@ fun chargeGlyphFor(ctx: Context, bucket: Int): CustomGlyph? {
 
 /** The glyph picker: one row per saved gallery glyph (frame-0 preview), plus a None row. */
 @Composable
-fun ChargeGlyphPicker(ctx: Context, bucket: Int, onPick: (String) -> Unit, onClose: () -> Unit) {
+fun ChargeGlyphPicker(ctx: Context, onPick: (String) -> Unit, onClose: () -> Unit) {
     val customs = remember { Settings.customGlyphs(ctx) }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.charge_picker_title, bucket, bucket + 10), color = White) },
+        title = { Text(stringResource(R.string.charge_picker_title), color = White) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (customs.isEmpty())
