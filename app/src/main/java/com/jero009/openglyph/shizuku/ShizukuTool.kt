@@ -82,10 +82,10 @@ object ShizukuTool {
      *  wiggle-while-face-down-charging animation that Nothing OS keeps re-enabling. */
     const val CHARGING_METER_KEY = "flip_to_glyph_charging_meter_enabled"
 
-    /** Keys of every SYSTEM animation our app replaces (all =1 in the full dump before pinning):
-     *  the wiggle meter, wired/wireless plug-in LED effects, the flip-face-down glyph effect,
-     *  nt_first_charging (plug-in bolt candidate) and led_effect_enable - the GLOBAL master for
-     *  all system-drawn LED effects, the last untried gate for the plug-in bolt.
+    /** Keys of every SYSTEM charging animation our app replaces (all =1 in the full dump before
+     *  pinning): the wiggle meter, wired/wireless plug-in LED effects, nt_first_charging, and the
+     *  flip-face-down glyph effect. NEVER pin led_effect_enable - that is the GLYPH MASTER
+     *  switch: setting it to 0 disables the entire Glyph Interface system-side (alpha17 lesson).
      *  NOTE: led_effect_gestures_flip_essential_notification_enable is deliberately NOT pinned -
      *  Essential Island uses that flip path. */
     val PINNED_KEYS = listOf(
@@ -93,8 +93,7 @@ object ShizukuTool {
         "led_effect_charging_enable",
         "led_effect_wlr_charging_enable",
         "led_effect_gestures_flip_ebable",
-        "nt_first_charging",
-        "led_effect_enable")
+        "nt_first_charging")
 
     /** Shared shell loop: for each key, pin it to [value] in ALL three namespaces - an
      *  unconditional write creates keys Nothing only keeps as in-code defaults (an existence
