@@ -29,10 +29,11 @@ import kotlin.math.sqrt
  *  easily (2.6.1); tune from Diagnostics if the phone disagrees. */
 const val SHAKE_THRESHOLD_MS2 = 25f
 
-/** Pure (JVM tested): the phone is LAYING FLAT - gravity along the device z axis (either face
- *  down or face up on a table). The shake pack only fires from this pose (Jernej, 2.6.1). */
-internal fun isLayingFlat(gx: Float, gy: Float, gz: Float): Boolean =
-    abs(gx) < 4f && abs(gy) < 4f && abs(gz) > 6f
+/** Pure (JVM tested): the phone is FACE DOWN - screen toward the table, glyph toward the sky
+ *  (gravity along -z in Android's device frame). The shake pack only fires from this pose
+ *  (Jernej: face up on the table must NOT fire - 2.6.4). */
+internal fun isFacingDown(gx: Float, gy: Float, gz: Float): Boolean =
+    abs(gx) < 4f && abs(gy) < 4f && gz < -6f
 
 /** Low-pass factor for the smoothed gravity vector the pose gate reads (per sample). */
 internal const val GRAVITY_EMA = 0.15f
@@ -143,7 +144,7 @@ object ChargeShake {
                 sgz += (v[2] - sgz) * GRAVITY_EMA
                 val magnitude = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
                 val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
-                if (isLayingFlat(sgx, sgy, sgz) && shakeDetected(magnitude, lastTriggerMs, now)) {
+                if (isFacingDown(sgx, sgy, sgz) && shakeDetected(magnitude, lastTriggerMs, now)) {
                     lastTriggerMs = now
                     onShake(ctx, now)
                 }

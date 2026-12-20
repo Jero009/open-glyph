@@ -177,13 +177,14 @@ class ChargeShakeTest {
         assertNull(Settings.parseChargeIconKey("stepicon_Default_40"))      // volume domain
         assertNull(Settings.parseChargeIconKey("custom_glyphs"))
     }
-    @Test fun isLayingFlat_faceDownAndFaceUpYes_handNo() {
-        assertTrue(isLayingFlat(0.3f, -0.5f, -9.7f))    // face down on a table
-        assertTrue(isLayingFlat(-1f, 1f, 9.6f))         // face up on a table
-        assertTrue(isLayingFlat(2f, -2f, -7f))          // slightly tilted, still flat
-        assertFalse(isLayingFlat(0f, 0f, 0f))           // standing upright (no gravity on z)
-        assertFalse(isLayingFlat(9.6f, 0f, -0.5f))      // on its side
-        assertFalse(isLayingFlat(0f, 8f, -3f))          // leaning on an edge
+    @Test fun isFacingDown_faceDownOnly() {
+        assertTrue(isFacingDown(0.3f, -0.5f, -9.7f))    // face down on a table
+        assertTrue(isFacingDown(2f, -2f, -7f))          // slightly tilted, still face down
+        assertFalse(isFacingDown(-1f, 1f, 9.6f))        // face UP on a table - must NOT fire (2.6.4)
+        assertFalse(isFacingDown(0f, 0f, 9.8f))         // face up, flat
+        assertFalse(isFacingDown(0f, 0f, 0f))           // standing upright (no gravity on z)
+        assertFalse(isFacingDown(9.6f, 0f, -0.5f))      // on its side
+        assertFalse(isFacingDown(0f, 8f, -3f))          // leaning on an edge
     }
 
     @Test fun chargeIconRefToGlyphId_stripsPrefixOnly() {
