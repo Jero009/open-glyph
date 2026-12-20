@@ -34,6 +34,8 @@
     <string name="design_bell_s">A bell swinging side to side.</string>
     <string name="design_gammaramp">Gamma ramp</string>
     <string name="design_gammaramp_s">Test pattern: the whole glyph steps from full brightness down to off. Judge the panel contrast against the app preview.</string>
+    <string name="design_gammacolumns">Gamma columns</string>
+    <string name="design_gammacolumns_s">Test pattern, static: 13 columns, each a different brightness from full (left) to off (right). Compare all levels side by side.</string>
     <!-- Widget -->
     <string name="design_count">%1$d of %2$d</string>
     <string name="design_prev">Previous design</string>

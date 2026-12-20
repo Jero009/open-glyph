@@ -73,6 +73,7 @@ object Designs {
         Design("bell", R.string.design_bell, R.string.design_bell_s, DesignKind.SEASONAL, frames = 2) { n, t, _ -> bell(n, t) },
         Design("gammaramp", R.string.design_gammaramp, R.string.design_gammaramp_s, DesignKind.AMBIENT,
             frames = 11, frameDurMs = 300) { n, t, _ -> gammaRamp(n, t) },
+        Design("gammacolumns", R.string.design_gammacolumns, R.string.design_gammacolumns_s, DesignKind.AMBIENT) { n, _, _ -> gammaColumns(n) },
     )
 
     fun byId(id: String): Design? = all.firstOrNull { it.id == id }
@@ -102,6 +103,15 @@ private fun gammaRamp(n: Int, tick: Int): Frame {
     val level = 255 - idx * 26   // 255, 229, 203, ... 0 (11 steps, ~equal gaps)
     return frame(n) {
         if (level > 0) for (y in 0 until n) for (x in 0 until n) set(x, y, level)
+    }
+}
+
+// 2.6.10: STATIC variant - each of the 13 columns at its own brightness, 255 on the left down
+// to ~0 on the right, all visible SIMULTANEOUSLY (no animation memory needed to judge steps).
+private fun gammaColumns(n: Int): Frame = frame(n) {
+    for (x in 0 until n) {
+        val level = 255 - (x * 255 + n / 2) / (n - 1)   // 255, 234, ... 0 across the columns
+        if (level > 0) for (y in 0 until n) set(x, y, level)
     }
 }
 
