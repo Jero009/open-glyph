@@ -20,8 +20,8 @@ android {
         applicationId = "com.jero009.openglyph"
         minSdk = 34
         targetSdk = 36
-        versionCode = 72
-        versionName = "2.6.0-alpha16"
+        versionCode = 73
+        versionName = "2.6.0-alpha17"
     }
     signingConfigs {
         create("release") {
