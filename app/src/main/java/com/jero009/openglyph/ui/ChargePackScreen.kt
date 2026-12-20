@@ -42,11 +42,12 @@ import com.jero009.openglyph.data.CustomGlyph
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.data.Settings.VolumePack
 
-/** The CHARGING PACK page (v2.6): pack chips + one row per battery percent bucket (0..100 step 10)
- *  of the active pack. A row assigns a saved gallery glyph (multi-frame animations welcome); an
- *  empty row falls back to the plain percent number when the phone is shaken while charging. */
+/** The CHARGING PACKS page (v2.6): pack chips + one row per battery percent bucket (0..100 step 10)
+ *  of the active pack. A row opens the EDITOR prefilled from the nearest assigned bucket (volume
+ *  step icons flow); PICK assigns an existing gallery glyph; an empty row falls back to the plain
+ *  percent number when the phone is shaken while charging. */
 @Composable
-fun ChargePackScreen(onBack: () -> Unit) {
+fun ChargePackScreen(onOpenChargeEditor: (Int) -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().background(Black).verticalScroll(rememberScrollState()).padding(20.dp),
@@ -68,6 +69,7 @@ fun ChargePackScreen(onBack: () -> Unit) {
             var pickerBucket by remember { mutableStateOf<Int?>(null) }
             (0..100 step 10).forEach { bucket ->
                 ChargeGlyphRow(ctx, bucket, refresh,
+                    onOpenEditor = { onOpenChargeEditor(bucket) },
                     onPick = { pickerBucket = bucket },
                     onReset = { Settings.clearChargeGlyph(ctx, bucket); refresh++ })
             }
@@ -169,15 +171,21 @@ fun ChargePackChipsRow(ctx: Context, onChanged: () -> Unit = {}) {
 internal fun chargeBucketLabel(bucket: Int): String =
     if (bucket >= 100) "100%" else "$bucket-${bucket + 9}%"
 
-/** One percent bucket row: frame-0 preview of the assigned glyph, tap opens the picker, reset clears. */
+/** One percent bucket row: frame-0 preview of the assigned glyph. Tap opens the EDITOR (template
+ *  from the nearest assigned bucket, like the volume step icons); PICK selects an existing gallery
+ *  glyph instead; reset clears. */
 @Composable
-fun ChargeGlyphRow(ctx: Context, bucket: Int, refresh: Int, onPick: () -> Unit, onReset: () -> Unit) {
+fun ChargeGlyphRow(ctx: Context, bucket: Int, refresh: Int, onOpenEditor: () -> Unit,
+                   onPick: () -> Unit, onReset: () -> Unit) {
     // the assigned glyph (or null for an empty slot) - re-read when the pack or picker changes
     val glyph = remember(bucket, refresh) { chargeGlyphFor(ctx, bucket) }
-    NtRow(onClick = onPick) {
+    NtRow(onClick = onOpenEditor) {
         MatrixView(glyph?.frame, 13, Modifier.size(24.dp))
         MainLabel(chargeBucketLabel(bucket),
             glyph?.name ?: stringResource(R.string.charge_row_default))
+        TextButton(onClick = onPick) {
+            Text(stringResource(R.string.charge_row_pick).uppercase(), color = Dim)
+        }
         TextButton(onClick = onReset) {
             Text(stringResource(R.string.tool_icon_reset).uppercase(), color = Dim)
         }

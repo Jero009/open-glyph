@@ -93,13 +93,19 @@ private fun copySource(ctx: android.content.Context, id: String): Design? =
  *  With [copyFromDesignId] (COPY & EDIT on a design detail, v2.3.5) the document prefills from the
  *  design's frames (clocks as 3 spread snapshots) and the name defaults to "<original> copy". */
 @Composable
-fun EditorScreen(glyphId: String?, stepBucket: Int? = null, copyFromDesignId: String? = null, onBack: () -> Unit) {
+fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? = null,
+                 copyFromDesignId: String? = null, onBack: () -> Unit) {
     val ctx = LocalContext.current
-    val prefill = remember(glyphId, stepBucket, copyFromDesignId) {
+    val prefill = remember(glyphId, stepBucket, chargeBucket, copyFromDesignId) {
         when {
             // step buckets: your saved drawing, or the nearest drawn step as a template to extend
             stepBucket != null -> (Settings.stepIcon(ctx, stepBucket) ?: Settings.stepTemplate(ctx, stepBucket))?.let {
                 com.jero009.openglyph.data.CustomGlyph("", "", listOf(it))
+            }
+            // charge buckets: your saved glyph (with its frame timings), or the nearest assigned
+            // bucket's glyph as the template - multi-frame animations carry over (v2.6)
+            chargeBucket != null -> Settings.chargeTemplate(ctx, chargeBucket)?.let {
+                com.jero009.openglyph.data.CustomGlyph("", "", it.frames, it.frameDurMs, it.frameDurMsList)
             }
             // copy & edit: the design's frames as a plain editable document (original untouched)
             copyFromDesignId != null -> copySource(ctx, copyFromDesignId)?.let { d ->
@@ -110,11 +116,11 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, copyFromDesignId: St
             else -> glyphId?.let { id -> Settings.customGlyphs(ctx).firstOrNull { it.id == id } }
         }
     }
-    var doc by remember(glyphId, copyFromDesignId) {
+    var doc by remember(glyphId, chargeBucket, copyFromDesignId) {
         mutableStateOf(EditorDoc(prefill?.frames?.map { it.copyOf() } ?: listOf(cleared()), 0))
     }
-    var durMs by remember(glyphId, copyFromDesignId) { mutableIntStateOf(prefill?.frameDurMs ?: 200) }
-    var durList by remember(glyphId, copyFromDesignId) { mutableStateOf<List<Int>?>(null) }
+    var durMs by remember(glyphId, chargeBucket, copyFromDesignId) { mutableIntStateOf(prefill?.frameDurMs ?: 200) }
+    var durList by remember(glyphId, chargeBucket, copyFromDesignId) { mutableStateOf(prefill?.frameDurMsList) }
     var tool by remember { mutableStateOf(EditorTool.BRUSH) }
     var brightness by remember { mutableIntStateOf(255) }
     var undo by remember(glyphId, stepBucket, copyFromDesignId) { mutableStateOf(emptyList<EditorDoc>()) }
@@ -123,7 +129,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, copyFromDesignId: St
     var playing by remember { mutableStateOf(false) }
     var saveOpen by remember { mutableStateOf(false) }
     var savedForExport by remember { mutableStateOf<String?>(null) }
-    var name by remember(glyphId, stepBucket, copyFromDesignId) { mutableStateOf(prefill?.name ?: "") }
+    var name by remember(glyphId, stepBucket, chargeBucket, copyFromDesignId) { mutableStateOf(prefill?.name ?: "") }
     var gifError by remember { mutableStateOf<GifImport.Result?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -187,6 +193,12 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, copyFromDesignId: St
 
     fun save() {
         if (stepBucket != null) Settings.setStepIcon(ctx, stepBucket, doc.frame)
+        else if (chargeBucket != null) {
+            // charging pack: the glyph lands in the gallery (name + timings) AND the bucket slot
+            val saved = name.trim().ifEmpty { "glyph" }
+            Settings.addCustomGlyph(ctx, saved, doc.frames, durMs, durList?.takeIf { it.size == doc.frames.size })
+            Settings.setChargeGlyph(ctx, chargeBucket, "custom:" + Settings.sanitizeGlyphName(saved))
+        }
         else Settings.addCustomGlyph(ctx, name.trim().ifEmpty { "glyph" }, doc.frames, durMs, durList?.takeIf { it.size == doc.frames.size })
         Toast.makeText(ctx, R.string.ui_saved, Toast.LENGTH_SHORT).show()
         onBack()
@@ -296,6 +308,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, copyFromDesignId: St
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 MatrixView(doc.frame, 13, Modifier.height(80.dp).fillMaxWidth())
                 if (stepBucket != null) Kicker(stringResource(R.string.editor_save_step, stepBucket))
+                else if (chargeBucket != null) Kicker(stringResource(R.string.editor_save_charge, chargeBucketLabel(chargeBucket)))
                 else if (doc.frames.size > 1) Kicker("${doc.frames.size} × $durMs MS")
                 if (stepBucket == null) OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true,
                     placeholder = { Text(stringResource(R.string.settings_name_hint), color = Dim) },
@@ -305,7 +318,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, copyFromDesignId: St
             }
         },
         confirmButton = {
-            if (stepBucket != null) {
+            if (stepBucket != null || chargeBucket != null) {
                 TextButton(onClick = { saveOpen = false; save() }) {
                     Text(stringResource(R.string.settings_save).uppercase(), color = White)
                 }

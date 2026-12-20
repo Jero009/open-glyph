@@ -36,6 +36,10 @@ sealed class Screen {
     /** The matrix editor saving into the volume step icon pack for one bucket (v2.0.2). */
     data class EditorStep(val bucket: Int) : Screen()
 
+    /** The matrix editor saving a NEW glyph into the charging pack for one percent bucket (v2.6),
+     *  prefilled from the nearest assigned bucket (volume EditorStep flow, animations allowed). */
+    data class EditorCharge(val bucket: Int) : Screen()
+
     /** The volume pack manager (v2.1): pack chips + the active pack's step icons. */
     data object Packs : Screen()
 
@@ -88,6 +92,7 @@ private fun screenKey(s: Screen): String = when (s) {
         else -> "editor:" + (s.glyphId ?: "new")
     }
     is Screen.EditorStep -> "editor:step:" + s.bucket
+    is Screen.EditorCharge -> "editor:charge:" + s.bucket
 }
 
 private fun screenFor(key: String): Screen = when {
@@ -103,6 +108,7 @@ private fun screenFor(key: String): Screen = when {
     key.startsWith("design:") -> Screen.DesignDetail(key.removePrefix("design:"))
     key.startsWith("tool:") -> Screen.ToolDetail(key.removePrefix("tool:"))
     key.startsWith("editor:step:") -> Screen.EditorStep(key.removePrefix("editor:step:").toIntOrNull() ?: 0)
+    key.startsWith("editor:charge:") -> Screen.EditorCharge(key.removePrefix("editor:charge:").toIntOrNull() ?: 0)
     key.startsWith("editor:copy:") -> Screen.Editor(null, key.removePrefix("editor:copy:"))
     key.startsWith("editor:") -> Screen.Editor(key.removePrefix("editor:").takeIf { it != "new" })
     else -> Screen.Game(key.removePrefix("game:"))
@@ -171,11 +177,17 @@ fun AppRoot() {
             stepBucket = s.bucket,
             onBack = { stack.removeAt(stack.lastIndex) },
         )
+        is Screen.EditorCharge -> EditorScreen(
+            glyphId = null,
+            chargeBucket = s.bucket,
+            onBack = { stack.removeAt(stack.lastIndex) },
+        )
         is Screen.Packs -> PackManagerScreen(
             onOpenEditor = { stack.add(editorScreenFor(it)) },
             onBack = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.ChargePacks -> ChargePackScreen(
+            onOpenChargeEditor = { stack.add(Screen.EditorCharge(it)) },
             onBack = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.Tools -> ToolsScreen(

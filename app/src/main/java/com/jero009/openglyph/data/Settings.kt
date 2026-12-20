@@ -374,6 +374,14 @@ object Settings {
         p(ctx).edit().putString(packChargeIconKey(chargeActivePackId(ctx), bucket), glyphId).apply()
     }
 
+    /** The saved glyph of the nearest bucket at or below [bucket] (then nearest above) - the
+     *  charging editor's template prefill, mirroring [stepTemplate]. Null when the pack is empty. */
+    fun chargeTemplate(ctx: Context, bucket: Int): CustomGlyph? {
+        val drawn = (0..100 step 10).filter { chargeGlyphId(ctx, it).isNotEmpty() }
+        val b = nearestBucket(drawn, bucket) ?: return null
+        return customGlyphs(ctx).firstOrNull { it.id == chargeGlyphId(ctx, b) }
+    }
+
     /** Clears the active pack's glyph reference for a bucket; the plain percent number shows again. */
     fun clearChargeGlyph(ctx: Context, bucket: Int) {
         p(ctx).edit().remove(packChargeIconKey(chargeActivePackId(ctx), bucket)).apply()

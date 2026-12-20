@@ -153,6 +153,8 @@
     <string name="home_charge_packs_sub">%1$d glyphs drawn</string>
     <string name="charge_pack_hint">While the phone charges, shaking it shows the glyph for the current battery percent. Animated glyphs play one loop, static ones flash 2 s. Empty rows show the plain percent number. Requires the Battery tool.</string>
     <string name="charge_row_default">Number</string>
+    <string name="charge_row_pick">Pick</string>
+    <string name="editor_save_charge">Saves into the charging pack (%1$s) - the glyph also lands in the gallery</string>
     <string name="charge_picker_title">Pick a glyph</string>
     <string name="charge_pack_link_sub">Pick the glyph each percent shows when you shake while charging</string>
     <string name="charge_picker_none">None</string>
