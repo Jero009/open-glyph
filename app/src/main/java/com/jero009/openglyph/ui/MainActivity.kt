@@ -142,7 +142,6 @@ fun AppRoot() {
             onOpenDesign = { stack.add(Screen.DesignDetail(it)) },
             onOpenTool = { stack.add(Screen.ToolDetail(it)) },
             onOpenEditor = { stack.add(Screen.Editor(it.takeIf { id -> id != "new" })) },
-            onOpenChargePacks = { stack.add(Screen.ChargePacks) },
         )
         is Screen.Onboarding -> OnboardingScreen(onDone = {
             Settings.setOnboardingDone(ctx)
@@ -158,6 +157,7 @@ fun AppRoot() {
             id = s.id,
             onOpenDesign = { stack.add(Screen.DesignDetail(it)) },
             onOpenEditor = { stack.add(editorScreenFor(it)) },
+            onOpenChargePacks = { stack.add(Screen.ChargePacks) },
             onBack = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.Game -> GameScreen(id = s.id, onExit = { stack.removeAt(stack.lastIndex) })
@@ -181,6 +181,7 @@ fun AppRoot() {
         is Screen.Tools -> ToolsScreen(
             onOpenTool = { stack.add(Screen.ToolDetail(it)) },
             onOpenPacks = { stack.add(Screen.Packs) },
+            onOpenChargePacks = { stack.add(Screen.ChargePacks) },
             onBack = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.Toys -> ToysScreen(

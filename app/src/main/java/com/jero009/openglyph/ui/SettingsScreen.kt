@@ -59,7 +59,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
-                  onOpenEditor: (String) -> Unit, onOpenChargePacks: () -> Unit) {
+                  onOpenEditor: (String) -> Unit) {
     val ctx = LocalContext.current
     var brightness by remember { mutableFloatStateOf(Settings.brightness(ctx).toFloat()) }
     var customs by remember { mutableStateOf(Settings.customGlyphs(ctx)) }
@@ -89,7 +89,6 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
             value = if (aod.nameRes != 0) stringResource(aod.nameRes) else aod.id.removePrefix("custom:"),
             onClick = { onOpenDesign(Settings.aodDesignId(ctx)) })
         NavRow(stringResource(R.string.settings_volume), onClick = { onOpenTool("volume") })
-        NavRow(stringResource(R.string.settings_charge_packs), onClick = onOpenChargePacks)
         NavRow(stringResource(R.string.settings_pomodoro), onClick = { onOpenTool("pomodoro") })
 
         // Nothing OS kills boot-time foreground starts unless the app is exempted: a compact

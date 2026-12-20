@@ -23,16 +23,22 @@ import androidx.compose.ui.unit.dp
 import com.jero009.openglyph.R
 import com.jero009.openglyph.data.Settings
 
-/** The TOOLS page (v2.2): the 8 tool cards in a 2-column grid, a volume packs banner at the
- *  bottom; a tool card opens its detail (the enable switch lives there). */
+/** The TOOLS page (v2.2): the 8 tool cards in a 2-column grid, the volume packs and charging
+ *  packs banners at the bottom; a tool card opens its detail (the enable switch lives there). */
 @Composable
-fun ToolsScreen(onOpenTool: (String) -> Unit, onOpenPacks: () -> Unit, onBack: () -> Unit) {
+fun ToolsScreen(onOpenTool: (String) -> Unit, onOpenPacks: () -> Unit, onOpenChargePacks: () -> Unit,
+                onBack: () -> Unit) {
     val ctx = LocalContext.current
     val packName = remember {
         val active = Settings.volumeActivePackId(ctx)
         Settings.volumePacks(ctx).firstOrNull { it.id == active }?.name ?: "—"
     }
     val packSteps = remember { Settings.volumePackStepCount(ctx, Settings.volumeActivePackId(ctx)) }
+    val chargePackName = remember {
+        val active = Settings.chargeActivePackId(ctx)
+        Settings.chargePacks(ctx).firstOrNull { it.id == active }?.name ?: "—"
+    }
+    val chargeGlyphs = remember { Settings.chargePackGlyphCount(ctx, Settings.chargeActivePackId(ctx)) }
 
     Column(Modifier.fillMaxSize().background(Black).verticalScroll(rememberScrollState())
         .padding(horizontal = 20.dp)) {
@@ -53,6 +59,10 @@ fun ToolsScreen(onOpenTool: (String) -> Unit, onOpenPacks: () -> Unit, onBack: (
             title = stringResource(R.string.packs_title),
             sub = "$packName · " + stringResource(R.string.home_packs_sub, packSteps),
             onClick = onOpenPacks)
+        BigCard(homePacksIcon(),
+            title = stringResource(R.string.charge_packs_title),
+            sub = "$chargePackName · " + stringResource(R.string.home_charge_packs_sub, chargeGlyphs),
+            onClick = onOpenChargePacks)
         Spacer(Modifier.height(24.dp))
     }
 }

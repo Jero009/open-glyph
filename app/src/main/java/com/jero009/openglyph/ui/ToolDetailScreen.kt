@@ -68,7 +68,8 @@ import com.jero009.openglyph.tools.visualizer.playingPackage
 import kotlin.math.roundToInt
 
 @Composable
-fun ToolDetailScreen(id: String, onOpenDesign: (String) -> Unit, onOpenEditor: (String) -> Unit, onBack: () -> Unit) {
+fun ToolDetailScreen(id: String, onOpenDesign: (String) -> Unit, onOpenEditor: (String) -> Unit,
+                     onOpenChargePacks: () -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val tool = remember(id) { Tools.byId(id)!! }
     var enabled by remember(id) { mutableStateOf(Settings.toolEnabled(ctx, id)) }
@@ -107,6 +108,7 @@ fun ToolDetailScreen(id: String, onOpenDesign: (String) -> Unit, onOpenEditor: (
         when (id) {
             StatusTools.TRIGGERS -> TriggersControls(ctx, onOpenEditor)
             StatusTools.VOLUME -> VolumeControls(ctx, onOpenEditor)
+            StatusTools.BATTERY -> ChargingPackLink(onOpenChargePacks)
             "downloads" -> DownloadsControls(ctx)
             "visualizer" -> VisualizerControls(ctx, onOpenEditor)
             "pomodoro" -> PomodoroControls(ctx)
@@ -227,6 +229,18 @@ private fun IconPicker(ctx: Context, tid: String, customs: List<com.jero009.open
 }
 
 // ---- volume ----
+
+/** Charging pack pointer inside the BATTERY tool: the pack editor lives on the Tools page. */
+@Composable
+private fun ChargingPackLink(onOpen: () -> Unit) {
+    NtCard {
+        NtRow(onClick = onOpen) {
+            MainLabel(stringResource(R.string.charge_packs_title),
+                stringResource(R.string.charge_pack_link_sub))
+            Kicker(">", color = White)
+        }
+    }
+}
 
 @Composable
 private fun VolumeControls(ctx: Context, onOpenEditor: (String) -> Unit) {
