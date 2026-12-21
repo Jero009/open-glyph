@@ -41,6 +41,15 @@ class Bughunt25VolumeBootHardeningTest {
         assertEquals(15_000L, TriggerService.BOOT_RETRY_DELAY_MS)
     }
 
+    // ---- swipe-away (task removal): re-arm through the proven boot-retry alarm ----
+
+    @Test fun taskRemoved_reArmWheneverTheMatrixIsStillNeeded() {
+        assertTrue("a tool on: re-arm", TriggerService.taskRemovedShouldReArm(anyToolEnabled = true, holdsActive = true))
+        assertTrue(TriggerService.taskRemovedShouldReArm(anyToolEnabled = true, holdsActive = false))
+        assertTrue("hold up without a tool: re-arm", TriggerService.taskRemovedShouldReArm(anyToolEnabled = false, holdsActive = true))
+        assertFalse("nothing to render: no alarm", TriggerService.taskRemovedShouldReArm(anyToolEnabled = false, holdsActive = false))
+    }
+
     // ---- store-v4 per-frame pacing in the FramePacer ----
 
     @Test fun perFramePacer_eachFrameItsOwnDuration() {

@@ -195,6 +195,14 @@ class TriggerService : Service() {
         super.onDestroy()
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Swipe-away kills the process with no START_STICKY restart on Nothing OS; the alarm
+        // fires from the background, where a foreground-service start is allowed.
+        val tools = runCatching { Settings.anyToolEnabled(this) }.getOrDefault(false)
+        if (taskRemovedShouldReArm(tools, AppMode.holdsActive())) scheduleBootRetry(this)
+        super.onTaskRemoved(rootIntent)
+    }
+
     companion object {
         /** True while this service renders app frames - the AOD toy yields while it is up. */
         @Volatile var RUNNING = false
@@ -249,6 +257,11 @@ class TriggerService : Service() {
          *  never when the start succeeded, never from the retry delivery itself (no loop). */
         internal fun bootRetryNeeded(started: Boolean, isRetryDelivery: Boolean): Boolean =
             !started && !isRetryDelivery
+
+        /** Pure (JVM tested): a task removal (swipe from recents) re-arms through the same
+         *  alarm whenever anything still needs the matrix - an enabled tool or a live hold. */
+        internal fun taskRemovedShouldReArm(anyToolEnabled: Boolean, holdsActive: Boolean): Boolean =
+            anyToolEnabled || holdsActive
     }
 }
 
