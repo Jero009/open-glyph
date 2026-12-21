@@ -22,10 +22,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,6 +44,8 @@ import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.Grid
 import com.jero009.openglyph.matrix.MatrixController
 import com.jero009.openglyph.matrix.inCircle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.jero009.openglyph.tools.Tools
 
 /** The home: header, then the phone hero pinned behind - its top half visible, bottom half
@@ -55,8 +60,18 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    val design = remember { Designs.resolve(ctx, Settings.aodDesignId(ctx)) ?: Designs.all.first() }
-    val toolsOn = remember { Tools.all.count { Settings.toolEnabled(ctx, it.id) } }
+    // Resume freshness: the hero design and the tool count are prefs reads, so they re-run
+    // on every ON_RESUME - an AOD Gallery widget prev/next or any external pref change
+    // shows without recreating the activity (was: plain remember, stale after backgrounding).
+    val resumeTick = remember { mutableIntStateOf(0) }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) resumeTick.intValue++ }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    val design = remember(resumeTick.intValue) { Designs.resolve(ctx, Settings.aodDesignId(ctx)) ?: Designs.all.first() }
+    val toolsOn = remember(resumeTick.intValue) { Tools.all.count { Settings.toolEnabled(ctx, it.id) } }
 
     Column(Modifier.fillMaxSize().background(Black).statusBarsPadding().padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(24.dp))
