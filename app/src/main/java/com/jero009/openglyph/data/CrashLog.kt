@@ -36,8 +36,10 @@ object CrashLog {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             runCatching {
+                // commit(), never apply(): the process dies right after this write, and an
+                // async write can be lost. One small string, so the synchronous cost is nil.
                 appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                    .edit().putString(KEY, crashLine(System.currentTimeMillis(), t.name, e)).apply()
+                    .edit().putString(KEY, crashLine(System.currentTimeMillis(), t.name, e)).commit()
             }
             previous?.uncaughtException(t, e)
         }
@@ -51,11 +53,13 @@ object CrashLog {
         return line
     }
 
-    /** Ends at the deepest cause. A cycle is not constructible via the public API (initCause
-     *  rejects self-causation), so the walk terminates like the JDK's own cause traversal. */
+    /** Ends at the deepest cause; stops where a cause CYCLE closes, because mutual causation
+     *  (x.initCause(y); y.initCause(x)) is legal Java and would otherwise hang the death-moment
+     *  handler forever. Throwable equality is identity, so a plain HashSet is the visited set. */
     private fun rootCauseOf(t: Throwable): Throwable {
+        val seen = HashSet<Throwable>()
         var cur = t
-        while (cur.cause != null && cur.cause !== cur) cur = cur.cause!!
+        while (cur.cause != null && seen.add(cur)) cur = cur.cause!!
         return cur
     }
 

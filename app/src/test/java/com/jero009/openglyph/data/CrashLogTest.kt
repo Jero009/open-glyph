@@ -70,4 +70,13 @@ class CrashLogTest {
         val line = CrashLog.crashLine(1, "main", t)
         assertTrue("root's frame shows, wrappers skipped", line.contains("Root.run"))
     }
+
+    @Test fun mutualCauseCycleTerminatesInsteadOfHanging() {
+        val a = RuntimeException("outer")
+        val b = RuntimeException("inner")
+        a.initCause(b); b.initCause(a)   // legal Java: a mutual cause cycle is constructible
+        val line = CrashLog.crashLine(1, "main", a)
+        assertFalse(line.contains('\n'))
+        assertTrue(line.contains("java.lang.RuntimeException: outer"))
+    }
 }
