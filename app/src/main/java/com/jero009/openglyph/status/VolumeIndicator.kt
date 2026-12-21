@@ -39,7 +39,7 @@ object VolumeIndicator {
     /** Dwell per glyph while walking the pending queue: writes spaced wider than the panel's
      *  tear threshold, so no frame rips mid-update ("intrusion" of the previous glyph). */
     private val VOLUME_DWELL_MS = 120L
-    private val QUEUE_CAP = 4
+    private val QUEUE_CAP = 13   // every step walks, in order (Jernej's spec): cap = full range
 
     /** Queues a mapped bucket for display. The pump walks the queue at [VOLUME_DWELL_MS] per
      *  glyph: every bucket shows, writes never land close enough to tear a frame, and the queue
