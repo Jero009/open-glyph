@@ -150,6 +150,13 @@
     <string name="settings_aod_glyph">Always-on glyph</string>
     <string name="settings_volume">Volume indicator</string>
     <string name="settings_pomodoro">Pomodoro</string>
+    <string name="settings_night_schedule">Night schedule</string>
+    <string name="settings_night_hint">After the start time the always-on toy shows a separate night design; the rest of the day it shows the always-on glyph.</string>
+    <string name="settings_night_design">Night design</string>
+    <string name="settings_night_design_none">Pick a design</string>
+    <string name="settings_night_design_current">Current</string>
+    <string name="settings_night_from">Night from</string>
+    <string name="settings_night_until">Night until</string>
     <string name="charge_packs_title">Charging packs</string>
     <string name="home_charge_packs_sub">%1$d glyphs drawn</string>
     <string name="charge_pack_hint">While the phone charges, shaking it shows the glyph for the current battery percent for at least 4 s (animated glyphs play their full loop, shorter ones repeat). Empty rows show the plain percent number. Requires the Battery tool.</string>

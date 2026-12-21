@@ -64,10 +64,13 @@ class AodGalleryToyService : Service() {
     /** Pushes the current design frame; returns the delay for the next animation step. */
     private fun render(): Long {
         val ctx = applicationContext
-        val d = Designs.resolve(ctx, Settings.aodDesignId(ctx))
+        val now = LocalDateTime.now()
+        // Day/night schedule: the effective design re-resolves on every tick, so crossing the
+        // night window boundary switches the design without a restart.
+        val d = Designs.resolve(ctx, Settings.effectiveAodDesignId(ctx, now.hour * 60 + now.minute))
         if (d == null) { MatrixController.log("toy render: no design resolved"); return 1000L }
         val n = MatrixController.matrixLength()
-        val f = d.render(n, tick, LocalDateTime.now())   // clocks use now, ambient/seasonal/custom use tick
+        val f = d.render(n, tick, now)   // clocks use now, ambient/seasonal/custom use tick
         MatrixController.log("toy render id=${d.id} n=$n lit=${f.count { it > 0 }}")
         MatrixController.showToy(f)
         // the wait that just started covers the frame just pushed: its own v4 duration when the

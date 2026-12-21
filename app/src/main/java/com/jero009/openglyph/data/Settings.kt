@@ -50,6 +50,39 @@ object Settings {
     fun aodDesignId(ctx: Context): String = p(ctx).getString("aod_design", "classic")!!
     fun setAodDesignId(ctx: Context, id: String) = p(ctx).edit().putString("aod_design", id).apply()
 
+    // ---- v2.6.21 day/night AOD schedule: inside the night window the AOD toy renders a
+    // separate night design instead of [aodDesignId]. Inert until the toggle is on AND a
+    // night design is picked (blank night_design = feature off, defaults keep it that way).
+
+    /** Night window [startMin, endMin) in minutes-of-day, midnight wrap aware: start > end
+     *  wraps over midnight (now >= start || now < end), start < end is a straight window,
+     *  start == end never matches (disabled). Every value coerced into 0..1439. Pure (JVM tested). */
+    internal fun isNight(nowMin: Int, startMin: Int, endMin: Int): Boolean {
+        val now = nowMin.coerceIn(0, 1439)
+        val start = startMin.coerceIn(0, 1439)
+        val end = endMin.coerceIn(0, 1439)
+        if (start == end) return false
+        return if (start < end) now >= start && now < end else now >= start || now < end
+    }
+
+    fun nightSchedule(ctx: Context): Boolean = p(ctx).getBoolean("night_schedule", false)
+    fun setNightSchedule(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("night_schedule", on).apply()
+    fun nightDesignId(ctx: Context): String = p(ctx).getString("night_design", "")!!
+    fun setNightDesignId(ctx: Context, id: String) = p(ctx).edit().putString("night_design", id).apply()
+    fun nightStartMin(ctx: Context): Int = p(ctx).getInt("night_start", 22 * 60).coerceIn(0, 1439)
+    fun nightEndMin(ctx: Context): Int = p(ctx).getInt("night_end", 6 * 60).coerceIn(0, 1439)
+    fun setNightWindow(ctx: Context, startMin: Int, endMin: Int) =
+        p(ctx).edit().putInt("night_start", startMin.coerceIn(0, 1439))
+            .putInt("night_end", endMin.coerceIn(0, 1439)).apply()
+
+    /** The design id the AOD toy renders at [nowMin] minutes-of-day: the night design inside
+     *  the enabled night window, the always-on design otherwise (the toy re-resolves per tick). */
+    fun effectiveAodDesignId(ctx: Context, nowMin: Int): String {
+        val night = nightDesignId(ctx)
+        return if (nightSchedule(ctx) && night.isNotBlank() && isNight(nowMin, nightStartMin(ctx), nightEndMin(ctx))) night
+        else aodDesignId(ctx)
+    }
+
     fun toolEnabled(ctx: Context, id: String): Boolean = p(ctx).getBoolean("tool_$id", false)
     fun setToolEnabled(ctx: Context, id: String, on: Boolean) = p(ctx).edit().putBoolean("tool_$id", on).apply()
     fun anyToolEnabled(ctx: Context): Boolean =

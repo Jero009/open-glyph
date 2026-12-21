@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -53,6 +54,7 @@ import com.jero009.openglyph.data.backupToJson
 import com.jero009.openglyph.data.glyphDocOf
 import com.jero009.openglyph.data.parseBackupJson
 import com.jero009.openglyph.data.sanitizeFileName
+import com.jero009.openglyph.designs.Design
 import com.jero009.openglyph.designs.Designs
 import com.jero009.openglyph.import.PngImport
 import com.jero009.openglyph.matrix.AppMode
@@ -60,6 +62,7 @@ import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.MatrixController
 import com.jero009.openglyph.matrix.hexOf
 import com.jero009.openglyph.status.TriggerService
+import java.time.LocalDateTime
 import kotlin.math.roundToInt
 
 // The battery-exemption request is the documented way to let a background-service app start
@@ -91,6 +94,7 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
             onClick = { onOpenDesign(Settings.aodDesignId(ctx)) })
         NavRow(stringResource(R.string.settings_volume), onClick = { onOpenTool("volume") })
         NavRow(stringResource(R.string.settings_pomodoro), onClick = { onOpenTool("pomodoro") })
+        NightScheduleCard(ctx)
 
         // Nothing OS stops idle background apps and can block their sticky restarts unless the
         // app is exempted. Battery exemption is Android's documented exemption for background
@@ -270,3 +274,93 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
 private fun version(ctx: android.content.Context): String = runCatching {
     ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
 }.getOrDefault("?")
+
+/** Day/night AOD schedule (2.6.21): toggle, night design picker, 30-minute start/end pickers.
+ *  Inert until the toggle is on AND a night design is picked (blank id = feature off). */
+@Composable
+private fun NightScheduleCard(ctx: android.content.Context) {
+    var on by remember { mutableStateOf(Settings.nightSchedule(ctx)) }
+    var night by remember { mutableStateOf(Settings.nightDesignId(ctx)) }
+    var window by remember { mutableStateOf(Settings.nightStartMin(ctx) to Settings.nightEndMin(ctx)) }
+    var designOpen by remember { mutableStateOf(false) }
+    var timePick by remember { mutableIntStateOf(-1) }   // 0 = start, 1 = end, -1 = closed
+    val designs = Designs.all + Designs.customDesigns(ctx)
+
+    NtCard {
+        SwitchRow(stringResource(R.string.settings_night_schedule),
+            sub = stringResource(R.string.settings_night_hint),
+            checked = on, onChecked = { v -> on = v; Settings.setNightSchedule(ctx, v) })
+        if (on) {
+            NtRow(onClick = { designOpen = true }) {
+                val picked = designs.firstOrNull { it.id == night }
+                MainLabel(stringResource(R.string.settings_night_design),
+                    if (picked != null) {
+                        if (picked.nameRes != 0) stringResource(picked.nameRes) else picked.id.removePrefix("custom:")
+                    } else stringResource(R.string.settings_night_design_none))
+                Kicker(">", color = White)
+            }
+            NtRow(onClick = { timePick = 0 }) {
+                MainLabel(stringResource(R.string.settings_night_from), clockLabel(window.first))
+                Kicker(">", color = White)
+            }
+            NtRow(onClick = { timePick = 1 }) {
+                MainLabel(stringResource(R.string.settings_night_until), clockLabel(window.second))
+                Kicker(">", color = White)
+            }
+        }
+    }
+    if (designOpen) DesignPickDialog(designs, night,
+        onPick = { id -> night = id; Settings.setNightDesignId(ctx, id); designOpen = false },
+        onClose = { designOpen = false })
+    if (timePick >= 0) TimePickDialog(timePick,
+        onPick = { m ->
+            window = if (timePick == 0) m to window.second else window.first to m
+            Settings.setNightWindow(ctx, window.first, window.second)
+            timePick = -1
+        },
+        onClose = { timePick = -1 })
+}
+
+private fun clockLabel(min: Int): String = "%02d:%02d".format(min / 60, min % 60)
+
+/** The night design picker: every built-in design and custom glyph, same pattern as the
+ *  trigger icon picker. */
+@Composable
+private fun DesignPickDialog(designs: List<Design>, current: String,
+                             onPick: (String) -> Unit, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.settings_night_design), color = White) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                designs.forEach { d ->
+                    NtRow(onClick = { onPick(d.id) }) {
+                        MatrixView(d.render(13, 0, LocalDateTime.now()), 13, Modifier.size(32.dp))
+                        MainLabel(if (d.nameRes != 0) stringResource(d.nameRes) else d.id.removePrefix("custom:"),
+                            if (d.id == current) stringResource(R.string.settings_night_design_current) else null)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.settings_cancel), color = Dim) } },
+        containerColor = Surface,
+    )
+}
+
+/** Start/end hour picker at 30-minute granularity. */
+@Composable
+private fun TimePickDialog(which: Int, onPick: (Int) -> Unit, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(if (which == 0) R.string.settings_night_from else R.string.settings_night_until), color = White) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                (0 until 1440 step 30).forEach { m ->
+                    NtRow(onClick = { onPick(m) }) { MainLabel(clockLabel(m)) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.settings_cancel), color = Dim) } },
+        containerColor = Surface,
+    )
+}
