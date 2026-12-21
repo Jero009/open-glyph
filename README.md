@@ -1,12 +1,12 @@
 # Open Glyph
 
-Free, open source Glyph Matrix toys and tools for the Nothing Phone (4a) Pro,
-version 1.0. Open Glyph recreates the Glyph Toybox feature set for Nothing's
+Free, open source Glyph Matrix toys and tools for the Nothing Phone (4a) Pro.
+Open Glyph recreates the Glyph Toybox feature set for Nothing's
 round 13x13 Glyph Matrix: always-on designs, status glyphs, tools, arcade
 games and home screen widgets. MIT licensed, no ads, no purchases, no
 account, and no INTERNET permission — the app never touches the network, has
 no analytics, and captures audio only while the visualizer is running.
-English UI. Phone (3) support (25x25, Glyph Button) is planned after 1.0.
+English UI. Phone (3) support (25x25, Glyph Button) is planned.
 
 Not affiliated with, endorsed by, or connected to Nothing Technology Ltd.
 "Nothing" and "Glyph" are trademarks of Nothing Technology Limited.
@@ -20,12 +20,14 @@ itself needs a Nothing phone with the Glyph Matrix (Phone (4a) Pro).
 - One system AOD toy, "Open Glyph", renders the selected design on the
   always-on display once a minute (and on bind), and survives the Glyph
   service disconnecting.
-- 15 built-in designs in three families:
+- 17 built-in designs in three families:
   - Clocks: Classic (analog hands), Bold (two-line dot digits), Retro LCD
     (digits, separator line, weekday dots).
-  - Ambient: Halo, Dive, Rings, Equalizer, Heartbeat, Snowflake — all
-    animated.
+  - Ambient: Halo, Dive, Rings, Equalizer, Heartbeat, Snowflake, plus the
+    Gamma Ramp and Gamma Columns panel test patterns.
   - Seasonal: Snowman, Tree, Gift, Firework, Candy, Bell.
+- Day/night schedule: a separate night design between two times you pick
+  (30-minute steps, wraps over midnight).
 - Any imported PNG becomes an always-on design too.
 - In-app design picker with live animated previews, "n of m" browsing, and a
   button that opens the system Glyph Interface settings (plus the Toys
@@ -51,9 +53,11 @@ itself needs a Nothing phone with the Glyph Matrix (Phone (4a) Pro).
   reads progress from Play Store and browser notifications via a
   notification listener.
 - Battery & charging: percent flash when charging starts, live wattage
-  (one decimal) and current in mA while plugged in.
-- Volume indicator: your own styled replacement (Bar, Ring or Number), shown
-  for 1–5 seconds on any volume change.
+  (one decimal) and current in mA while plugged in. Charging packs map
+  your own glyphs to percents (10% steps or every 1%), shown on shake.
+- Volume indicator: your own styled replacement (Bar, Ring, Number, or a
+  Steps pack of your own glyphs per level), shown for 1 to 10 seconds on
+  any volume change.
 - Call status: ringing animation with expanding arcs, in-call pulse.
 - Voice meter: level bars while any app records audio.
 - Pomodoro: work/break timer drawn on the matrix, seven bundled sounds
@@ -79,6 +83,14 @@ exit.
 - Import any square PNG from the file picker: centre-crop, bilinear scale to
   13x13, 50% threshold, clipped to the round window. Usable as an always-on
   design, a trigger icon and a widget motif.
+- Matrix editor: draw glyphs dot by dot with brush brightness, multi-frame
+  animations with per-frame durations, or start from a copy of any design.
+
+### Reliability and diagnostics
+- Settings > Diagnostics shows the service state and the last 30 log lines
+  (boot starts, re-arms, receiver states), one tap to copy.
+- A crash leaves a one-line breadcrumb that surfaces here on the next
+  launch; banned boot starts and swipe-away re-arm through an alarm.
 
 ### Honest limitation
 Android gives AOD toys and the system priority over app-mode content: while
