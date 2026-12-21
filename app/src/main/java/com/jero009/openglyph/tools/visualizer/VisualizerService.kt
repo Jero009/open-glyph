@@ -176,6 +176,7 @@ class VisualizerService : Service() {
     override fun onCreate() {
         super.onCreate()
         handler = Handler(thread.looper)
+        RUNNING = true
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, "Open Glyph", NotificationManager.IMPORTANCE_LOW))
     }
@@ -183,24 +184,25 @@ class VisualizerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
         if (action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
-        if (action != null) kind = action
+        // 2.6.20: a sticky restart (null intent: the system rebuilt us after a process death)
+        // comes back as the synthetic run. Before, it skipped startForeground() (no notification,
+        // no foreground protection) and stopSelf()d in the capture modes, so the music glyph
+        // stayed dark until the tool page was reopened.
+        kind = runKind(action)
         val noMic = Settings.musicNoMic(this)
         if (!noMic && kind == ACTION_MIC && ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED) { stopSelf(); return START_NOT_STICKY }
-        if (action != null) {
-            // The FGS type must match what this run does: mic capture, projection capture, or
-            // a purely synthetic no-mic run that never touches the recorder.
-            startForeground(ID, note(), when {
-                noMic || kind == ACTION_SYNTH -> ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-                kind == ACTION_MIC -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                else -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            })
-        }
+        // Every start re-declares the FGS with the type matching what this run does: mic capture,
+        // projection capture, or a purely synthetic no-mic run that never touches the recorder.
+        startForeground(ID, note(), when {
+            noMic || kind == ACTION_SYNTH -> ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            kind == ACTION_MIC -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            else -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+        })
         val started = when {
-            noMic -> true // synthetic run: no recorder at startup, the policy keeps it that way
+            noMic || kind == ACTION_SYNTH -> true // synthetic run: no recorder at startup, the policy keeps it that way
             kind == ACTION_MIC -> startMic()
-            action != null -> startCapture()
-            else -> false
+            else -> startCapture()
         }
         if (started) {
             if (!looping) {
@@ -282,6 +284,7 @@ class VisualizerService : Service() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         looping = false
+        RUNNING = false
         releaseRecorder()
         runCatching { projection?.stop() }
         projection = null
@@ -316,8 +319,23 @@ class VisualizerService : Service() {
         const val GRID = 13
         const val SESSION_THROTTLE_MS = 500L // MediaSessionManager poll rate; matches the mic debounce
 
+        /** True while the service is up in any run kind (set in onCreate/onDestroy). */
+        @Volatile var RUNNING = false
+
         private var pendingResultCode = 0
         private var pendingData: Intent? = null
+
+        /** Starts the visualizer when the tool is enabled but the service is not up. Nothing OS
+         *  kills the process and can block the sticky restart; before 2.6.20 only re-toggling the
+         *  tool brought it back. Called from the activity's onResume, where a foreground-service
+         *  start is allowed. A projection start in flight (consent just granted) is left alone. */
+        fun ensureRunning(ctx: Context) {
+            if (RUNNING || pendingData != null) return
+            if (!runCatching { Settings.toolEnabled(ctx, "visualizer") }.getOrDefault(false)) return
+            val mic = !Settings.musicNoMic(ctx) &&
+                ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            runCatching { if (mic) startMic(ctx) else startSynthetic(ctx) }
+        }
 
         /** The UI obtains [resultCode]/[data] with MediaProjectionConfig + rememberLauncherForActivityResult. */
         fun start(ctx: Context, resultCode: Int, data: Intent) {
@@ -334,3 +352,8 @@ class VisualizerService : Service() {
             ContextCompat.startForegroundService(ctx, Intent(ctx, VisualizerService::class.java).setAction(ACTION_SYNTH))
     }
 }
+
+/** Pure (JVM tested): the capture kind a start command runs with. A null action is the sticky
+ *  restart after a process death: the projection consent died with the process and a mic FGS
+ *  must not re-declare itself from the background, so it comes back as the synthetic run. */
+internal fun runKind(action: String?): String = action ?: VisualizerService.ACTION_SYNTH

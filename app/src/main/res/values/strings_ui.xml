@@ -200,9 +200,12 @@
 
     <!-- v2.4.9 quality-of-life -->
     <string name="ui_running">Running</string>
-    <string name="settings_restart_title">After a phone restart</string>
-    <string name="settings_restart_hint">If tools do not come back after a restart, allow Open Glyph in your battery / autostart settings.</string>
-    <string name="settings_restart_open">Open app settings</string>
+    <string name="settings_restart_title">Keep the background service alive</string>
+    <string name="settings_restart_hint">Nothing OS stops background apps it considers idle and can block the service from restarting itself: that is why the volume and music glyphs only came back after opening Open Glyph. Remove the battery restriction below, then allow Open Glyph in the app startup manager (autostart) on the app page.</string>
+    <string name="settings_restart_battery">Remove battery restriction</string>
+    <string name="settings_restart_battery_unrestricted">Battery: unrestricted</string>
+    <string name="settings_restart_battery_optimized">Battery: optimized (Android may stop the service)</string>
+    <string name="settings_restart_open">Open app settings (autostart)</string>
     <string name="gallery_no_designs">No designs yet</string>
     <string name="cd_hero_phone">Open Glyph phone with the live Glyph Matrix preview, opens the AOD gallery</string>
     <string name="cd_settings">Open Glyph settings</string>

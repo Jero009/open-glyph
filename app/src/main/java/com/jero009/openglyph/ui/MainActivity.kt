@@ -19,6 +19,8 @@ import androidx.core.content.ContextCompat
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.games.GameScreen
 import com.jero009.openglyph.shizuku.ShizukuTool
+import com.jero009.openglyph.status.TriggerService
+import com.jero009.openglyph.tools.visualizer.VisualizerService
 
 /** Hand-rolled navigation: one activity, a sealed screen and a back stack list. */
 sealed class Screen {
@@ -68,6 +70,15 @@ class MainActivity : ComponentActivity() {
         // The app screen holds NO glyph connection: the toy owns it while the AOD shows, and
         // every tool/game connects on demand. A standing app-side session suppresses toy frames.
         setContent { OpenGlyphTheme { AppRoot() } }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 2.6.20: opening the app IS the repair. When Nothing OS kills the process and blocks
+        // the sticky restart, the volume receiver and the visualizer were gone until the user
+        // re-toggled a tool; here the app is visible, so a foreground-service start is allowed.
+        TriggerService.update(this)
+        VisualizerService.ensureRunning(this)
     }
 }
 

@@ -24,8 +24,10 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,6 +38,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.jero009.openglyph.R
 import com.jero009.openglyph.data.BackupData
 import com.jero009.openglyph.data.BackupPack
@@ -57,6 +62,11 @@ import com.jero009.openglyph.matrix.hexOf
 import com.jero009.openglyph.status.TriggerService
 import kotlin.math.roundToInt
 
+// The battery-exemption request is the documented way to let a background-service app start
+// foreground services from the background (Nothing OS blocks the restart otherwise); the
+// store-policy concern behind the lint check does not apply to a GitHub-released tool whose
+// core function is rendering in the background.
+@android.annotation.SuppressLint("BatteryLife")
 @Composable
 fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
                   onOpenEditor: (String) -> Unit) {
@@ -82,12 +92,34 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
         NavRow(stringResource(R.string.settings_volume), onClick = { onOpenTool("volume") })
         NavRow(stringResource(R.string.settings_pomodoro), onClick = { onOpenTool("pomodoro") })
 
-        // Nothing OS kills boot-time foreground starts unless the app is exempted: a compact
-        // pointer to the system app page where battery / autostart switches live.
+        // Nothing OS stops idle background apps and can block their sticky restarts unless the
+        // app is exempted. Battery exemption is Android's documented exemption for background
+        // service starts (one tap on the system dialog); autostart is Nothing's own switch on
+        // the app page. Re-read on every resume so the card updates after the dialog.
+        var resumes by remember { mutableIntStateOf(0) }
+        val owner = LocalLifecycleOwner.current
+        DisposableEffect(owner) {
+            val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) resumes++ }
+            owner.lifecycle.addObserver(obs)
+            onDispose { owner.lifecycle.removeObserver(obs) }
+        }
+        val unrestricted = remember(resumes) {
+            ctx.getSystemService(android.os.PowerManager::class.java)
+                ?.isIgnoringBatteryOptimizations(ctx.packageName) == true
+        }
         NtCard {
             Kicker(stringResource(R.string.settings_restart_title), color = White)
             Text(stringResource(R.string.settings_restart_hint),
                 style = MaterialTheme.typography.bodySmall, color = Dim)
+            Text(stringResource(if (unrestricted) R.string.settings_restart_battery_unrestricted
+                else R.string.settings_restart_battery_optimized),
+                style = MaterialTheme.typography.labelMedium, color = if (unrestricted) SurfaceAccent else Dim)
+            if (!unrestricted) GhostButton(stringResource(R.string.settings_restart_battery), {
+                runCatching {
+                    ctx.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.fromParts("package", ctx.packageName, null)))
+                }
+            }, Modifier.fillMaxWidth())
             GhostButton(stringResource(R.string.settings_restart_open), {
                 runCatching {
                     ctx.startActivity(Intent(
@@ -165,6 +197,8 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
             Text("SERVICE: ${if (TriggerService.live.value) "running" else "stopped"}",
                 style = MaterialTheme.typography.labelMedium,
                 color = if (TriggerService.live.value) SurfaceAccent else Dim)
+            Text("BATTERY: ${if (unrestricted) "unrestricted" else "optimized"}",
+                style = MaterialTheme.typography.labelMedium, color = if (unrestricted) SurfaceAccent else Dim)
             Text("HOLDS: ${AppMode.holdsCount()}", style = MaterialTheme.typography.labelMedium, color = White)
             if (MatrixController.lines.isEmpty())
                 Text("no log lines yet — select the toy, flip face down, come back", style = MaterialTheme.typography.bodySmall, color = Dim)

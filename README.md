@@ -112,11 +112,18 @@ while the phone lies face down.
 4. If your Nothing build hides third-party toys, flip the debug flag
    (auto-off after 48 hours; re-run when needed):
 
-   ```
+   ```bash
    adb shell settings put global nt_glyph_interface_debug_enable 1
    ```
 
-5. Pick the toy: Settings > Glyph Interface > Flip to Glyph >
+5. Let the background service survive: in Open Glyph, open Settings and tap
+   "Remove battery restriction" (or Settings > Apps > Open Glyph > Battery >
+   Unrestricted), and allow Open Glyph in Nothing OS's app startup manager
+   (autostart). Without this, Nothing OS stops the idle app and blocks the
+   service from restarting, so volume and music glyphs only come back after
+   opening Open Glyph.
+
+6. Pick the toy: Settings > Glyph Interface > Flip to Glyph >
    Always-on Glyph Toy > "Open Glyph".
 
 A signed release APK (`app/build/outputs/apk/release/app-release.apk`) is

@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 2.6.20: the Settings card requests the battery-optimization exemption; it is Android's
+         documented exemption for starting foreground services from the background -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- wp:status -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
