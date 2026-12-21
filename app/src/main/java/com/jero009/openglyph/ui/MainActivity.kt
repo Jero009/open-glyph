@@ -16,8 +16,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import com.jero009.openglyph.data.CrashLog
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.games.GameScreen
+import com.jero009.openglyph.matrix.MatrixController
 import com.jero009.openglyph.shizuku.ShizukuTool
 import com.jero009.openglyph.status.TriggerService
 import com.jero009.openglyph.tools.visualizer.VisualizerService
@@ -61,6 +63,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Persisted last-crash breadcrumb: installed before any UI, drained into the diagnostics
+        // ring so Settings shows what killed the previous run (the ring itself dies with the process).
+        CrashLog.install(this)
+        CrashLog.drain(this)?.let { MatrixController.log("last $it") }
         ShizukuTool.init(packageName)
         // Status/notification-driven tools need the notification channel; ask before any service can start.
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
