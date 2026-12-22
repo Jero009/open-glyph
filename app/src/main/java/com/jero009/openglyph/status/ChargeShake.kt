@@ -107,6 +107,8 @@ object ChargeShake {
     private var listener: SensorEventListener? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private val handler by lazy { Handler(Looper.getMainLooper()) }
+    /** Cable state from the last BatteryTool tick: the shake reads the pack that matches it. */
+    @Volatile private var chargingNow = false
     private val endPlayback = Runnable {
         AppMode.hold(HOLD_ID, null)
         AppMode.render()   // drop the hold on the next tick so the AOD design resumes
@@ -116,8 +118,10 @@ object ChargeShake {
     private var sgx = 0f; private var sgy = 0f; private var sgz = 0f
 
     /** Ensures the sensor matches the Battery tool state: registered while the tool is on,
-     *  unregistered when it goes off. The wake lock follows the CABLE, not the session. */
+     *  unregistered when it goes off. The wake lock follows the CABLE, not the session.
+     *  [charging] is also remembered for the shake moment: it picks the unplugged pack. */
     fun sync(ctx: Context, charging: Boolean) {
+        chargingNow = charging
         if (listener == null) start(ctx)
         val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
         if (charging && wakeLock == null) {
@@ -172,29 +176,33 @@ object ChargeShake {
         MatrixController.log("charge shake sensor off")
     }
 
-    /** The shake moment: resolve the active pack's glyph for the current percent bucket and show it. */
+    /** The shake moment: resolve the pack's glyph for the current percent bucket and show it.
+     *  v2.7: shakes on battery read the UNPLUGGED pack, plug-in and shakes while charging the
+     *  active (charging) pack. */
     private fun onShake(ctx: Context, nowMs: Long) {
         if (!Settings.toolEnabled(ctx, StatusTools.BATTERY)) return
         if (AppMode.flashBusy()) return   // same ownership rule as the plug-in percent flash
         val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager
         val level = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: Int.MIN_VALUE
         if (level !in 1..100) return
-        if (!playPackGlyph(ctx, level, nowMs)) {
+        if (!playPackGlyph(ctx, level, nowMs, chargingNow)) {
             AppMode.flash(percentFrame(level), SHAKE_STATIC_MS)
             AppMode.render()
         }
     }
 
-    /** Plays the active charge pack's glyph for the level's bucket (animated: loop to the 4 s
-     *  minimum, longer cycles once; static: 4 s). Returns false when the bucket is empty - the
-     *  caller falls back to the plain percent number. Shared by the shake AND the plug-in moment
-     *  (v2.6.1: the pack owns the plug-in too, not just shakes). */
-    fun playPackGlyph(ctx: Context, level: Int, nowMs: Long): Boolean {
+    /** Plays the pack's glyph for the level's bucket (animated: loop to the 4 s minimum, longer
+     *  cycles once; static: 4 s). The pack follows the cable: [charging] reads the active pack,
+     *  unplugged shakes read the unplugged pack when one is set ("" = the active pack). Returns
+     *  false when the bucket is empty - the caller falls back to the plain percent number.
+     *  Shared by the shake AND the plug-in moment (v2.6.1: the pack owns the plug-in too). */
+    fun playPackGlyph(ctx: Context, level: Int, nowMs: Long, charging: Boolean): Boolean {
+        val packId = Settings.chargePackIdFor(Settings.chargeUnpluggedPackId(ctx), Settings.chargeActivePackId(ctx), charging)
         val fine = Settings.chargeFine(ctx)
         val bucket = chargeBucket(level, fine)
-        val id = Settings.chargeGlyphId(ctx, bucket)
+        val id = Settings.chargeGlyphIdIn(ctx, packId, bucket)
         val glyph = if (id.isEmpty()) null else Settings.customGlyphs(ctx).firstOrNull { it.id == id }
-        MatrixController.log("charge pack -> bucket $bucket glyph=${glyph?.id ?: "builtin"} level=$level fine=$fine")
+        MatrixController.log("charge pack -> bucket $bucket pack=$packId charging=$charging glyph=${glyph?.id ?: "builtin"} level=$level fine=$fine")
         if (glyph == null || glyph.frames.isEmpty()) return false
         val startMs = nowMs
         AppMode.hold(HOLD_ID) {

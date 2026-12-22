@@ -396,12 +396,18 @@ object Settings {
         p(ctx).all.keys.count { parseChargeIconKey(it)?.first == packId && !p(ctx).getString(it, "")!!.isEmpty() }
 
     /** The active charge pack's glyph reference for a percent bucket, "" = empty slot (plain number). */
-    fun chargeGlyphId(ctx: Context, bucket: Int): String =
-        p(ctx).getString(packChargeIconKey(chargeActivePackId(ctx), bucket), "")!!
+    fun chargeGlyphId(ctx: Context, bucket: Int): String = chargeGlyphIdIn(ctx, chargeActivePackId(ctx), bucket)
+
+    /** A named pack's glyph reference for a bucket (v2.7: the unplugged shake reads a second pack). */
+    fun chargeGlyphIdIn(ctx: Context, packId: String, bucket: Int): String =
+        p(ctx).getString(packChargeIconKey(packId, bucket), "")!!
 
     /** Saves (overwrites) the active pack's glyph reference for a percent bucket. */
-    fun setChargeGlyph(ctx: Context, bucket: Int, glyphId: String) {
-        p(ctx).edit().putString(packChargeIconKey(chargeActivePackId(ctx), bucket), glyphId).apply()
+    fun setChargeGlyph(ctx: Context, bucket: Int, glyphId: String) =
+        setChargeGlyphIn(ctx, chargeActivePackId(ctx), bucket, glyphId)
+
+    fun setChargeGlyphIn(ctx: Context, packId: String, bucket: Int, glyphId: String) {
+        p(ctx).edit().putString(packChargeIconKey(packId, bucket), glyphId).apply()
     }
 
     /** Pure (JVM tested): a slot reference "custom:<glyphId>" -> the glyph id, else null. */
@@ -429,15 +435,6 @@ object Settings {
     fun isChargePackGlyphId(ctx: Context, id: String): Boolean =
         id.removePrefix("custom:") in chargePackGlyphIds(ctx)
 
-    /** The saved glyph of the nearest bucket at or below [bucket] (then nearest above) - the
-     *  charging editor's template prefill, mirroring [stepTemplate]. Scans EVERY percent so both
-     *  granularities feed the nearest search. Null when the pack is empty. */
-    fun chargeTemplate(ctx: Context, bucket: Int): CustomGlyph? {
-        val drawn = (0..100).filter { chargeGlyphId(ctx, it).isNotEmpty() }
-        val b = nearestBucket(drawn, bucket) ?: return null
-        return customGlyphs(ctx).firstOrNull { it.id == chargeGlyphId(ctx, b) }
-    }
-
     /** Fine-control mode: every percent gets its own slot (v2.6); default off = 10% steps. */
     fun chargeFine(ctx: Context): Boolean = p(ctx).getBoolean("charge_fine", false)
     fun setChargeFine(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("charge_fine", on).apply()
@@ -456,9 +453,70 @@ object Settings {
     fun setChargingMeterPin(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("pin_charging_meter", on).apply()
 
     /** Clears the active pack's glyph reference for a bucket; the plain percent number shows again. */
-    fun clearChargeGlyph(ctx: Context, bucket: Int) {
-        p(ctx).edit().remove(packChargeIconKey(chargeActivePackId(ctx), bucket)).apply()
+    fun clearChargeGlyph(ctx: Context, bucket: Int) = clearChargeGlyphIn(ctx, chargeActivePackId(ctx), bucket)
+
+    fun clearChargeGlyphIn(ctx: Context, packId: String, bucket: Int) {
+        p(ctx).edit().remove(packChargeIconKey(packId, bucket)).apply()
     }
+
+    // ---- v2.7 two-packs-per-cable-state: the plug-in flash and shakes WHILE CHARGING read the
+    // active pack; shakes ON BATTERY read the unplugged pack ("" = same pack as charging). Both
+    // share the same pack registry, so a pack is just a named set of per-bucket slots.
+
+    private const val CHARGE_UNPLUGGED_PACK = "charge_unplugged_pack"
+
+    /** Pure (JVM tested): the pack id a flash reads for [charging]. Unplugged moments use the
+     *  stored unplugged pack when set; everything else (plug-in, shakes while charging, and the
+     *  unplugged fallback) reads the charging pack. */
+    internal fun chargePackIdFor(storedUnplugged: String, pluggedId: String, charging: Boolean): String =
+        if (!charging && storedUnplugged.isNotEmpty()) storedUnplugged else pluggedId
+
+    /** The validated unplugged pack id: "" when unset or no longer in the registry (deleted packs
+     *  fall back to the charging pack everywhere without a cleanup write). */
+    fun chargeUnpluggedPackId(ctx: Context): String {
+        val stored = p(ctx).getString(CHARGE_UNPLUGGED_PACK, "")!!
+        return stored.takeIf { chargePacks(ctx).any { pack -> pack.id == it } } ?: ""
+    }
+
+    /** Selects the unplugged pack ("" = same as plugged). */
+    fun setChargeUnpluggedPack(ctx: Context, id: String) {
+        ensureChargePacks(ctx)
+        p(ctx).edit().putString(CHARGE_UNPLUGGED_PACK, id).apply()
+    }
+
+    /** The saved glyph of the nearest bucket at or below [bucket] in [packId] (null = the active
+     *  charging pack) - the charging editor's template prefill, mirroring [stepTemplate]. Scans
+     *  EVERY percent so both granularities feed the nearest search. Null when the pack is empty. */
+    fun chargeTemplate(ctx: Context, bucket: Int, packId: String? = null): CustomGlyph? {
+        val pack = packId ?: chargeActivePackId(ctx)
+        val drawn = (0..100).filter { chargeGlyphIdIn(ctx, pack, it).isNotEmpty() }
+        val b = nearestBucket(drawn, bucket) ?: return null
+        return customGlyphs(ctx).firstOrNull { it.id == chargeGlyphIdIn(ctx, pack, b) }
+    }
+
+    // ---- v2.7 game customization: the Coin toy's idle animation and both faces are gallery glyph
+    // refs ("custom:<id>", "" = built-in); the Brick toy's level is one saved hex frame
+    // ("" = built-in two rows). Dedicated keys: game customs never enter the packs or the gallery.
+
+    private fun coinRef(ctx: Context, slot: String): String = p(ctx).getString("coin_$slot", "")!!
+
+    /** The idle spin replacement ("custom:<glyphId>", "" = built-in spin). */
+    fun coinIdleRef(ctx: Context): String = coinRef(ctx, "idle")
+
+    /** The heads-face replacement (frame 0 shows on a heads result, "" = built-in H letter). */
+    fun coinHeadsRef(ctx: Context): String = coinRef(ctx, "heads")
+
+    /** The tails-face replacement (frame 0 shows on a tails result, "" = built-in T letter). */
+    fun coinTailsRef(ctx: Context): String = coinRef(ctx, "tails")
+
+    /** Saves a coin slot ref; [slot] is "idle", "heads" or "tails" (the identity, no name involved). */
+    fun setCoinRef(ctx: Context, slot: String, ref: String) =
+        p(ctx).edit().putString("coin_$slot", ref).apply()
+
+    /** The drawn brick level as one v3 hex frame (169 dots, 2 chars per dot); "" = built-in rows.
+     *  Lit dots above the paddle zone (row <= 9) inside the round window become bricks. */
+    fun brickLevelHex(ctx: Context): String = p(ctx).getString("brick_level", "")!!
+    fun setBrickLevelHex(ctx: Context, hex: String) = p(ctx).edit().putString("brick_level", hex).apply()
 
     /** Download progress style; Ring is the default. */
     fun downloadStyle(ctx: Context): VolumeStyle =

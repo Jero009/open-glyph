@@ -42,8 +42,9 @@ sealed class Screen {
     data class EditorStep(val bucket: Int) : Screen()
 
     /** The matrix editor saving a NEW glyph into the charging pack for one percent bucket (v2.6),
-     *  prefilled from the nearest assigned bucket (volume EditorStep flow, animations allowed). */
-    data class EditorCharge(val bucket: Int) : Screen()
+     *  prefilled from the nearest assigned bucket (volume EditorStep flow, animations allowed).
+     *  [packId] (v2.7) targets a named pack (the unplugged one); null = the active charging pack. */
+    data class EditorCharge(val bucket: Int, val packId: String? = null) : Screen()
 
     /** The volume pack manager (v2.1): pack chips + the active pack's step icons. */
     data object Packs : Screen()
@@ -199,6 +200,7 @@ fun AppRoot() {
         is Screen.EditorCharge -> EditorScreen(
             glyphId = null,
             chargeBucket = s.bucket,
+            chargePackId = s.packId,
             onBack = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.Packs -> PackManagerScreen(
@@ -206,7 +208,7 @@ fun AppRoot() {
             onBack = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.ChargePacks -> ChargePackScreen(
-            onOpenChargeEditor = { stack.add(Screen.EditorCharge(it)) },
+            onOpenChargeEditor = { bucket, packId -> stack.add(Screen.EditorCharge(bucket, packId)) },
             onBack = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.Tools -> ToolsScreen(

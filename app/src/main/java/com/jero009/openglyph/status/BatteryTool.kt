@@ -51,7 +51,7 @@ object BatteryTool {
             // v2.6.1: the charging pack owns the plug-in moment - pack glyph (or loop) for the
             // bucket, the plain percent number only when the slot is empty
             val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
-            if (!ChargeShake.playPackGlyph(ctx, level, now)) AppMode.flash(percentFrame(level), 2000)
+            if (!ChargeShake.playPackGlyph(ctx, level, now, charging = true)) AppMode.flash(percentFrame(level), 2000)
         }
         charging = nowCharging
         // the shake sensor runs while the tool is on, charging or not; the wake lock follows the cable

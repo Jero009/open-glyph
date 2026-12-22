@@ -164,6 +164,10 @@
     <string name="charge_row_pick">Pick</string>
     <string name="charge_mode_coarse">10% steps</string>
     <string name="charge_mode_fine">Every 1%</string>
+    <string name="charge_mode_plugged">Plugged in</string>
+    <string name="charge_mode_unplugged">On battery</string>
+    <string name="charge_unplugged_same">Same as plugged</string>
+    <string name="charge_unplugged_hint">Shakes on battery can play a different pack than plug-in and shakes while charging. Pick an unplugged pack above to give it its own percent rows.</string>
     <string name="tool_battery_wattage">Wattage at plug-in</string>
     <string name="tool_battery_wattage_sub">Watts and milliamps on the matrix for a few seconds when the cable goes in, then the AOD design resumes. Off = the design never pauses.</string>
     <string name="tool_battery_plugflash">Animation at plug-in</string>

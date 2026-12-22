@@ -91,11 +91,13 @@ private fun copySource(ctx: android.content.Context, id: String): Design? =
 /** v3 Glyph-Museum editor: brush + eraser with brightness, undo/redo, multi-frame animation preview.
  *  With [stepBucket] (opened from the volume STEP ICONS rows) the document saves into the step icon
  *  pack for that bucket: no name, no DESIGN/ICON choice - the bucket is the identity.
+ *  With [chargeBucket] the document saves into the charge pack slot for that bucket;
+ *  [chargePackId] (v2.7) targets a named pack (the UNPLUGGED pack) instead of the active one.
  *  With [copyFromDesignId] (COPY & EDIT on a design detail, v2.3.5) the document prefills from the
  *  design's frames (clocks as 3 spread snapshots) and the name defaults to "<original> copy". */
 @Composable
 fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? = null,
-                 copyFromDesignId: String? = null, onBack: () -> Unit) {
+                 chargePackId: String? = null, copyFromDesignId: String? = null, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val prefill = remember(glyphId, stepBucket, chargeBucket, copyFromDesignId) {
         when {
@@ -105,7 +107,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
             }
             // charge buckets: your saved glyph (with its frame timings), or the nearest assigned
             // bucket's glyph as the template - multi-frame animations carry over (v2.6)
-            chargeBucket != null -> Settings.chargeTemplate(ctx, chargeBucket)?.let {
+            chargeBucket != null -> Settings.chargeTemplate(ctx, chargeBucket, chargePackId)?.let {
                 com.jero009.openglyph.data.CustomGlyph("", "", it.frames, it.frameDurMs, it.frameDurMsList)
             }
             // copy & edit: the design's frames as a plain editable document (original untouched)
@@ -196,9 +198,12 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
         if (stepBucket != null) Settings.setStepIcon(ctx, stepBucket, doc.frame)
         else if (chargeBucket != null) {
             // charging pack: the glyph lands in the gallery (name + timings) AND the bucket slot
+            // (chargePackId routes the slot into a named pack, v2.7 unplugged)
             val saved = name.trim().ifEmpty { "glyph" }
             Settings.addCustomGlyph(ctx, saved, doc.frames, durMs, durList?.takeIf { it.size == doc.frames.size })
-            Settings.setChargeGlyph(ctx, chargeBucket, "custom:" + Settings.sanitizeGlyphName(saved))
+            val ref = "custom:" + Settings.sanitizeGlyphName(saved)
+            if (chargePackId != null) Settings.setChargeGlyphIn(ctx, chargePackId, chargeBucket, ref)
+            else Settings.setChargeGlyph(ctx, chargeBucket, ref)
         }
         else Settings.addCustomGlyph(ctx, name.trim().ifEmpty { "glyph" }, doc.frames, durMs, durList?.takeIf { it.size == doc.frames.size })
         Toast.makeText(ctx, R.string.ui_saved, Toast.LENGTH_SHORT).show()
@@ -373,9 +378,10 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
 }
 
 /** Tappable round mirror of the current frame: brush/erase strokes (one undo push per stroke),
- *  dots drawn by brightness, corners outside the circle disabled. */
+ *  dots drawn by brightness, corners outside the circle disabled. Shared with the brick level
+ *  editor (v2.7). */
 @Composable
-private fun EditorGrid(frame: Frame, modifier: Modifier = Modifier, onStrokeStart: () -> Unit, onPaint: (Int, Int) -> Unit) {
+internal fun EditorGrid(frame: Frame, modifier: Modifier = Modifier, onStrokeStart: () -> Unit, onPaint: (Int, Int) -> Unit) {
     val paint by rememberUpdatedState(onPaint)
     val start by rememberUpdatedState(onStrokeStart)
     Canvas(modifier.pointerInput(Unit) {

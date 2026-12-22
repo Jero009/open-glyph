@@ -32,4 +32,13 @@
     <string name="game_coin_name">Flip a Coin</string>
     <string name="game_coin_summary">Heads or tails on the glyph matrix</string>
     <string name="game_coin_controls">SHAKE OR TAP TO FLIP</string>
+
+    <string name="game_customize">Customize</string>
+    <string name="game_coin_idle">Idle animation</string>
+    <string name="game_coin_heads">Heads side</string>
+    <string name="game_coin_tails">Tails side</string>
+    <string name="game_coin_builtin">Built-in</string>
+    <string name="game_brick_level">Draw level</string>
+    <string name="game_brick_default">Default level</string>
+    <string name="game_brick_hint">Drag to place bricks, tap to remove. Rows near the paddle stay clear.</string>
 </resources>

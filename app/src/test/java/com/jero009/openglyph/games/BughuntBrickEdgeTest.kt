@@ -32,14 +32,14 @@ class BughuntBrickEdgeTest {
             if (!b.over) {
                 assertTrue("x ${b.x}", b.x in 2.5f..9.5f)
                 assertTrue("y ${b.y}", b.y >= 2.5f)
-                assertTrue(b.bricks.all { (x, y) -> y == 3 || y == 4 })
+                assertTrue(b.bricks.all { (cell, _) -> cell.second == 3 || cell.second == 4 })
             }
         }
     }
 
     @Test fun clearingTheLastBrickWinsImmediately() {
         val b = Brick(Random(4))
-        b.bricks.clear(); b.bricks += 4 to 3
+        b.bricks.clear(); b.bricks[4 to 3] = 255
         b.x = 4f; b.y = 2.6f; b.vx = 0f; b.vy = 6f
         b.step(50, 0f, 0f)
         assertTrue(b.bricks.isEmpty())
