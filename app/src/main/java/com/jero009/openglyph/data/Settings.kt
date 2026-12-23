@@ -1,6 +1,9 @@
 package com.jero009.openglyph.data
 
 import android.content.Context
+// wp:a8-floor
+import com.jero009.openglyph.aod.aodFloorClamped
+// /wp:a8-floor
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.frameOf
 import com.jero009.openglyph.matrix.frameOfHex
@@ -82,6 +85,14 @@ object Settings {
         return if (nightSchedule(ctx) && night.isNotBlank() && isNight(nowMin, nightStartMin(ctx), nightEndMin(ctx))) night
         else aodDesignId(ctx)
     }
+
+    // wp:a8-floor
+    /** WP-A8 AOD battery floor: below this capacity percentage the AOD toy renders nothing
+     *  until the level recovers. 0 = feature off; otherwise up to 100. Clamped on both the
+     *  read and the write path: backup restore writes raw (same reasoning as volume_seconds). */
+    fun aodBatteryFloor(ctx: Context): Int = aodFloorClamped(p(ctx).getInt("aod_battery_floor", 0))
+    fun setAodBatteryFloor(ctx: Context, floor: Int) = p(ctx).edit().putInt("aod_battery_floor", aodFloorClamped(floor)).apply()
+    // /wp:a8-floor
 
     fun toolEnabled(ctx: Context, id: String): Boolean = p(ctx).getBoolean("tool_$id", false)
     fun setToolEnabled(ctx: Context, id: String, on: Boolean) = p(ctx).edit().putBoolean("tool_$id", on).apply()
