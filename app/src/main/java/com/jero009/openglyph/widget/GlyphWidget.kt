@@ -7,9 +7,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
 import android.os.Bundle
 import android.widget.RemoteViews
 import com.jero009.openglyph.R
@@ -58,27 +55,13 @@ class GlyphWidget : AppWidgetProvider() {
 
         /** 256x256 round dot rendering: lit dots by brightness, faint unlit grid, black or white panel. */
         fun bitmap(frame: Frame, invert: Boolean, dark: Boolean): Bitmap {
-            val f = if (invert) com.jero009.openglyph.status.invert(frame) else frame
-            val size = 256
-            val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            val c = Canvas(b)
-            c.drawColor(if (dark) Color.BLACK else Color.WHITE)
-            val n = com.jero009.openglyph.matrix.sideOf(f)
-            val cell = size.toFloat() / n
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            for (y in 0 until n) for (x in 0 until n) {
-                if (!com.jero009.openglyph.matrix.inCircle(n, x, y)) continue
-                var v = f[y * n + x]
-                val on = v > 0 || v < 0                 // < 0 is ARGB white
-                if (v < 0) v = 255
-                paint.color = when {
-                    !on -> if (dark) 0x14FFFFFF else 0x14000000
-                    dark -> Color.rgb(v and 0xFF, v and 0xFF, v and 0xFF)
-                    else -> Color.rgb(255 - (v and 0xFF), 255 - (v and 0xFF), 255 - (v and 0xFF))
-                }
-                c.drawCircle(x * cell + cell / 2, y * cell + cell / 2, cell * 0.42f, paint)
-            }
-            return b
+            val look = if (dark) DotLook(
+                dotOn = 0xFFFFFFFF.toInt(), dotOff = 0x14FFFFFF, background = 0xFF000000.toInt(),
+                offDotStyle = OffDotStyle.DIM, invert = invert, cornerRadiusFraction = 0.42f, gapFraction = 0f)
+            else DotLook(
+                dotOn = 0xFF000000.toInt(), dotOff = 0x14000000, background = 0xFFFFFFFF.toInt(),
+                offDotStyle = OffDotStyle.DIM, invert = invert, cornerRadiusFraction = 0.42f, gapFraction = 0f)
+            return toBitmap(renderDots(frame, 256, look), 256)
         }
 
         private fun openApp(ctx: Context) = PendingIntent.getActivity(ctx, 0,
