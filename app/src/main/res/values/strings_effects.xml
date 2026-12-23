@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="effects_add">+ Add effect</string>
+    <string name="effects_empty">No effects yet</string>
+</resources>
