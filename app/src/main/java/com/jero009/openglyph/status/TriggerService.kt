@@ -158,6 +158,8 @@ class TriggerService : Service() {
             .setOngoing(true)
             .build()
         startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        // Batch 0 seam: feature hooks run last so they see a fully started service.
+        ServiceHooks.start(this, handler)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -182,6 +184,8 @@ class TriggerService : Service() {
 
     override fun onDestroy() {
         AppMode.onFrameNudge = null   // before removing callbacks: a nudge must not re-post during teardown
+        // Batch 0 seam: feature hooks first, while the handler is still usable for cleanup posts.
+        ServiceHooks.stop(this)
         handler.removeCallbacksAndMessages(null)
         Triggers.stop(this)
         CallStatus.stop(this)
