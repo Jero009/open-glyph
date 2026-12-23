@@ -138,10 +138,16 @@ private fun TriggersControls(ctx: Context, onOpenEditor: (String) -> Unit) {
         val open = expanded == tid
         val mode = if (tid == "torch") TriggerMode.HOLD else Settings.triggerMode(ctx, tid)
         val icon = Settings.triggerIcon(ctx, tid)
+        // wp:a2-charging: charging's row subtitle knows the third mode
+        val modeLabel = if (tid == "charging") when (Settings.chargingModeRaw(ctx)) {
+            "HOLD" -> stringResource(R.string.tool_mode_hold)
+            "UNTIL_UNPLUG" -> stringResource(R.string.tool_mode_until)
+            else -> stringResource(R.string.tool_mode_flash)
+        } else stringResource(if (mode == TriggerMode.FLASH) R.string.tool_mode_flash else R.string.tool_mode_hold)
         NtRow(onClick = { expanded = if (open) null else tid }) {
             MatrixView(TriggerIcons.resolve(ctx, tid), 13, Modifier.size(32.dp))
             MainLabel(triggerName(tid),
-                stringResource(if (mode == TriggerMode.FLASH) R.string.tool_mode_flash else R.string.tool_mode_hold)
+                modeLabel
                 + " · "
                 + (if (icon == TriggerIcons.AUTO) stringResource(R.string.tool_icon_auto)
                    else Settings.customGlyphs(ctx).firstOrNull { it.id == icon }?.name ?: stringResource(R.string.tool_icon_auto)))
@@ -178,10 +184,28 @@ private fun TriggerControls(ctx: Context, tid: String, onOpenEditor: (String) ->
         // torch is always a hold in v2.0.1: no FLASH/HOLD picker for it
         if (tid != "torch") {
             Kicker(stringResource(R.string.tool_mode))
-            Segmented(listOf(stringResource(R.string.tool_mode_flash), stringResource(R.string.tool_mode_hold)),
-                if (mode == TriggerMode.FLASH) 0 else 1) { i ->
-                mode = if (i == 0) TriggerMode.FLASH else TriggerMode.HOLD
-                Settings.setTriggerMode(ctx, tid, mode); onChanged()
+            if (tid == "charging") {
+                // wp:a2-charging: three modes for charging (FLASH counts each plug-in,
+                // HOLD re-holds, UNTIL_UNPLUG holds the glyph until the cable comes out)
+                var rawMode by remember { mutableStateOf(Settings.chargingModeRaw(ctx)) }
+                Segmented(listOf(
+                    stringResource(R.string.tool_mode_flash),
+                    stringResource(R.string.tool_mode_hold),
+                    stringResource(R.string.tool_mode_until),
+                ), when (rawMode) { "HOLD" -> 1; "UNTIL_UNPLUG" -> 2; else -> 0 }) { i ->
+                    rawMode = listOf("FLASH", "HOLD", "UNTIL_UNPLUG")[i]
+                    Settings.setChargingModeRaw(ctx, rawMode); onChanged()
+                }
+                var ring by remember { mutableStateOf(Settings.chargingRing(ctx)) }
+                SwitchRow(stringResource(R.string.charging_ring),
+                    stringResource(R.string.charging_ring_hint),
+                    checked = ring, onChecked = { ring = it; Settings.setChargingRing(ctx, it) })
+            } else {
+                Segmented(listOf(stringResource(R.string.tool_mode_flash), stringResource(R.string.tool_mode_hold)),
+                    if (mode == TriggerMode.FLASH) 0 else 1) { i ->
+                    mode = if (i == 0) TriggerMode.FLASH else TriggerMode.HOLD
+                    Settings.setTriggerMode(ctx, tid, mode); onChanged()
+                }
             }
         }
         NtRow(onClick = { pickerOpen = true }) {

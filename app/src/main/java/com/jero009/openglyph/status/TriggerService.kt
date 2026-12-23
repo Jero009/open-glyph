@@ -22,6 +22,7 @@ import com.jero009.openglyph.designs.Designs
 import com.jero009.openglyph.designs.frameIndexAt
 import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.MatrixController
+import com.jero009.openglyph.matrix.sideOf
 import com.jero009.openglyph.shizuku.ShizukuTool
 import java.time.LocalDateTime
 
@@ -104,8 +105,14 @@ class TriggerService : Service() {
                     val now = LocalDateTime.now()
                     // MatrixController skips the SDK write when the frame is content-equal to the
                     // one already on the matrix (static design at the slow tick, clocks included)
-                    MatrixController.showApp(d.render(MatrixController.matrixLength(),
-                        frameIndexAt(d, nowMs - designAnchorMs), now))
+                    var frame = d.render(MatrixController.matrixLength(),
+                        frameIndexAt(d, nowMs - designAnchorMs), now)
+                    // wp:a2-charging: optional battery ring composited onto the design while charging
+                    if (Settings.chargingRing(this@TriggerService)) {
+                        val (charging, fraction) = batteryRingState(this@TriggerService)
+                        if (charging) frame = chargingRingFrame(frame, fraction, sideOf(frame))
+                    }
+                    MatrixController.showApp(frame)
                     designStatic = runCatching {
                         AdaptiveLoop.isStaticDesign(d, MatrixController.matrixLength(),
                             nowMs - designAnchorMs, now)
@@ -208,6 +215,22 @@ class TriggerService : Service() {
         if (taskRemovedShouldReArm(tools, AppMode.holdsActive())) scheduleBootRetry(this)
         super.onTaskRemoved(rootIntent)
     }
+
+    // wp:a2-charging
+    /** Charging state + battery fraction for the optional ring: one sticky ACTION_BATTERY_CHANGED
+     *  read per design-up tick (cheap, no receiver). */
+    private fun batteryRingState(ctx: Context): Pair<Boolean, Double> {
+        val intent = ctx.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            ?: return false to 0.0
+        val status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+        val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == android.os.BatteryManager.BATTERY_STATUS_FULL
+        val level = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1)
+        val fraction = if (level >= 0 && scale > 0) level.toDouble() / scale else 0.0
+        return charging to fraction
+    }
+    // /wp:a2-charging
 
     companion object {
         /** True while this service renders app frames - the AOD toy yields while it is up. */

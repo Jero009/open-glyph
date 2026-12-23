@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- wp:a2-charging: charging trigger's third mode + optional battery ring -->
+<resources>
+    <string name="tool_mode_until">Until unplug</string>
+    <string name="charging_ring">Battery ring</string>
+    <string name="charging_ring_hint">While charging, draw a ring around the AOD design that fills with the battery percent.</string>
+</resources>
