@@ -32,14 +32,14 @@ class ScrollTest {
     }
 
     @Test fun `left and right scroll differ`() {
-        val l = scroll("AB", PIXEL, ScrollDir.L, 4, 1000, n)
-        val r = scroll("AB", PIXEL, ScrollDir.R, 4, 1000, n)
+        val l = scroll("AB", PIXEL, ScrollDir.L, 4, 500, n)
+        val r = scroll("AB", PIXEL, ScrollDir.R, 4, 500, n)
         assertFalse(l.contentEquals(r))
     }
 
     @Test fun `up and down scroll differ`() {
-        val u = scroll("AB", PIXEL, ScrollDir.U, 4, 1000, n)
-        val d = scroll("AB", PIXEL, ScrollDir.D, 4, 1000, n)
+        val u = scroll("AB", PIXEL, ScrollDir.U, 4, 500, n)
+        val d = scroll("AB", PIXEL, ScrollDir.D, 4, 500, n)
         assertFalse(u.contentEquals(d))
     }
 
@@ -60,10 +60,11 @@ class ScrollTest {
         }
     }
 
-    @Test fun `only the round window is lit`() {
+    @Test fun `only the round window is lit and only in two levels`() {
         val f = scroll("GLYPH 12:34", DOT, ScrollDir.L, 5, 777, n)
         for (i in f.indices) {
-            if (inCircle(n, i % n, i / n)) assertTrue(f[i] >= 0) else assertEquals(0, f[i])
+            if (inCircle(n, i % n, i / n)) assertTrue("pixel $i", f[i] == 0 || f[i] == 255)
+            else assertEquals("corner $i", 0, f[i])
         }
     }
 }

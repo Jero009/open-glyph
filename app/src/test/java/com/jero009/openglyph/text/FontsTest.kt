@@ -7,7 +7,8 @@ import java.io.File
 
 /** Font tables: full charset, fixed cells, bit rows, non-empty glyphs (space may be blank). */
 class FontsTest {
-    private val charset = ('A'..'Z') + ('0'..'9') + ".,:!?'-/()%{}" + ' '
+    private val charset: List<Char> =
+        ('A'..'Z').toList() + ('0'..'9').toList() + ".,:!?'-/()%{}".toList() + listOf(' ')
 
     private fun checkFont(label: String, f: Font) {
         assertEquals("charset for $label", charset.sorted(), f.glyphs.keys.sorted())

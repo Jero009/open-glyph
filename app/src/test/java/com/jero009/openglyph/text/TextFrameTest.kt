@@ -24,8 +24,10 @@ class TextFrameTest {
 
     @Test fun `compose centres short text`() {
         val f = compose("HI", PIXEL, n)!!
-        // H row 0 at y0 = (13-5)/2 = 4; text width 7, so x0 = (13-7)/2 = 3
-        for (x in 3..5) assertEquals("H top row col $x", 255, f[4 * n + x])
+        // H spans x = (13-7)/2 = 3..5, rows y0 = (13-5)/2 = 4..8; row 2 is the full crossbar
+        for (x in 3..5) assertEquals("H crossbar col $x", 255, f[6 * n + x])
+        assertEquals("H left stem", 255, f[4 * n + 3])
+        assertEquals("between the stems stays dark", 0, f[4 * n + 4])
         assertEquals("left margin stays dark", 0, f[4 * n + 2])
         assertEquals("round corner stays dark", 0, f[0])
     }
