@@ -16,8 +16,12 @@ import android.os.Handler
 import android.provider.Settings
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
+import com.jero009.openglyph.matrix.inCircle
 import com.jero009.openglyph.data.Settings as Prefs
 import com.jero009.openglyph.data.TriggerMode
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.roundToInt
 import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.Frame
 import java.util.concurrent.Executor
@@ -35,6 +39,56 @@ internal fun torchDispatch(mode: TriggerMode, was: Boolean?, now: Boolean): Torc
 
 /** Pure airplane poll mapping (JVM tested): Settings.Global.AIRPLANE_MODE_ON (0 = off, nonzero = on). */
 internal fun airplaneOn(raw: Int): Boolean = raw != 0
+
+// wp:a2-charging
+/** What Triggers.set() should do to the matrix for the charging trigger (WP-A2). */
+enum class ChargingAction { FLASH_ONCE, HOLD_ON, HOLD_CLEAR, NONE }
+
+const val CHARGING_MODE_UNTIL_UNPLUG = "UNTIL_UNPLUG"
+
+/** Pure charging dispatch (JVM tested): plug-in fires once (FLASH) or holds until unplug
+ *  (HOLD / UNTIL_UNPLUG); battery-change churn while already charging NEVER re-triggers;
+ *  unplug clears a hold. First samples (was == null) seed like every other trigger:
+ *  hold modes hold, FLASH stays silent (no flash for a state that predates the restart). */
+internal fun chargingDispatch(mode: String, was: Boolean?, now: Boolean): ChargingAction = when {
+    !now -> if (was == true) ChargingAction.HOLD_CLEAR else ChargingAction.NONE
+    was == true -> ChargingAction.NONE
+    else -> when (mode) {
+        CHARGING_MODE_UNTIL_UNPLUG, TriggerMode.HOLD.name -> ChargingAction.HOLD_ON
+        else -> ChargingAction.FLASH_ONCE
+    }
+}
+
+/** Charging-ring cap: dots whose authored brightness is at or below this (12.5 percent)
+ *  count as "dark" and may carry the ring; brighter dots keep their design value. */
+const val RING_MAX_AUTHORED = 32
+
+/** Ring LED brightness (WP-A2, Museum 16.6). */
+const val RING_BRIGHTNESS = 120
+
+/** Pure ring composite (JVM tested): a battery ring swept clockwise from 12 o'clock around
+ *  the round window - [fraction] of the in-circle dots the design leaves dark (authored
+ *  brightness <= [RING_MAX_AUTHORED]) become [RING_BRIGHTNESS]; every lit design dot and
+ *  everything outside the round window keeps its authored value, so the ring can never
+ *  overwrite the design. */
+fun chargingRingFrame(design: Frame, fraction: Double, n: Int): Frame {
+    val out = design.copyOf()
+    val dots = ArrayList<Pair<Int, Double>>()
+    val c = (n - 1) / 2.0
+    for (y in 0 until n) for (x in 0 until n) {
+        if (!inCircle(n, x, y)) continue
+        val i = y * n + x
+        if (design[i] > RING_MAX_AUTHORED) continue
+        var angle = atan2(x - c, c - y)   // 0 at 12 o'clock, growing clockwise
+        if (angle < 0) angle += 2 * PI
+        dots.add(i to angle)
+    }
+    dots.sortBy { it.second }
+    val lit = (fraction.coerceIn(0.0, 1.0) * dots.size).roundToInt()
+    for (k in 0 until lit) out[dots[k].first] = RING_BRIGHTNESS
+    return out
+}
+// /wp:a2-charging
 
 /** Trigger engine: system state changes become glyph flashes or dimmed holds, per the per-trigger settings. */
 object Triggers {
@@ -139,8 +193,11 @@ object Triggers {
         // The broadcast receiver stays registered (it makes reactions instant).
         set(ctx, "airplane", airplaneOn(Settings.Global.getInt(ctx.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0)))
         for ((id, now) in state)
-            // torch holds while the flashlight is on regardless of its stored mode; other holds re-arm in HOLD mode only
-            if (now && !AppMode.hasHold("trigger:$id") && (id == "torch" || Prefs.triggerMode(ctx, id) == TriggerMode.HOLD))
+            // torch holds while the flashlight is on regardless of its stored mode; charging
+            // re-arms in HOLD/UNTIL_UNPLUG; other holds re-arm in HOLD mode only
+            if (now && !AppMode.hasHold("trigger:$id") &&
+                (id == "torch" || (id == "charging" && Prefs.chargingModeRaw(ctx) != "FLASH") ||
+                    Prefs.triggerMode(ctx, id) == TriggerMode.HOLD))
                 AppMode.hold("trigger:$id") { dim(animIcon(ctx, id)) }
     }
 
@@ -172,6 +229,19 @@ object Triggers {
                 TorchAction.HOLD_CLEAR -> AppMode.hold("trigger:$id", null)
                 TorchAction.NONE -> {}
             }
+            return
+        }
+        // wp:a2-charging
+        // The charging trigger gets its own dispatch (FLASH once / HOLD / UNTIL_UNPLUG,
+        // churn never re-triggers); everything else keeps the generic FLASH/HOLD path.
+        if (id == "charging") {
+            when (chargingDispatch(Prefs.chargingModeRaw(ctx), was, now)) {
+                ChargingAction.FLASH_ONCE -> if (was == false) flashIcon(ctx, id)
+                ChargingAction.HOLD_ON -> AppMode.hold("trigger:$id") { dim(animIcon(ctx, id)) }
+                ChargingAction.HOLD_CLEAR -> AppMode.hold("trigger:$id", null)
+                ChargingAction.NONE -> {}
+            }
+            if (!now) AppMode.hold("trigger:$id", null)
             return
         }
         // The first sample after a (re)start seeds the state: no flash, but an already-on

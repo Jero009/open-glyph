@@ -767,4 +767,15 @@ object Settings {
     fun shakeVibrate(ctx: Context): Boolean = p(ctx).getBoolean("shake_vibrate", false)
     fun setShakeVibrate(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("shake_vibrate", on).apply()
     // /wp:a1-shake
+
+    // wp:a2-charging
+    /** Charging trigger mode: "FLASH" | "HOLD" | "UNTIL_UNPLUG" (raw, in trigger_mode_charging;
+     *  raw because TriggerMode is a 2-value enum and the third mode is charging-only). */
+    fun chargingModeRaw(ctx: Context): String = p(ctx).getString("trigger_mode_charging", "FLASH") ?: "FLASH"
+    fun setChargingModeRaw(ctx: Context, raw: String) = p(ctx).edit().putString("trigger_mode_charging", raw).apply()
+
+    /** Optional battery ring composited around the AOD design while charging. */
+    fun chargingRing(ctx: Context): Boolean = p(ctx).getBoolean("charging_ring", false)
+    fun setChargingRing(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("charging_ring", on).apply()
+    // /wp:a2-charging
 }
