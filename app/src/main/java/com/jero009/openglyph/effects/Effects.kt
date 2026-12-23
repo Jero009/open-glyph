@@ -48,9 +48,13 @@ fun range(frame: Frame, min: Int, max: Int): Frame {
 fun brightness(frame: Frame, factor: Float): Frame =
     Frame(frame.size) { i -> (frame[i] * factor).roundToInt().coerceIn(0, WHITE) }
 
-/** Push or pull away from mid grey ([factor] 1 = unchanged, 2 = hard, 0.5 = soft). */
-fun contrast(frame: Frame, factor: Float): Frame =
-    Frame(frame.size) { i -> ((frame[i] - 128) * factor + 128).roundToInt().coerceIn(0, WHITE) }
+/** Push or pull away from mid grey ([factor] 1 = unchanged, 2 = hard, 0.5 = soft); the mask stays dark. */
+fun contrast(frame: Frame, factor: Float): Frame {
+    val n = sideOf(frame)
+    return Frame(frame.size) { i ->
+        if (inCircle(n, i % n, i / n)) ((frame[i] - 128) * factor + 128).roundToInt().coerceIn(0, WHITE) else 0
+    }
+}
 
 /** Keep the left half and mirror it onto the right: symmetric about the vertical axis. */
 fun mirror(frame: Frame): Frame {
