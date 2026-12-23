@@ -32,7 +32,9 @@ fun scroll(text: String, font: Font, dir: ScrollDir, speed: Int, tMs: Long, n: I
             }
         }
     } else {
-        val h = font.advance(text)
+        // Vertical strip: one cellH+1 band per glyph (trailing gap mirrors advance's seam).
+        // advance() counts columns, not rows, and under-allocates for the non-square cells.
+        val h = text.count { it in font.glyphs } * (font.cellH + 1)
         if (h == 0) return out
         val strip = Frame(h * font.cellW)
         var y = 0
