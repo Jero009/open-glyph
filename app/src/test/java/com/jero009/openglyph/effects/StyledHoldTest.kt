@@ -82,11 +82,11 @@ class StyledHoldTest {
         val steps = listOf(EffectStep("Breathe", periodMs = 1000) { f, e -> breathe(f, 1000, e) })
         val h = hold(inMs = 400, steps = steps)
         h.start(sched)
-        nowMs += 400
-        assertTrue(disc.contentEquals(h.frame()))
+        nowMs += 400                                       // in done, breathe at p=400: level 51
+        assertEquals(51, h.frame()!![6 * n + 6])
         nowMs += 100                                       // elapsed 500: mid period
         assertTrue(h.frame()!!.all { it == 0 })
-        nowMs += 500                                       // elapsed 1000: wrapped
+        nowMs += 500                                       // elapsed 1000: wrapped to full
         assertTrue(disc.contentEquals(h.frame()))
         assertTrue("start schedules the breathe boundary", scheduled.contains(1000))
     }
