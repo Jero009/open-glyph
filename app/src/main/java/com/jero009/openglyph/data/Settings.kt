@@ -758,4 +758,13 @@ object Settings {
     fun setAutomationEventsStore(ctx: Context, store: String) =
         p(ctx).edit().putString("wp:b1_events", store).apply()
     // /wp:b1-automation
+    // wp:a1-shake
+    /** Shake sensitivity: "firm" | "medium" | "gentle" (hit thresholds 30/25/20 m/s^2). */
+    fun shakeSensitivityRaw(ctx: Context): String = p(ctx).getString("shake_sensitivity", "medium") ?: "medium"
+    fun setShakeSensitivityRaw(ctx: Context, raw: String) = p(ctx).edit().putString("shake_sensitivity", raw).apply()
+
+    /** Optional short vibration when the shake fires. */
+    fun shakeVibrate(ctx: Context): Boolean = p(ctx).getBoolean("shake_vibrate", false)
+    fun setShakeVibrate(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("shake_vibrate", on).apply()
+    // /wp:a1-shake
 }

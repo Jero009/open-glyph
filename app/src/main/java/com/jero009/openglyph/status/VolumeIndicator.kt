@@ -26,6 +26,11 @@ object VolumeIndicator {
     private var receiver: BroadcastReceiver? = null
     private var logged = false
     private var lastEventMs = 0L     // diagnostics: ms gap between consecutive volume events
+    // wp:a1-shake
+    /** Moment of the last volume event (SystemClock base): the shake pipeline rejects
+     *  shakes within 2 s of any volume-key press (Museum 16.5 pocket/cable rule). */
+    @Volatile var lastVolumeEventMs: Long = 0L
+    // /wp:a1-shake
     private var lastExtendedBucket = Int.MIN_VALUE   // bucket of the last authoritative x10 event
     private val handler = Handler(Looper.getMainLooper())
     private val pendingBuckets = ArrayDeque<Int>()   // buckets waiting for display, oldest first
@@ -110,6 +115,9 @@ object VolumeIndicator {
                 //   ("UI 10 -> glyph 10")
                 val gap = now - lastEventMs
                 lastEventMs = now
+                // wp:a1-shake
+                lastVolumeEventMs = now
+                // /wp:a1-shake
                 val bucket: Int
                 when {
                     extended -> {

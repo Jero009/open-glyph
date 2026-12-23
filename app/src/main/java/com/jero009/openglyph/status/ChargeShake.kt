@@ -13,21 +13,19 @@ import com.jero009.openglyph.data.CustomGlyph
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.data.Settings.V4_MAX_FRAME_MS
 import com.jero009.openglyph.data.Settings.V4_MIN_FRAME_MS
+import com.jero009.openglyph.gestures.Sensitivity
+import com.jero009.openglyph.gestures.ShakePipeline
 import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.MatrixController
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 /** v2.6 charging shake percent pack. While the Battery tool is on, an accelerometer listener
  *  detects a shake and flashes the active charge pack's glyph for the current battery percent
  *  bucket: an animated glyph plays ONE full cycle at its own per-frame durations, a static glyph
  *  flashes 4 s, an empty slot falls back to the plain percent number. Fires only when the phone
- *  is LAYING FLAT (2.6.1), plugged in or not. */
-
-/** Raw-magnitude shake threshold in m/s^2: a deliberate shake peaks 30-40, gravity 9.8,
- *  cable/pocket wiggle and table knocks stay below ~22. Jernej: 15 and 20 both fired too
- *  easily (2.6.1); tune from Diagnostics if the phone disagrees. */
-const val SHAKE_THRESHOLD_MS2 = 25f
+ *  is LAYING FLAT (2.6.1), plugged in or not. WP-A1: detection itself delegated to the shared
+ *  gestures.ShakePipeline (Museum 16.5: stillness arm, gravity EMA, pocket + volume gates,
+ *  sensitivity thresholds) - this file keeps only session + playback. */
 
 /** Pure (JVM tested): the phone is FACE DOWN - screen toward the table, glyph toward the sky
  *  (gravity along -z in Android's device frame). The shake pack only fires from this pose
@@ -35,10 +33,8 @@ const val SHAKE_THRESHOLD_MS2 = 25f
 internal fun isFacingDown(gx: Float, gy: Float, gz: Float): Boolean =
     abs(gx) < 4f && abs(gy) < 4f && gz < -6f
 
-/** Low-pass factor for the smoothed gravity vector the pose gate reads (per sample). */
-internal const val GRAVITY_EMA = 0.15f
-
-/** Minimum gap between two shake triggers, ms - one shake fires one flash. */
+/** Minimum gap between two shake triggers, ms - one shake fires one flash. (WP-A1: the
+ *  re-arm gate; the 500 ms debounce lives in gestures/ShakeDetector.kt.) */
 const val SHAKE_REFRACTORY_MS = 1500L
 
 /** Static (empty slot / single-frame glyph) flash length, ms. */
@@ -56,10 +52,6 @@ const val SHAKE_MAX_CYCLE_MS = 15000L
  *  clamped percent. */
 fun chargeBucket(percent: Int, fine: Boolean = false): Int =
     if (fine) percent.coerceIn(0, 100) else ((percent / 10).coerceIn(0, 10)) * 10
-
-/** Pure (JVM tested): a raw acceleration magnitude above the threshold, refractory window passed. */
-internal fun shakeDetected(magnitude: Float, lastTriggerMs: Long, nowMs: Long): Boolean =
-    magnitude > SHAKE_THRESHOLD_MS2 && nowMs - lastTriggerMs >= SHAKE_REFRACTORY_MS
 
 /** Pure (JVM tested): the per-frame playback duration of a glyph, clamped like store v4. */
 private fun frameMs(glyph: CustomGlyph, index: Int): Long =
@@ -114,14 +106,22 @@ object ChargeShake {
         AppMode.render()   // drop the hold on the next tick so the AOD design resumes
     }
     @Volatile private var lastTriggerMs = 0L
-    /** Smoothed gravity (ema per axis) - the pose gate reads this, never a raw shake sample. */
-    private var sgx = 0f; private var sgy = 0f; private var sgz = 0f
+    /** WP-A1: the shared gesture pipeline (gravity EMA, stillness arm, pocket gate, thresholds). */
+    private var pipeline = ShakePipeline(Sensitivity.MEDIUM)
+    /** Which stored sensitivity the current pipeline was built from (rebuild on change). */
+    private var pipelineSensitivityRaw: String? = null
 
     /** Ensures the sensor matches the Battery tool state: registered while the tool is on,
      *  unregistered when it goes off. The wake lock follows the CABLE, not the session.
-     *  [charging] is also remembered for the shake moment: it picks the unplugged pack. */
+     *  [charging] is also remembered for the shake moment: it picks the unplugged pack.
+     *  WP-A1: the pipeline rebuilds when the stored sensitivity changed (no tool restart). */
     fun sync(ctx: Context, charging: Boolean) {
         chargingNow = charging
+        val raw = Settings.shakeSensitivityRaw(ctx)
+        if (raw != pipelineSensitivityRaw) {
+            pipeline = ShakePipeline(Sensitivity.of(raw))
+            pipelineSensitivityRaw = raw
+        }
         if (listener == null) start(ctx)
         val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
         if (charging && wakeLock == null) {
@@ -143,14 +143,20 @@ object ChargeShake {
         val l = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 val v = event.values
-                sgx += (v[0] - sgx) * GRAVITY_EMA
-                sgy += (v[1] - sgy) * GRAVITY_EMA
-                sgz += (v[2] - sgz) * GRAVITY_EMA
-                val magnitude = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
                 val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
-                if (isFacingDown(sgx, sgy, sgz) && shakeDetected(magnitude, lastTriggerMs, now)) {
+                // WP-A1: detection lives in gestures/ShakePipeline; the face-down pose gate
+                // (2.6.4, unchanged) and the vibration option stay here at the call site.
+                val fired = pipeline.onSample(
+                    v[0].toDouble(), v[1].toDouble(), v[2].toDouble(), now,
+                    VolumeIndicator.lastVolumeEventMs,
+                )
+                if (fired) {
                     lastTriggerMs = now
-                    onShake(ctx, now)
+                    val g = pipeline.gravity
+                    if (isFacingDown(g.x.toFloat(), g.y.toFloat(), g.z.toFloat())) {
+                        onShake(ctx, now)
+                        if (Settings.shakeVibrate(ctx)) vibrateOnce(ctx)
+                    }
                 }
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
@@ -174,6 +180,14 @@ object ChargeShake {
         handler.removeCallbacks(endPlayback)
         AppMode.hold(HOLD_ID, null)
         MatrixController.log("charge shake sensor off")
+    }
+
+    /** Optional buzz on fire (WP-A1): a short click, best effort - vibration is cosmetic. */
+    private fun vibrateOnce(ctx: Context) {
+        runCatching {
+            ctx.getSystemService(android.os.Vibrator::class.java)
+                ?.vibrate(android.os.VibrationEffect.createPredefined(android.os.VibrationEffect.EFFECT_CLICK))
+        }
     }
 
     /** The shake moment: resolve the pack's glyph for the current percent bucket and show it.
