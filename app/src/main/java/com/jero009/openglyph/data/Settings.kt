@@ -716,4 +716,46 @@ object Settings {
     /** store v4 per-frame durations: the GIF-playable range (one LED refresh per 20 ms, nothing over 2 s). */
     internal const val V4_MIN_FRAME_MS = 20
     internal const val V4_MAX_FRAME_MS = 2000
+
+    // wp:b1-automation
+    // Master switch deliberately NOT here: it is toolEnabled(ctx, "automation") / setToolEnabled
+    // (stored as tool_automation), so the existing anyToolEnabled keeps TriggerService alive
+    // with zero edits. Everything below rides the same "open_glyph" prefs under wp:b1 keys.
+
+    /** "Tell other apps" outbound switch (ACTION_TRIGGER broadcasts). */
+    fun automationTellApps(ctx: Context): Boolean = p(ctx).getBoolean("wp:b1_tell_apps", false)
+    fun setAutomationTellApps(ctx: Context, on: Boolean) =
+        p(ctx).edit().putBoolean("wp:b1_tell_apps", on).apply()
+
+    /** The automation API key: generated once, persisted; [regenerate] returns the new one. */
+    fun automationKey(ctx: Context): String {
+        var k = p(ctx).getString("wp:b1_key", null)
+        if (k == null) {
+            k = com.jero009.openglyph.automation.Automation.generateKey()
+            p(ctx).edit().putString("wp:b1_key", k).apply()
+        }
+        return k
+    }
+
+    fun regenerateAutomationKey(ctx: Context): String {
+        val k = com.jero009.openglyph.automation.Automation.generateKey()
+        p(ctx).edit().putString("wp:b1_key", k).apply()
+        return k
+    }
+
+    /** Wrong-key attempt timestamps, comma-separated; purged to the 7-day window on every write. */
+    fun automationWrongKeys(ctx: Context): List<Long> =
+        p(ctx).getString("wp:b1_wrong_keys", "")?.split(',')?.mapNotNull { it.toLongOrNull() } ?: emptyList()
+
+    fun recordAutomationWrongKey(ctx: Context, nowMs: Long) {
+        val next = com.jero009.openglyph.automation.Automation
+            .recordWrongKey(nowMs, automationWrongKeys(ctx))
+        p(ctx).edit().putString("wp:b1_wrong_keys", next.joinToString(",")).apply()
+    }
+
+    /** Named automation event store (`name|glyphRef|W|O` lines) the settings card edits. */
+    fun automationEventsStore(ctx: Context): String = p(ctx).getString("wp:b1_events", "") ?: ""
+    fun setAutomationEventsStore(ctx: Context, store: String) =
+        p(ctx).edit().putString("wp:b1_events", store).apply()
+    // /wp:b1-automation
 }
