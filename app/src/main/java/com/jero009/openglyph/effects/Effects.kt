@@ -80,9 +80,9 @@ fun outline(frame: Frame): Frame {
 }
 
 /** Slow fade down/up loop: a triangle wave over [periodMs] (mid period is legitimately all
- *  dark, the documented dip). elapsedMs wraps by modulo; periodMs <= 0 returns a copy. */
+ *  dark, the documented dip). elapsedMs wraps by modulo; periodMs <= 1 (too small to loop) returns a copy. */
 fun breathe(frame: Frame, periodMs: Long, elapsedMs: Long): Frame {
-    if (periodMs <= 0) return frame.copyOf()
+    if (periodMs <= 1) return frame.copyOf()
     val half = periodMs / 2
     val p = elapsedMs.mod(periodMs)
     val d = if (p < half) p else periodMs - p
