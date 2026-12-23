@@ -25,8 +25,9 @@ class StyledHold(
     private val kind: TransitionKind = TransitionKind.Fade,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    private var startAt = 0L
-    private var stopAt = Long.MAX_VALUE
+    // attach()/detach() may be called from any thread; frame() is pulled on the service render loop.
+    @Volatile private var startAt = 0L
+    @Volatile private var stopAt = Long.MAX_VALUE
 
     /** True once finished: stopped and fully faded out, or aborted. */
     fun done(): Boolean = stopAt != Long.MAX_VALUE && now() >= stopAt + outMs
