@@ -30,10 +30,14 @@ fun compose(text: String, font: Font, n: Int): Frame? {
 /**
  * Fill a text template: {sender} becomes the sender name, %battery the battery percent
  * with a percent sign (the unit is part of the placeholder), {time} the HH:MM 24h string
- * the caller passes in. An empty result means "nothing to show" and returns null.
+ * the caller passes in. One pass: values are inserted verbatim, placeholders inside a
+ * substituted value are not replaced again. An empty result returns null.
  */
 fun substitute(template: String, sender: String, batteryPercent: Int, time: String): String? =
-    template.replace("{sender}", sender)
-        .replace("%battery", "$batteryPercent%")
-        .replace("{time}", time)
-        .ifEmpty { null }
+    Regex("\\{sender\\}|%battery|\\{time\\}").replace(template) { m ->
+        when (m.value) {
+            "{sender}" -> sender
+            "%battery" -> "$batteryPercent%"
+            else -> time
+        }
+    }.ifEmpty { null }
