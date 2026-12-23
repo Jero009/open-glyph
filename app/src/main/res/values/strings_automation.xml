@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- wp:b1-automation -->
+<resources>
+    <string name="automation_title">Automation</string>
+    <string name="automation_enable">Automation API</string>
+    <string name="automation_hint">Let Tasker, MacroDroid and similar apps drive the Matrix with broadcasts. The key is required with every command.</string>
+    <string name="automation_tell_apps">Tell other apps</string>
+    <string name="automation_tell_apps_hint">Broadcast which status trigger just played.</string>
+    <string name="automation_key_label">API key (tap to copy, hold to regenerate)</string>
+    <string name="automation_regenerate">Regenerate</string>
+    <string name="automation_copied">Key copied</string>
+    <string name="automation_wrong_keys">Wrong-key attempts, last 7 days: %1$d</string>
+    <string name="automation_events">Events</string>
+    <string name="automation_events_empty">No events yet. Add one below, then run it with the RUN action.</string>
+    <string name="automation_event_name_hint">Event name</string>
+    <string name="automation_event_glyph">Glyph</string>
+    <string name="automation_event_while">While-it-lasts</string>
+    <string name="automation_event_once">Once</string>
+    <string name="automation_event_add">Add event</string>
+    <string name="automation_delete">Delete</string>
+</resources>

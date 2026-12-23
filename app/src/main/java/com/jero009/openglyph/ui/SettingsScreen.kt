@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,6 +44,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.jero009.openglyph.R
+import com.jero009.openglyph.automation.Automation
+import com.jero009.openglyph.automation.AutomationEvents
 import com.jero009.openglyph.data.BackupData
 import com.jero009.openglyph.data.BackupPack
 import com.jero009.openglyph.data.BackupParseResult
@@ -95,6 +98,7 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
         NavRow(stringResource(R.string.settings_volume), onClick = { onOpenTool("volume") })
         NavRow(stringResource(R.string.settings_pomodoro), onClick = { onOpenTool("pomodoro") })
         NightScheduleCard(ctx)
+        AutomationCard(ctx)
 
         // Nothing OS stops idle background apps and can block their sticky restarts unless the
         // app is exempted. Battery exemption is Android's documented exemption for background
@@ -364,3 +368,118 @@ private fun TimePickDialog(which: Int, onPick: (Int) -> Unit, onClose: () -> Uni
         containerColor = Surface,
     )
 }
+
+// wp:b1-automation
+/** One card owning the whole automation surface (Museum 16.7): master switch, tell-apps
+ *  switch, key display (tap to copy, hold to regenerate), 7-day wrong-key count, and the
+ *  named event list (name, glyph, once/while-it-lasts) RUN commands play. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun AutomationCard(ctx: android.content.Context) {
+    var enabled by remember { mutableStateOf(Settings.toolEnabled(ctx, TOOL_ID_AUTOMATION)) }
+    var tellApps by remember { mutableStateOf(Settings.automationTellApps(ctx)) }
+    var key by remember { mutableStateOf(Settings.automationKey(ctx)) }
+    var store by remember { mutableStateOf(Settings.automationEventsStore(ctx)) }
+    var customs by remember { mutableStateOf(Settings.visibleCustomGlyphs(ctx)) }
+    var wrongKeys by remember { mutableStateOf(Automation.wrongKeyCount(System.currentTimeMillis(), Settings.automationWrongKeys(ctx))) }
+    var newName by remember { mutableStateOf("") }
+    var newRef by remember { mutableStateOf<String?>(null) }
+    var newWhile by remember { mutableStateOf(true) }
+    var glyphMenu by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+
+    fun refresh() {
+        store = Settings.automationEventsStore(ctx)
+        customs = Settings.visibleCustomGlyphs(ctx)
+        wrongKeys = Automation.wrongKeyCount(System.currentTimeMillis(), Settings.automationWrongKeys(ctx))
+    }
+
+    SectionHeader(stringResource(R.string.automation_title))
+    NtCard {
+        SwitchRow(stringResource(R.string.automation_enable), stringResource(R.string.automation_hint),
+            checked = enabled, onChecked = {
+                Settings.setToolEnabled(ctx, TOOL_ID_AUTOMATION, it)
+                enabled = it
+            })
+        SwitchRow(stringResource(R.string.automation_tell_apps), stringResource(R.string.automation_tell_apps_hint),
+            checked = tellApps, onChecked = {
+                Settings.setAutomationTellApps(ctx, it)
+                tellApps = it
+            })
+
+        Kicker(stringResource(R.string.automation_key_label))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(key, style = MaterialTheme.typography.labelMedium, color = White,
+                modifier = Modifier.weight(1f).combinedClickable(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(key))
+                        Toast.makeText(ctx, R.string.automation_copied, Toast.LENGTH_SHORT).show()
+                    },
+                    onLongClick = { key = Settings.regenerateAutomationKey(ctx) },
+                ))
+            TextButton(onClick = { key = Settings.regenerateAutomationKey(ctx) }) {
+                Text(stringResource(R.string.automation_regenerate).uppercase(), color = Dim)
+            }
+        }
+        Text(stringResource(R.string.automation_wrong_keys, wrongKeys),
+            style = MaterialTheme.typography.bodySmall, color = Dim)
+
+        Kicker(stringResource(R.string.automation_events))
+        val events = AutomationEvents.decode(store)
+        if (events.isEmpty()) {
+            Text(stringResource(R.string.automation_events_empty),
+                style = MaterialTheme.typography.bodySmall, color = Dim)
+        }
+        events.forEach { ev ->
+            NtRow {
+                MainLabel(ev.name)
+                Text(ev.glyphRef.removePrefix("custom:") + if (ev.whileItLasts) "  W" else "  O",
+                    style = MaterialTheme.typography.labelSmall, color = Dim,
+                    modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    Settings.setAutomationEventsStore(ctx, AutomationEvents.removeEventOp(store, ev.name))
+                    refresh()
+                }) { Text(stringResource(R.string.automation_delete).uppercase(), color = SignalRed) }
+            }
+        }
+
+        OutlinedTextField(value = newName, onValueChange = { newName = it }, singleLine = true,
+            label = { Text(stringResource(R.string.automation_event_name_hint)) },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = White, unfocusedBorderColor = Hairline,
+                focusedTextColor = White, unfocusedTextColor = White, cursorColor = White),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        NtRow(onClick = { glyphMenu = true }) {
+            MainLabel(newRef?.removePrefix("custom:") ?: stringResource(R.string.automation_event_glyph))
+        }
+        androidx.compose.material3.DropdownMenu(expanded = glyphMenu, onDismissRequest = { glyphMenu = false }) {
+            customs.forEach { g ->
+                androidx.compose.material3.DropdownMenuItem(text = { Text(g.name, color = White) },
+                    onClick = { newRef = g.id; glyphMenu = false })
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { newWhile = true }) {
+                Text(stringResource(R.string.automation_event_while).uppercase(),
+                    color = if (newWhile) White else Dim)
+            }
+            TextButton(onClick = { newWhile = false }) {
+                Text(stringResource(R.string.automation_event_once).uppercase(),
+                    color = if (!newWhile) White else Dim)
+            }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = {
+                val ref = newRef ?: return@TextButton
+                val next = AutomationEvents.upsertEventOp(store, newName.trim(), ref, newWhile)
+                    ?: return@TextButton
+                Settings.setAutomationEventsStore(ctx, next)
+                newName = ""
+                refresh()
+            }) { Text(stringResource(R.string.automation_event_add).uppercase(), color = White) }
+        }
+    }
+}
+
+/** Master switch id: stored as tool_automation, so anyToolEnabled keeps TriggerService alive unchanged. */
+private const val TOOL_ID_AUTOMATION = "automation"
+// /wp:b1-automation
