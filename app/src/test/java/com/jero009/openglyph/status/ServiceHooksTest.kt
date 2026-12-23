@@ -84,4 +84,36 @@ class ServiceHooksTest {
         ServiceHooks.stopAll(hooks, Ctx(7), {})
         assertEquals(listOf("start ctx=7 handler=9", "stop ctx=7"), seen)
     }
+
+    @Test
+    fun `a hook throwing in both onStart and onStop has both failures isolated and logged`() {
+        val calls = ArrayList<String>()
+        val hooks = listOf(
+            hook("1", { calls.add("start1") }, { calls.add("stop1") }),
+            hook("boom", { throw IllegalStateException("boomStart") }, { throw IllegalStateException("boomStop") }),
+            hook("3", { calls.add("start3") }, { calls.add("stop3") }),
+        )
+        val log = ArrayList<String>()
+        ServiceHooks.startAll(hooks, args = Any(), log = { log.add(it) })
+        ServiceHooks.stopAll(hooks, args = Any(), log = { log.add(it) })
+        // both neighbours run despite the throwing hook, in order / reverse order
+        assertEquals(listOf("start1", "start3", "stop3", "stop1"), calls)
+        assertEquals(
+            listOf("hook boom start failed: boomStart", "hook boom stop failed: boomStop"),
+            log,
+        )
+    }
+
+    @Test
+    fun `onStop is invoked even after the hook's onStart threw`() {
+        // stopAll does not know whether a start succeeded: the hook stays in the list, so its
+        // onStop runs regardless. This pins the "onStop must be safe without onStart" rule.
+        val calls = ArrayList<String>()
+        val hooks = listOf(
+            hook("boom", { throw IllegalStateException("kaboom") }, { calls.add("stopBoom") }),
+        )
+        ServiceHooks.startAll(hooks, args = Any(), log = {})
+        ServiceHooks.stopAll(hooks, args = Any(), log = {})
+        assertEquals(listOf("stopBoom"), calls)
+    }
 }

@@ -184,7 +184,9 @@ class TriggerService : Service() {
 
     override fun onDestroy() {
         AppMode.onFrameNudge = null   // before removing callbacks: a nudge must not re-post during teardown
-        // Batch 0 seam: feature hooks first, while the handler is still usable for cleanup posts.
+        // Batch 0 seam: feature hooks stop first, while the service's own tools and state are
+        // still live and before the handler is drained; do synchronous cleanup (never rely on
+        // handler posts made during stop executing, they are erased by the drain below).
         ServiceHooks.stop(this)
         handler.removeCallbacksAndMessages(null)
         Triggers.stop(this)
