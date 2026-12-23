@@ -6,6 +6,11 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Messenger
+// wp:a8-floor
+import android.content.Context
+import android.os.BatteryManager
+import com.jero009.openglyph.matrix.cleared
+// /wp:a8-floor
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.designs.Designs
 import com.jero009.openglyph.designs.animationDelayMs
@@ -23,6 +28,9 @@ import java.time.LocalDateTime
  */
 class AodGalleryToyService : Service() {
     private var tick = 0
+    // wp:a8-floor
+    private var floorTripped = false   // edge flag: the battery-floor trip/recovery logs fire once per transition
+    // /wp:a8-floor
     private val handler = Handler(Looper.getMainLooper())
     private val animator = object : Runnable {
         override fun run() {
@@ -64,6 +72,27 @@ class AodGalleryToyService : Service() {
     /** Pushes the current design frame; returns the delay for the next animation step. */
     private fun render(): Long {
         val ctx = applicationContext
+        // wp:a8-floor
+        // WP-A8 battery floor: while the battery capacity is below the configured floor the toy
+        // renders nothing (all-dark frame, the toy turn-off push) until the level recovers.
+        // Re-checked every tick via the 1000 ms cadence below. Runs only in toy mode - render()
+        // is never reached while a tool owns the session - so app-mode holds are never darkened.
+        // An unknown capacity (read threw, or outside 1..100 like BatteryTool's validity guard)
+        // never trips. Logs fire on the edges only: one line on trip, one on recovery.
+        val floor = Settings.aodBatteryFloor(ctx)
+        val capacity = runCatching {
+            (ctx.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager)
+                ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: Int.MIN_VALUE
+        }.getOrDefault(Int.MIN_VALUE)
+        val forcedOff = capacity in 1..100 && aodForcedOff(floor, capacity)
+        if (forcedOff && !floorTripped) MatrixController.log("aod floor trip: capacity=$capacity floor=$floor")
+        if (!forcedOff && floorTripped) MatrixController.log("aod floor recovered: capacity=$capacity floor=$floor")
+        floorTripped = forcedOff
+        if (forcedOff) {
+            MatrixController.showToy(cleared(MatrixController.matrixLength()))
+            return 1000L
+        }
+        // /wp:a8-floor
         val now = LocalDateTime.now()
         // Day/night schedule: the effective design re-resolves on every tick, so crossing the
         // night window boundary switches the design without a restart.
