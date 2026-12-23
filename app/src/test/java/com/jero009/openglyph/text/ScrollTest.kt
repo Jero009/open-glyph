@@ -31,6 +31,32 @@ class ScrollTest {
         for (x in 5..7) assertEquals("col $x", 255, f[0 * n + x])
     }
 
+    @Test fun `vertical scroll renders the last glyph fully`() {
+        // t zero samples strip row y directly, so B's bottom rows survive only when the
+        // strip is one cellH+1 band per glyph tall (advance counts columns, not rows).
+        for (d in listOf(ScrollDir.U, ScrollDir.D)) {
+            val p = scroll("AB", PIXEL, d, 4, 0, n)
+            // B sits at strip row 6: row 10 = B row 4 "110", x0 = 5, gap row 11 under it
+            assertEquals("B baseline lit", 255, p[10 * n + 5])
+            assertEquals("B baseline lit", 255, p[10 * n + 6])
+            assertEquals("B cell ends dark", 0, p[10 * n + 7])
+            assertEquals("gap row under A stays dark", 0, p[11 * n + 5])
+            val f = scroll("AB", DOT, d, 4, 0, n)
+            // B sits at strip row 8: row 12 = B row 4 "01001", x0 = 4
+            assertEquals("B cell left stays dark", 0, f[12 * n + 4])
+            assertEquals("B row 4 lit", 255, f[12 * n + 5])
+            assertEquals("B row 4 lit", 255, f[12 * n + 8])
+        }
+    }
+
+    @Test fun `vertical scroll wraps after one strip length`() {
+        // vertical strip = cellH + 1 rows per glyph: "AB" = 2 * 6 = 12 rows, not advance's 8
+        val period = 2 * (PIXEL.cellH + 1) * 1000L / 4
+        val a = scroll("AB", PIXEL, ScrollDir.U, 4, 500, n)
+        val b = scroll("AB", PIXEL, ScrollDir.U, 4, 500 + period, n)
+        assertTrue(a.contentEquals(b))
+    }
+
     @Test fun `left and right scroll differ`() {
         val l = scroll("AB", PIXEL, ScrollDir.L, 4, 500, n)
         val r = scroll("AB", PIXEL, ScrollDir.R, 4, 500, n)

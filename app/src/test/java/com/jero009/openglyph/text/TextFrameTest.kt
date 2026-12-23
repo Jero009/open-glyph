@@ -50,6 +50,12 @@ class TextFrameTest {
         assertEquals("HERMES 85% 12:34", substitute("{sender} %battery {time}", "HERMES", 85, "12:34"))
     }
 
+    @Test fun `substitute inserts values verbatim in one pass`() {
+        // {sender} runs first, so a placeholder inside a value must not fire again
+        assertEquals("A{time}B", substitute("{sender}", "A{time}B", 85, "12:34"))
+        assertEquals("%battery says hi", substitute("{sender} says hi", "%battery", 85, "12:34"))
+    }
+
     @Test fun `empty substitution result is null`() {
         assertNull(substitute("", "HERMES", 85, "12:34"))
         assertNull("unfilled sender leaves nothing", substitute("{sender}", "", 85, "12:34"))
