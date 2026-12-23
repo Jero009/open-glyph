@@ -127,6 +127,7 @@ class TransitionsTest {
         val mid = transition(a, b, n, 0.5f, TransitionKind.Slide)
         val shift = Math.round(0.5f * n)                                  // 7 columns on 13
         for (y in 0 until n) for (x in 0 until n) {
+            if (!inCircle(n, x, y)) { assertEquals("slide lit outside the mask at $x,$y", 0, at(mid, x, y)); continue }
             val expected = if (x + shift < n) at(a, x + shift, y) else at(b, x + shift - n, y)
             assertEquals("slide at $x,$y", expected, at(mid, x, y))
         }

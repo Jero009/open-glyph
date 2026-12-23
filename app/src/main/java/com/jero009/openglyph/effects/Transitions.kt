@@ -1,6 +1,7 @@
 package com.jero009.openglyph.effects
 
 import com.jero009.openglyph.matrix.Frame
+import com.jero009.openglyph.matrix.inCircle
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -34,8 +35,11 @@ fun transition(a: Frame, b: Frame, n: Int, t: Float, kind: TransitionKind, seed:
         TransitionKind.Slide -> {
             val shift = (t * n).roundToInt()
             Frame(n * n) { i ->
-                val s = i % n + shift
-                if (s < n) a[i + shift] else b[i + shift - n]
+                if (!inCircle(n, i % n, i / n)) 0
+                else {
+                    val s = i % n + shift
+                    if (s < n) a[i + shift] else b[i + shift - n]
+                }
             }
         }
         TransitionKind.Wipe -> {
