@@ -34,7 +34,8 @@ fun invert(frame: Frame): Frame {
     return Frame(frame.size) { i -> if (inCircle(n, i % n, i / n)) WHITE - frame[i] else 0 }
 }
 
-/** Remap the authored 0..255 range into min..max inside the round window (mask stays dark). */
+/** Remap the authored 0..255 range into min..max inside the round window (mask stays dark).
+ *  min > max inverts the remap (output stays coerced 0..255); a dark frame with min = 0 is the documented all-dark case. */
 fun range(frame: Frame, min: Int, max: Int): Frame {
     val n = sideOf(frame)
     val span = max - min
