@@ -36,21 +36,7 @@ class ChargeShakeTest {
         assertEquals(100, chargeBucket(Int.MAX_VALUE / 10))
     }
 
-    // ---- shakeDetected: threshold + refractory window ----
-
-    @Test fun shakeDetection_needsPeakAboveThreshold() {
-        assertTrue(shakeDetected(30f, 0L, 2000L))
-        assertTrue(shakeDetected(25.1f, 0L, 2000L))
-        assertFalse(shakeDetected(25f, 0L, 2000L))     // exactly at threshold: not a shake
-        assertFalse(shakeDetected(20f, 0L, 2000L))     // a hard table knock - 2.6.1 raised the bar twice
-        assertFalse(shakeDetected(10f, 0L, 2000L))     // pocket wiggle on the cable
-    }
-
-    @Test fun shakeDetection_respectsTheRefractoryWindow() {
-        assertFalse(shakeDetected(30f, 1000L, 2000L))  // second spike inside 1.5 s window
-        assertTrue(shakeDetected(30f, 1000L, 2600L))   // after the window a new shake fires
-        assertTrue(shakeDetected(30f, 0L, 1500L))      // exactly at the window edge fires
-    }
+    // ---- shake detection: replaced in WP-A1 by gestures/ShakePipeline (see gestures/ tests) ----
 
     // ---- shakeFlashMs: static 2 s, animated one full cycle capped ----
 

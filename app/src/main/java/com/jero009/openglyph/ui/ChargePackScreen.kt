@@ -113,6 +113,28 @@ fun ChargePackScreen(onOpenChargeEditor: (bucket: Int, packId: String?) -> Unit,
                     onClose = { pickerBucket = null })
             }
         }
+
+        // wp:a1-shake
+        NtCard {
+            var vibrate by remember { mutableStateOf(Settings.shakeVibrate(ctx)) }
+            Kicker(stringResource(R.string.shake_settings_kicker))
+            Segmented(listOf(
+                stringResource(R.string.shake_sens_firm),
+                stringResource(R.string.shake_sens_medium),
+                stringResource(R.string.shake_sens_gentle),
+            ), when (Settings.shakeSensitivityRaw(ctx)) { "firm" -> 0; "gentle" -> 2; else -> 1 }) { i ->
+                Settings.setShakeSensitivityRaw(ctx, listOf("firm", "medium", "gentle")[i])
+                refresh++
+            }
+            SwitchRow(stringResource(R.string.shake_vibrate), null,
+                checked = vibrate, onChecked = {
+                    Settings.setShakeVibrate(ctx, it)
+                    vibrate = it
+                })
+            Text(stringResource(R.string.shake_settings_hint),
+                style = MaterialTheme.typography.bodySmall, color = Dim)
+        }
+        // /wp:a1-shake
         Spacer(Modifier.height(16.dp))
     }
 }
