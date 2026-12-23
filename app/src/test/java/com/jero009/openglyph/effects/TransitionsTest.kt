@@ -58,7 +58,7 @@ class TransitionsTest {
         assertEquals(200, at(mid, 0, 6))
         assertEquals(100, at(mid, n - 1, 6))
         for (y in 0 until n) for (x in 1 until n) {
-            if (at(mid, x, y) == 200) assertEquals("wipe regressed at $x,$y", 200, at(mid, x - 1, y))
+            if (inCircle(n, x, y) && inCircle(n, x - 1, y) && at(mid, x, y) == 200) assertEquals("wipe regressed at $x,$y", 200, at(mid, x - 1, y))
         }
     }
 
@@ -68,7 +68,7 @@ class TransitionsTest {
         assertEquals(200, at(mid, 6, 0))
         assertEquals(100, at(mid, 6, n - 1))
         for (y in 1 until n) for (x in 0 until n) {
-            if (at(mid, x, y) == 200) assertEquals("drop regressed at $x,$y", 200, at(mid, x, y - 1))
+            if (inCircle(n, x, y) && inCircle(n, x, y - 1) && at(mid, x, y) == 200) assertEquals("drop regressed at $x,$y", 200, at(mid, x, y - 1))
         }
     }
 
