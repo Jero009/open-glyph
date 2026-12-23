@@ -95,6 +95,22 @@ fun DesignDetailScreen(id: String, onSelect: (String) -> Unit, onEditCopy: (Stri
             }
         }
 
+        // wp:a8-floor
+        // WP-A8 battery floor: one Segmented row, OFF/10/20/30. The selection lives in
+        // mutableIntStateOf and updates inside the callback - reading the saved Settings
+        // value into a plain val compiles but the pills never move.
+        NtCard {
+            Kicker(stringResource(R.string.design_floor_title), color = White)
+            Text(stringResource(R.string.design_floor_sub), style = MaterialTheme.typography.bodySmall, color = Dim)
+            val floorChoices = listOf(0, 10, 20, 30)
+            val floorOptions = listOf(stringResource(R.string.design_floor_off), "10", "20", "30")
+            var floor by remember { mutableIntStateOf(Settings.aodBatteryFloor(ctx)) }
+            Segmented(floorOptions, floorChoices.indexOf(floor)) { i ->
+                floor = floorChoices[i]
+                Settings.setAodBatteryFloor(ctx, floor)
+            }
+        }
+        // /wp:a8-floor
         NtCard {
             Text(stringResource(R.string.design_hint), style = MaterialTheme.typography.bodySmall, color = Dim)
             GhostButton(stringResource(R.string.design_open_glyph_settings), { openGlyphSettings(ctx) }, Modifier.fillMaxWidth())

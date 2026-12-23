@@ -40,4 +40,9 @@
     <string name="design_count">%1$d of %2$d</string>
     <string name="design_prev">Previous design</string>
     <string name="design_next">Next design</string>
+    <!-- wp:a8-floor -->
+    <string name="design_floor_title">Battery floor</string>
+    <string name="design_floor_sub">Stops the always-on design while the battery is below this level.</string>
+    <string name="design_floor_off">Off</string>
+    <!-- /wp:a8-floor -->
 </resources>
