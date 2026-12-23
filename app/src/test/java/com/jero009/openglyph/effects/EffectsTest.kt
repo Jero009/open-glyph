@@ -80,6 +80,14 @@ class EffectsTest {
         assertEquals(160, at(contrast(g, 0.5f), 6, 7))       // (192-128)*0.5+128
     }
 
+    @Test fun `contrast below one keeps the mask dark`() {
+        val g = Frame(n * n) { i -> if (inCircle(n, i % n, i / n)) (i * 91 + 17) % 256 else 0 }
+        for (f in listOf(0.5f, 0f)) {
+            val out = contrast(g, f)
+            for (i in out.indices) if (!inCircle(n, i % n, i / n)) assertEquals("factor $f dot $i", 0, out[i])
+        }
+    }
+
     // ---- mirror ----
 
     @Test fun `mirror keeps the left half and reflects it to the right`() {
@@ -118,6 +126,7 @@ class EffectsTest {
         assertEquals(127, at(breathe(f, 1000, 750), 6, 6))
         assertTrue(breathe(f, 1000, 1250).contentEquals(breathe(f, 1000, 250)))
         assertTrue("degenerate period stays lit", breathe(f, 0, 123).contentEquals(f))
+        assertTrue("period 1 has no visible cycle and must not divide by zero", breathe(f, 1, 123).contentEquals(f))
     }
 
     // ---- shared invariants ----
@@ -128,7 +137,7 @@ class EffectsTest {
             Frame(n * n) { i -> if (inCircle(n, i % n, i / n)) (i * 91 + 17) % 256 else 0 })
         val outs = srcs.flatMap { f ->
             listOf(rotate90(f, 1), rotate90(f, 3), invert(f), range(f, 60, 200), brightness(f, 1.4f),
-                contrast(f, 1.6f), mirror(f), outline(f), breathe(f, 1000, 300))
+                contrast(f, 1.6f), contrast(f, 0.5f), contrast(f, 0f), mirror(f), outline(f), breathe(f, 1000, 300))
         }
         for (o in outs) {
             assertEquals(n * n, o.size)

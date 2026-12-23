@@ -44,6 +44,18 @@ class TransitionsTest {
         for (k in TransitionKind.entries) for (t in ts) assertEquals("$k at $t", n * n, transition(a, b, n, t, k).size)
     }
 
+    // ---- shared invariants ----
+
+    @Test fun `every kind keeps the round mask dark across the timeline`() {
+        val a = level(255); val b = level(255)        // full lit discs: any mask leak lights a corner
+        for (k in TransitionKind.entries) for (t in listOf(0f, 0.25f, 0.5f, 0.75f, 1f)) {
+            val out = transition(a, b, n, t, k)
+            for (i in out.indices) {
+                if (!inCircle(n, i % n, i / n)) assertEquals("$k lit outside the mask at t=$t, dot $i", 0, out[i])
+            }
+        }
+    }
+
     // ---- per-kind midpoints ----
 
     @Test fun `fade blends every dot linearly`() {
