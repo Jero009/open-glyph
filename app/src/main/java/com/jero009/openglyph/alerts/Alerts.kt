@@ -1,0 +1,221 @@
+package com.jero009.openglyph.alerts
+
+import android.app.KeyguardManager
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.service.notification.StatusBarNotification
+import com.jero009.openglyph.automation.AutomationEvents
+import com.jero009.openglyph.data.Settings
+import com.jero009.openglyph.matrix.AppMode
+import com.jero009.openglyph.matrix.Frame
+import com.jero009.openglyph.matrix.MatrixController
+import com.jero009.openglyph.matrix.bounce
+import com.jero009.openglyph.status.TriggerService
+
+/**
+ * WP-B4a Android glue for the notification listener. Holds use the id prefix `alert:` for
+ * normal and `alert:e:` for essential alerts and render ONLY via AppMode.hold + AppMode.render
+ * (never the SDK). Nothing renders while a stays-dark condition holds: the hold is RELEASED
+ * (AppMode.hold(id, null)), never pushed a dark frame. Clearing the notification clears the
+ * hold in every duration mode (via the queue's remove). C2-3: [alertActive] and
+ * [essentialAlertActive] are consumed later by A5 and B3.
+ */
+object Alerts {
+
+    private const val HOLD_NORMAL = "alert:active"
+    private const val HOLD_ESSENTIAL = "alert:e:active"
+    private const val WATCHDOG_MS = 1000L
+    private const val DEFAULT_FRAME_MS = 400L
+
+    private var appCtx: Context? = null
+    private var queue: AlertQueue? = null
+    private val main = Handler(Looper.getMainLooper())
+    private val releasePending = HashSet<String>()
+    private val watchdog = object : Runnable {
+        override fun run() {
+            val ctx = appCtx ?: return
+            val q = queue ?: return
+            if (!q.anyQueued()) return // stay stopped until the next post
+            syncHolds(ctx) // re-register a hold once stays-dark lifts etc.
+            main.postDelayed(this, WATCHDOG_MS)
+        }
+    }
+
+    /** C2-3: true while a normal alert is active (shown or suppressed by stays-dark/quiet). */
+    fun alertActive(): Boolean = queue?.normalActive() ?: false
+
+    /** C2-3: true while an essential alert is active. */
+    fun essentialAlertActive(): Boolean = queue?.essentialActive() ?: false
+
+    /** ServiceHooks start (mirrors AutomationRuntime). */
+    fun start(ctx: Context) {
+        val app = ctx.applicationContext
+        appCtx = app
+        queue = AlertQueue(
+            now = { runCatching { System.currentTimeMillis() }.getOrDefault(0L) },
+            staysDarkInUse = AlertStore.staysDarkInUse(app),
+            staysDarkDnd = AlertStore.staysDarkDnd(app),
+        )
+        MatrixController.log("alerts: started")
+    }
+
+    /** ServiceHooks stop: synchronous teardown (the handler drains right after). */
+    fun stop(ctx: Context) {
+        main.removeCallbacks(watchdog)
+        releasePending.clear()
+        queue?.clearAll()
+        queue = null
+        AppMode.hold(HOLD_NORMAL, null)
+        AppMode.hold(HOLD_ESSENTIAL, null)
+        appCtx = null
+        MatrixController.log("alerts: stopped")
+    }
+
+    /** Delegated from DownloadListenerService.onNotificationPosted (C2-4). */
+    fun onPosted(sbn: StatusBarNotification?) {
+        val ctx = appCtx ?: return
+        val q = queue ?: return
+        if (!Settings.toolEnabled(ctx, AlertStore.TOOL_ID_ALERTS)) return
+        if (sbn == null || sbn.isOngoing || sbn.notification == null) return
+        if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        if (sbn.packageName == ctx.packageName) return
+        val key = sbn.key ?: return
+        if (!AlertMatcher.matches(AlertStore.rules(ctx), snapshot(sbn))) return
+        val (frames, frameDurMs) = resolveFrames(ctx) ?: return
+        val essential = sbn.notification.priority >= Notification.PRIORITY_HIGH
+        q.post(
+            AlertJob(
+                id = key, essential = essential, frames = frames, frameDurMs = frameDurMs,
+                duration = duration(ctx), arrivedAtMs = System.currentTimeMillis(),
+            )
+        )
+        syncHolds(ctx)
+        main.removeCallbacks(watchdog)
+        main.postDelayed(watchdog, WATCHDOG_MS)
+    }
+
+    /** Delegated from DownloadListenerService.onNotificationRemoved (C2-4). */
+    fun onRemoved(sbn: StatusBarNotification?) {
+        val key = sbn?.key ?: return
+        queue?.remove(key) // clears the glyph in every duration mode
+    }
+
+    /** Delegated from DownloadListenerService.onListenerDisconnected (C2-4). */
+    fun clearAll() {
+        queue?.clearAll()
+        releasePending.clear()
+        AppMode.hold(HOLD_NORMAL, null)
+        AppMode.hold(HOLD_ESSENTIAL, null)
+        appCtx?.let { TriggerService.update(it) }
+    }
+
+    // ---- hold wiring ----
+
+    /** Register the tier holds that currently have something to show. */
+    private fun syncHolds(ctx: Context) {
+        val q = queue ?: return
+        if (q.essentialActive() && !AppMode.hasHold(HOLD_ESSENTIAL)) {
+            AppMode.hold(HOLD_ESSENTIAL) { frameFor(ctx, essential = true) }
+            TriggerService.update(ctx)
+        }
+        if (q.normalActive() && !AppMode.hasHold(HOLD_NORMAL)) {
+            AppMode.hold(HOLD_NORMAL) { frameFor(ctx, essential = false) }
+            TriggerService.update(ctx)
+        }
+    }
+
+    /** Provider body: one queue tick per render pass, null means release (never a dark frame). */
+    private fun frameFor(ctx: Context, essential: Boolean): Frame? {
+        val q = queue ?: return null
+        val res = q.tick(
+            isInteractive = isInteractive(ctx),
+            isKeyguardLocked = keyguardLocked(ctx),
+            dndOn = dndOn(ctx),
+            quiet = AlertStore.keepQuiet(ctx),
+            saver = saver(ctx),
+        )
+        val f = res.frameFor(essential)
+        if (f == null) scheduleRelease(ctx, essential)
+        return f
+    }
+
+    /** Release the hold OUTSIDE the render pass (a provider must never call AppMode.hold). */
+    private fun scheduleRelease(ctx: Context, essential: Boolean) {
+        val id = if (essential) HOLD_ESSENTIAL else HOLD_NORMAL
+        if (!releasePending.add(id)) return
+        main.post {
+            releasePending.remove(id)
+            val q = queue
+            val still = q?.tick(
+                isInteractive = isInteractive(ctx),
+                isKeyguardLocked = keyguardLocked(ctx),
+                dndOn = dndOn(ctx),
+                quiet = AlertStore.keepQuiet(ctx),
+                saver = saver(ctx),
+            )?.frameFor(essential) != null
+            if (!still) {
+                AppMode.hold(id, null)
+                TriggerService.update(ctx)
+            }
+        }
+    }
+
+    // ---- notification -> snapshot/job ----
+
+    private fun snapshot(sbn: StatusBarNotification): AlertSnapshot {
+        val e = sbn.notification.extras
+        val title = e?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+        val text = (e?.getCharSequence(Notification.EXTRA_TEXT) ?: e?.getCharSequence(Notification.EXTRA_BIG_TEXT))?.toString()
+        val label = (e?.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE) ?: title)?.toString()
+        return AlertSnapshot(
+            pkg = sbn.packageName,
+            channelId = sbn.notification.channelId,
+            conversationId = sbn.notification.shortcutId?.takeIf { it.isNotBlank() },
+            conversationLabel = label,
+            title = title,
+            text = text,
+        )
+    }
+
+    /** Frames from the configured glyph, falling back to a default pulse. */
+    private fun resolveFrames(ctx: Context): Pair<List<Frame>, Long>? {
+        val ref = AlertStore.glyphRef(ctx)
+        if (ref.isNotBlank()) {
+            val g = AutomationEvents.resolveGlyph(ref, Settings.visibleCustomGlyphs(ctx))
+            if (g != null && g.frames.isNotEmpty()) {
+                return Pair(g.frames.toList(), g.frameDurAt(0).toLong().coerceAtLeast(1))
+            }
+        }
+        return Pair((0 until 13).map { bounce(13, it) }, DEFAULT_FRAME_MS)
+    }
+
+    private fun duration(ctx: Context): AlertDuration = when (AlertStore.durationModeRaw(ctx)) {
+        "LOOPS" -> AlertDuration.Loops(AlertStore.loops(ctx))
+        "UNTIL_DISMISS" -> AlertDuration.UntilDismiss
+        "UNTIL_UNLOCK" -> AlertDuration.UntilUnlock
+        else -> AlertDuration.Seconds(AlertStore.seconds(ctx))
+    }
+
+    private fun saver(ctx: Context): AlertSaver? =
+        if (AlertStore.batterySaver(ctx)) AlertSaver(AlertStore.saverLoops(ctx), AlertStore.saverRestFrame(ctx)) else null
+
+    // ---- environment flags (pure functions of these in the queue) ----
+
+    private fun isInteractive(ctx: Context): Boolean =
+        runCatching { (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: false }
+            .getOrDefault(false)
+
+    private fun keyguardLocked(ctx: Context): Boolean =
+        runCatching { (ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked ?: false }
+            .getOrDefault(false)
+
+    private fun dndOn(ctx: Context): Boolean = runCatching {
+        val filter = (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.currentInterruptionFilter
+            ?: NotificationManager.INTERRUPTION_FILTER_ALL
+        filter != NotificationManager.INTERRUPTION_FILTER_ALL && filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+    }.getOrDefault(false)
+}

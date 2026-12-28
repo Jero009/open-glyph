@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import com.jero009.openglyph.alerts.Alerts
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.status.TriggerService
@@ -17,6 +18,7 @@ class DownloadListenerService : NotificationListenerService() {
     private val main = Handler(Looper.getMainLooper())
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        Alerts.onPosted(sbn)
         if (!Settings.toolEnabled(this, "downloads")) { clearHolds(); return }
         val key = sbn?.key ?: return
         val extras: Bundle = sbn.notification?.extras ?: return
@@ -35,12 +37,14 @@ class DownloadListenerService : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        Alerts.onRemoved(sbn)
         val key = sbn?.key ?: return
         if (progress.containsKey(key)) complete(key)
     }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        Alerts.clearAll()
         clearHolds()
     }
 

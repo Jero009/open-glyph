@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WP-B4a alert strings (English-only per project decision; B4b adds the screen strings). -->
+<resources>
+    <string name="alerts_tool_name">Alerts</string>
+    <string name="alerts_tool_summary">Play glyph designs for matched notifications</string>
+</resources>
