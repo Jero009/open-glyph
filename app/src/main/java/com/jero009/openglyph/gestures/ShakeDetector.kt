@@ -8,12 +8,17 @@ import kotlin.math.sqrt
  * and WP-B5/A3 reuse it. One accelerometer sample in, one boolean out. Museum semantics:
  * the detector ARMS after 500 ms of stillness (Stillness) with a gravity reference
  * (GravityTracker, dt/(150+dt) EMA), ignores pocket/cable chaos (Pocket) and volume-key
- * moments (caller passes VolumeIndicator.lastVolumeEventMs), then fires when the magnitude
- * delta-EMA crosses the sensitivity threshold. The existing 1500 ms refractory stays
- * (re-arm gate); a 500 ms debounce additionally separates firing from arming.
+ * moments (caller passes VolumeIndicator.lastVolumeEventMs), then fires when the
+ * INSTANTANEOUS per-sample burst peak |mag - prevMag| crosses the sensitivity threshold
+ * (a real 3-5 Hz hand shake plateaus far below its peaks on the slow delta-EMA; v2.8.0
+ * regressed this way - see WP-A1 recal). The 80 ms DeltaEma keeps feeding Pocket and
+ * Stillness (sustained-irregularity detection wants the slow signal). The existing
+ * 1500 ms refractory stays (re-arm gate); a 500 ms debounce additionally separates
+ * firing from arming.
  */
 enum class Sensitivity(val thresholdMs2: Double) {
-    FIRM(30.0), MEDIUM(25.0), GENTLE(20.0);
+    /** Per-sample thresholds: m/s^2 change on ONE ~20 ms sample (SENSOR_DELAY_GAME). */
+    FIRM(15.0), MEDIUM(10.0), GENTLE(7.0);
 
     companion object {
         /** Stored-string -> sensitivity; anything unknown (or null) is MEDIUM. */
@@ -30,12 +35,18 @@ const val SHAKE_DEBOUNCE_MS = 500L
 const val SHAKE_REFRACTORY_MS2 = 1500L
 const val VOLUME_REJECT_MS = 2000L
 
-/** EMA of |magnitude change| - the shake burst signal (deliberate shakes spike far above
- *  cable wobble). Same dt-based alpha as the gravity tracker, faster tau, gap-dropping. */
+/** EMA of |magnitude change| - the slow sustained-irregularity signal feeding Pocket and
+ * Stillness (NOT the fire signal any more: firing uses [lastDelta], the instantaneous
+ * per-sample burst peak). Same dt-based alpha as the gravity tracker, gap-dropping. */
 class DeltaEma {
     private var value = 0.0
     private var prevMag = 0.0
     private var lastMs = Long.MIN_VALUE
+
+    /** Instantaneous per-sample burst peak |mag - prevMag| of the LAST accepted sample
+     *  (0 on the seeding sample). The fire signal. */
+    var lastDelta: Double = 0.0
+        private set
 
     /** Current delta-EMA, or null when the sample was dropped (gap over 200 ms). */
     fun onSample(mag: Double, nowMs: Long): Double? {
@@ -43,6 +54,7 @@ class DeltaEma {
             value = 0.0
             prevMag = mag
             lastMs = nowMs
+            lastDelta = 0.0
             return value
         }
         val dt = (nowMs - lastMs).toDouble()
@@ -51,7 +63,8 @@ class DeltaEma {
             return null
         }
         val a = dt / (DELTA_EMA_TAU_MS + dt)
-        value += (abs(mag - prevMag) - value) * a
+        lastDelta = abs(mag - prevMag)
+        value += (lastDelta - value) * a
         prevMag = mag
         lastMs = nowMs
         return value
@@ -61,6 +74,7 @@ class DeltaEma {
         value = 0.0
         prevMag = 0.0
         lastMs = Long.MIN_VALUE
+        lastDelta = 0.0
     }
 }
 
@@ -88,8 +102,9 @@ class ShakePipeline(private val sensitivity: Sensitivity) {
         if (lastVolumeEventMs > 0 && nowMs - lastVolumeEventMs <= VOLUME_REJECT_MS) return false
         if (pocket.onSample(nowMs, d)) return false
 
-        // fire on the stillness state AS OF the previous samples: armed by quiet, burst trips it
-        if (armed && d >= sensitivity.thresholdMs2 &&
+        // fire on the stillness state AS OF the previous samples: armed by quiet, burst trips it.
+        // Fire signal is the instantaneous per-sample burst peak, not the slow delta-EMA.
+        if (armed && deltaEma.lastDelta >= sensitivity.thresholdMs2 &&
             (lastFireMs == Long.MIN_VALUE || nowMs - lastFireMs >= SHAKE_DEBOUNCE_MS)) {
             armed = false
             lastFireMs = nowMs
