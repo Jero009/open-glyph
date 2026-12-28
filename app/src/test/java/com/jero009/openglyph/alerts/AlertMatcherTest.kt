@@ -107,4 +107,12 @@ class AlertMatcherTest {
         assertEquals(AlertRules(), AlertMatcher.decodeRules(null))
         assertEquals(AlertRules(), AlertMatcher.decodeRules("J:junk\nno-colon"))
     }
+
+    @Test
+    fun `contacts tab matches a phone or email found in the message text`() {
+        val rules = AlertRules(contacts = listOf("ana@example.com", "+386 40"))
+        assertTrue(AlertMatcher.matches(rules, snap(pkg = "com.sms", title = "Ana", text = "Mail from ana@example.com")))
+        assertTrue(AlertMatcher.matches(rules, snap(pkg = "com.sms", title = "New number", text = "Missed call from +386 40 123 456")))
+        assertFalse(AlertMatcher.matches(rules, snap(pkg = "com.sms", title = "Borut", text = "hey")))
+    }
 }

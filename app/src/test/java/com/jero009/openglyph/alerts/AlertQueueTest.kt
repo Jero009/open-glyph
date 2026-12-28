@@ -236,4 +236,34 @@ class AlertQueueTest {
         r = tick(q, saver = saver)
         assertTrue(fb.contentEquals(r.frameFor(false)))
     }
+
+    @Test
+    fun `an alert arriving while in use waits and starts fresh when the screen goes off`() {
+        val q = AlertQueue(now = { t })
+        q.post(job("u", dur = AlertDuration.UntilUnlock, arrivedAt = 0))
+        t = 3000 // past the 2 s delay, but the screen is in use: stays dark and must NOT start
+        assertNull(tick(q, interactive = true, locked = false).frameFor(false))
+        t = 20_000 // screen off later: starts now with the whole window ahead of it
+        val r = tick(q, interactive = false, locked = true)
+        assertNotNull(r.frameFor(false))
+        assertEquals("u", r.normalId)
+        t = 25_100 // the 5 s already-on window would have burned by now had it started at 3000
+        assertNotNull(tick(q, interactive = false, locked = true).frameFor(false))
+        t = 26_000 // unlock observed after the lock -> until-unlock ends
+        assertNull(tick(q, interactive = true, locked = false).frameFor(false))
+    }
+
+    @Test
+    fun `an alert arriving during DND waits and plays its full window after DND lifts`() {
+        val q = AlertQueue(now = { t })
+        q.post(job("d", dur = AlertDuration.Seconds(3), arrivedAt = 0))
+        t = 5000
+        assertNull(tick(q, dnd = true).frameFor(false)) // dark, not started yet
+        t = 10_000 // DND off: starts now
+        assertNotNull(tick(q, dnd = false).frameFor(false))
+        t = 12_999
+        assertNotNull(tick(q, dnd = false).frameFor(false))
+        t = 13_000 // 3 s after the REAL start
+        assertNull(tick(q, dnd = false).frameFor(false))
+    }
 }

@@ -79,7 +79,11 @@ object Alerts {
     fun onPosted(sbn: StatusBarNotification?) {
         val ctx = appCtx ?: return
         val q = queue ?: return
-        if (!Settings.toolEnabled(ctx, AlertStore.TOOL_ID_ALERTS)) return
+        if (!Settings.toolEnabled(ctx, AlertStore.TOOL_ID_ALERTS)) {
+            // tool toggled off mid-alert: the queue and both holds must not keep playing (audit 6)
+            if (q.anyQueued()) clearAll()
+            return
+        }
         if (sbn == null || sbn.isOngoing || sbn.notification == null) return
         if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         if (sbn.packageName == ctx.packageName) return
@@ -159,6 +163,9 @@ object Alerts {
             )?.frameFor(essential) != null
             if (!still) {
                 AppMode.hold(id, null)
+                // the covered tier (normal under an essential, or vice versa) must be
+                // re-registered in the same pass, not one watchdog tick later (audit 3)
+                syncHolds(ctx)
                 TriggerService.update(ctx)
             }
         }

@@ -67,7 +67,7 @@ object AlertMatcher {
         }
         if (rules.contacts.isNotEmpty()) {
             filled++
-            if (!containsAny(rules.contacts, listOf(s.title, s.conversationLabel))) all = false
+            if (!containsAny(rules.contacts, listOf(s.title, s.conversationLabel, s.text))) all = false
         }
         if (rules.keywords.isNotEmpty()) {
             filled++

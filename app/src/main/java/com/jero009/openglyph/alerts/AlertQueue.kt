@@ -158,8 +158,11 @@ class AlertQueue(
             activeEssential?.sawLock = true
             for (s in waiting) s.sawLock = true
         }
-        // 2. display starts after the post-arrival delay (and stays-dark is evaluated)
-        for (s in listOfNotNull(activeEssential, activeNormal)) startIfDue(s, nowMs, isInteractive, isKeyguardLocked)
+        // 2. display starts after the post-arrival delay; an alert that arrives while the
+        //    screen is in use or DND is on WAITS (stays-dark) and starts fresh when it clears,
+        //    so an until-unlock alert never burns its 5 s window invisibly (audit 4)
+        val dark = staysDark(isInteractive, isKeyguardLocked, dndOn)
+        for (s in listOfNotNull(activeEssential, activeNormal)) startIfDue(s, nowMs, isInteractive, isKeyguardLocked, dark)
         // 3. essential tier never silenced by keep-alerts-quiet; covers normal alerts
         var essRendering = rendering(activeEssential, nowMs, isInteractive, isKeyguardLocked, dndOn, quiet = false, saver)
         if (essRendering) activeNormal?.let { it.started = false } // overrides its dismiss timer; comes back fresh
@@ -169,9 +172,8 @@ class AlertQueue(
         // 5. rotation: waiting alerts rotate, essential first
         if (activeEssential == null) promote(essential = true)
         if (activeNormal == null) promote(essential = false)
-        for (s in listOfNotNull(activeEssential, activeNormal)) startIfDue(s, nowMs, isInteractive, isKeyguardLocked)
+        for (s in listOfNotNull(activeEssential, activeNormal)) startIfDue(s, nowMs, isInteractive, isKeyguardLocked, dark)
         essRendering = rendering(activeEssential, nowMs, isInteractive, isKeyguardLocked, dndOn, quiet = false, saver)
-        val dark = staysDark(isInteractive, isKeyguardLocked, dndOn)
         val tick = AlertTick(
             normalFrame = if (!essRendering && activeNormal != null && !dark && !quiet) frame(activeNormal!!, nowMs, saver) else null,
             essentialFrame = if (essRendering || (activeEssential != null && !dark)) frame(activeEssential!!, nowMs, saver) else null,
@@ -195,8 +197,8 @@ class AlertQueue(
         if (essential) activeEssential = next else activeNormal = next
     }
 
-    private fun startIfDue(s: Slot, nowMs: Long, isInteractive: Boolean, isKeyguardLocked: Boolean) {
-        if (s.started || nowMs < s.job.arrivedAtMs + arrivalDelayMs) return
+    private fun startIfDue(s: Slot, nowMs: Long, isInteractive: Boolean, isKeyguardLocked: Boolean, dark: Boolean) {
+        if (s.started || dark || nowMs < s.job.arrivedAtMs + arrivalDelayMs) return
         s.started = true
         s.showStartMs = nowMs
         s.endAtMs = when (val d = s.job.duration) {
