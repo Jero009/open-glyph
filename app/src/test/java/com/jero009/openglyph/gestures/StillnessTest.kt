@@ -20,8 +20,8 @@ class StillnessTest {
         val s = Stillness()
         s.onSample(0, 0.0, 0.0)
         assertTrue(s.onSample(600, 0.0, 0.0))     // armed
-        // a spike: gravity shift over 1.2 m/s^2 -> window resets, not armed again until 500 ms quiet
-        assertFalse(s.onSample(620, 2.0, 0.0))
+        // a spike: gravity shift over 3.0 m/s^2 -> window resets, not armed again until 500 ms quiet
+        assertFalse(s.onSample(620, 3.5, 0.0))
         assertFalse(s.onSample(900, 0.0, 0.0))
         assertTrue(s.onSample(1120, 0.0, 0.0))    // 500 ms after the spike
     }
@@ -30,7 +30,7 @@ class StillnessTest {
         val s = Stillness()
         s.onSample(0, 0.0, 0.0)
         assertTrue(s.onSample(600, 0.0, 0.0))
-        assertFalse(s.onSample(620, 0.0, 0.4))    // delta-EMA above 0.35 = movement
+        assertFalse(s.onSample(620, 0.0, 1.6))    // delta-EMA above 1.5 = movement
         assertFalse(s.onSample(900, 0.0, 0.0))
         assertTrue(s.onSample(1120, 0.0, 0.0))
     }
@@ -38,8 +38,8 @@ class StillnessTest {
     @Test fun belowThresholdValues_areNotMovement() {
         val s = Stillness()
         s.onSample(0, 0.0, 0.0)
-        // shift 1.0 < 1.2 and delta 0.3 < 0.35: sensor noise, stillness keeps growing
-        assertTrue(s.onSample(500, 1.0, 0.3))
+        // shift 2.5 < 3.0 and delta 1.0 < 1.5: hand-held micro-motion, stillness keeps growing
+        assertTrue(s.onSample(500, 2.5, 1.0))
     }
 
     @Test fun firstSample_neverArms() {
