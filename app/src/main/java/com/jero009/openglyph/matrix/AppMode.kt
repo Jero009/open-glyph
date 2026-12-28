@@ -73,16 +73,31 @@ object AppMode {
         synchronized(lock) {
             if (owner != null) return false
             var held: Frame? = null
-            // status events (trigger:/flash:) outrank everything - the visualizer re-registers
-            // itself last every loop, which used to override an event icon mid-flash (Jernej).
+            // Tiered render pass (C2-2): essential alerts (alert:e:) > normal alerts (alert:) >
+            // the rest. Within pass 0 the old trigger:/flash: event priority stands - the
+            // visualizer re-registers itself last every loop, which used to override an event
+            // icon mid-flash (Jernej).
             val hs = holds.entries.toList().asReversed()
-            for (pass in 1 downTo 0) {
-                for ((k, p) in hs) {
-                    val event = k.startsWith("trigger:") || k.startsWith("flash:")
-                    if (pass == 1 != event) continue
-                    held = p(); if (held != null) break
+            fun tierOf(k: String) = when {
+                k.startsWith("alert:e:") -> 2
+                k.startsWith("alert:") -> 1
+                else -> 0
+            }
+            for (pass in 2 downTo 0) {
+                if (pass == 0) for (event in booleanArrayOf(true, false)) {
+                    for ((k, p) in hs) {
+                        if (tierOf(k) != 0) continue
+                        if ((k.startsWith("trigger:") || k.startsWith("flash:")) != event) continue
+                        held = p(); if (held != null) break
+                    }
+                    if (held != null) break
+                } else {
+                    for ((k, p) in hs) {
+                        if (tierOf(k) != pass) continue
+                        held = p(); if (held != null) break
+                    }
+                    if (held != null) break
                 }
-                if (held != null) break
             }
             f = flash.value ?: held
             changed = f != showing

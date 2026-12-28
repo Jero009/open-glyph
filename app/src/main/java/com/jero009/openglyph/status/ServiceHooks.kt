@@ -2,6 +2,7 @@ package com.jero009.openglyph.status
 
 import android.content.Context
 import android.os.Handler
+import com.jero009.openglyph.alerts.Alerts
 import com.jero009.openglyph.automation.AutomationRuntime
 import com.jero009.openglyph.matrix.MatrixController
 
@@ -76,6 +77,9 @@ object ServiceHooks {
         // wp:b1-automation
         hooks.add(Hook("b1-automation", { a -> AutomationRuntime.start(a.ctx) }, { c -> AutomationRuntime.stop(c) }))
         // /wp:b1-automation
+        // wp:b4a-alerts
+        hooks.add(Hook("b4a-alerts", { a -> Alerts.start(a.ctx) }, { c -> Alerts.stop(c) }))
+        // /wp:b4a-alerts
         return hooks
     }
 
