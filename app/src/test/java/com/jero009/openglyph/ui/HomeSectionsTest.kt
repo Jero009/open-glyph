@@ -15,8 +15,10 @@ class HomeSectionsTest {
     }
 
     @Test fun counts_matchTheRegistries() {
-        assertEquals(8, HomeSections.toolCount)
-        assertEquals(8, Tools.all.size)
+        // wp:b4b-alerts-ui: the alerts tool is the 9th entry in the registry
+        assertEquals(9, HomeSections.toolCount)
+        assertEquals(9, Tools.all.size)
+        assertEquals(HomeSections.toolCount, Tools.all.size)
         assertEquals(7, HomeSections.gameCount)
         assertEquals(7, Games.all.size)
     }
@@ -26,7 +28,7 @@ class HomeSectionsTest {
         assertEquals(HomeCardSpan.FULL, HomeSections.aodPageCards.single().span)
     }
 
-    @Test fun toolsPage_isEightHalfWidthCardsPlusThePacksBanner() {
+    @Test fun toolsPage_isHalfWidthCardsPlusThePacksBanner() {
         assertEquals(Tools.all.map { it.id } + "packs", HomeSections.toolsPageCards.map { it.id })
         HomeSections.toolsPageCards.dropLast(1).forEach { assertEquals(HomeCardSpan.HALF, it.span) }
         assertEquals(HomeCardSpan.FULL, HomeSections.toolsPageCards.last().span)

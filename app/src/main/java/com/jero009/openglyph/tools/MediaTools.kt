@@ -10,5 +10,7 @@ object MediaTools {
         Tool("visualizer", R.string.tool_visualizer, R.string.tool_visualizer_summary),
         Tool("downloads", R.string.tool_downloads, R.string.tool_downloads_summary),
         Tool("pomodoro", R.string.tool_pomodoro, R.string.tool_pomodoro_summary),
+        // wp:b4b-alerts-ui: the B4b alerts tool (behaviour in alerts/, UI via ToolDetailScreen)
+        Tool("alerts", R.string.alerts_tool_name, R.string.alerts_tool_summary),
     )
 }
