@@ -448,6 +448,18 @@ private fun VisualizerControls(ctx: Context, onOpenEditor: (String) -> Unit) {
             MainLabel(stringResource(R.string.settings_draw_new))
             Kicker("+", color = White)
         }
+        // wp:b9-beat
+        // WP-B9: the Beat entry row INSIDE the visualizer tool branch (no new Tools grid tile);
+        // opens the full-page BeatScreen (rules, pause hold, beat's own battery floor, beat
+        // sync, hosted A5 step-aside + B8 lyrics rows).
+        var beatOpen by remember { mutableStateOf(false) }
+        NtRow(onClick = { beatOpen = true }) {
+            MainLabel(stringResource(R.string.media_visualizer_beat),
+                stringResource(R.string.media_visualizer_beat_sub))
+            Kicker(">", color = White)
+        }
+        if (beatOpen) com.jero009.openglyph.beat.BeatScreen(onBack = { beatOpen = false })
+        // /wp:b9-beat
         // app awareness: what is playing right now, and which apps may drive the visualizer
         val listenerOn = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
         LaunchedEffect(listenerOn) {

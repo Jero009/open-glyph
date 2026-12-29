@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- wp:b9-beat : all WP-B9 beat strings live here (approved mockup wording) -->
+<resources>
+    <string name="beat_kicker">GLYPH MATRIX · TOOL</string>
+    <string name="beat_title">Beat</string>
+    <string name="beat_rules_kicker">THEME RULES</string>
+    <string name="beat_rules_helper">Pick a theme by what is playing. Album beats artist, artist beats app.</string>
+    <string name="beat_rules_empty">No rules yet. A rule picks a theme by app, artist or album - the visualizer keeps the default look until one matches.</string>
+    <string name="beat_new_rule">+ NEW RULE</string>
+    <string name="beat_rules_cap">Up to 30 rules. A rule whose theme was deleted falls back to the default look.</string>
+    <string name="beat_pause_kicker">PAUSE HOLD</string>
+    <string name="beat_pause_helper">How long the paused look holds between tracks (3 s blind gap never blanks the Matrix).</string>
+    <string name="beat_battery_kicker">LOW BATTERY</string>
+    <string name="beat_battery_helper">Stop the visualizer below this battery level.</string>
+    <string name="beat_battery_floor">Floor</string>
+    <string name="beat_sync">Beat sync</string>
+    <string name="beat_sync_sub">On-the-beat pulse detection via microphone</string>
+    <string name="beat_stepaside_kicker">STEP ASIDE</string>
+    <string name="beat_stepaside_alerts">Also step aside for alerts</string>
+    <string name="beat_lyrics_kicker">LYRICS</string>
+    <string name="beat_lyrics_toggle">Lyrics on the Matrix</string>
+    <string name="beat_lyrics_folder">Lyrics folder</string>
+    <string name="beat_editor_kicker">EDIT RULE</string>
+    <string name="beat_editor_title">Edit rule</string>
+    <string name="beat_live_tag">LIVE</string>
+    <string name="beat_rule_kicker">RULE</string>
+    <string name="beat_condition_kicker">CONDITION</string>
+    <string name="beat_condition_helper">One condition per kind. Same kinds combine with OR (comma-separated matches), different kinds with AND. Album beats artist, artist beats app.</string>
+    <string name="beat_condition_kind">Kind</string>
+    <string name="beat_condition_match">Match</string>
+    <string name="beat_condition_match_empty">Set a match value</string>
+    <string name="beat_condition_add">+ ADD CONDITION</string>
+    <string name="beat_match_helper">Comma-separated values combine with OR, e.g. spotify, vlc.</string>
+    <string name="beat_theme_kicker">THEME</string>
+    <string name="beat_theme_helper">Pick a design per state. Playing is required. Editing the glyph updates the theme live.</string>
+    <string name="beat_state_playing">Playing</string>
+    <string name="beat_state_paused">Paused</string>
+    <string name="beat_state_nothing">Nothing playing</string>
+    <string name="beat_design_none">None</string>
+    <string name="beat_pick_design">Pick a design</string>
+    <string name="beat_speed">SPEED</string>
+    <string name="beat_speed_slow">SLOW</string>
+    <string name="beat_speed_fast">FAST</string>
+    <string name="beat_pulse">On-the-beat pulse</string>
+    <string name="beat_pulse_sub">Pulse the glyph on detected beats</string>
+    <string name="beat_save">SAVE RULE</string>
+    <string name="beat_delete">DELETE</string>
+</resources>

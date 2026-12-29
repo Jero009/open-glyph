@@ -39,6 +39,15 @@ import com.jero009.openglyph.lyrics.LrcParser
 import com.jero009.openglyph.lyrics.LyricsRenderer
 import com.jero009.openglyph.lyrics.LyricsStore
 // /wp:b8-lyrics
+// wp:b9-beat
+import com.jero009.openglyph.beat.BeatPlayback
+import com.jero009.openglyph.beat.BeatRules
+import com.jero009.openglyph.beat.BeatSync
+import com.jero009.openglyph.beat.BeatTheme
+import com.jero009.openglyph.beat.BeatTrackGap
+import com.jero009.openglyph.beat.beatStateFrame
+import com.jero009.openglyph.beat.resolveThemeDesign
+// /wp:b9-beat
 import com.jero009.openglyph.tools.downloads.DownloadListenerService
 import kotlin.math.roundToInt
 
@@ -89,6 +98,23 @@ class VisualizerService : Service() {
     private var lyricsTrackAt = 0L
     private var lyricsCurrent: Frame? = null
     // /wp:b8-lyrics
+    // wp:b9-beat
+    // WP-B9 beat theme state: the rule engine snapshot (rebuilt when the store changes), the
+    // media metadata (app/artist/album/title from the same notification-listener sessions),
+    // the pause-hold + track-gap state machines and the on-beat detector. Per-tick priority
+    // step-aside > lyrics > beat: this block only runs where both yielded above.
+    private var beatStoreAt = ""
+    private var beatTheme: BeatTheme? = null
+    private var beatArtist: String? = null
+    private var beatAlbum: String? = null
+    private var beatTrack: String? = null
+    private var beatMetaAt = 0L
+    private var beatPausedAt = -1L
+    private var beatWasPlaying = false
+    private val beatGap = BeatTrackGap()
+    private val beatSync = BeatSync()
+    private var beatBatteryAt = 0L
+    // /wp:b9-beat
 
     private val loop = object : Runnable {
         override fun run() {
@@ -171,6 +197,21 @@ class VisualizerService : Service() {
                     return
                 }
                 // /wp:b8-lyrics
+                // wp:b9-beat
+                // WP-B9: a matching rule's theme replaces the visualizer frame (priority
+                // step-aside > lyrics > beat). No rule matched, or the state stands down ->
+                // null and the default look below runs untouched, so the existing 5 styles
+                // keep working. Paused/Nothing never push a dark frame: they render their
+                // look (within the pause hold) or stand down (hold released).
+                val beatFrame = beatFrame(source, musicPlaying)
+                if (beatFrame != null) {
+                    AppMode.hold("visualizer", null)
+                    AppMode.hold("visualizer") { beatFrame }
+                    AppMode.render()
+                    handler.postDelayed(this, 1000L / FPS)
+                    return
+                }
+                // /wp:b9-beat
                 AppMode.hold("visualizer", null)
                 AppMode.hold("visualizer") { lastFrame }
                 AppMode.render()
@@ -286,6 +327,95 @@ class VisualizerService : Service() {
         return lyricsTrack
     }
     // /wp:b8-lyrics
+
+    // wp:b9-beat
+    /**
+     * WP-B9: the frame this tick's beat theme shows, or null = no rule matched / the state
+     * stands down (the default visualizer look runs). State resolution: PLAYING while the
+     * media session plays OR within the 3 s track-change blind gap; PAUSED during the pause
+     * hold window; NOTHING otherwise. Paused/Nothing render their design (never a dark
+     * frame) or return null. Beat's own tool-path low-battery floor stops the run entirely
+     * below the level (checked ~every 30 s).
+     */
+    private fun beatFrame(source: FrameSource, musicPlaying: Boolean): Frame? {
+        val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
+        if (now - beatBatteryAt > BEAT_BATTERY_CHECK_MS) {
+            beatBatteryAt = now
+            val floor = Settings.beatLowBatteryFloor(this)
+            val level = runCatching {
+                getSystemService(android.os.BatteryManager::class.java)
+                    ?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+            }.getOrDefault(-1)
+            if (level in 1 until floor) {
+                MatrixController.log("beat: battery $level% below floor $floor%, stopping")
+                stopSelf()
+                return null
+            }
+        }
+        // (BEAT_BATTERY_CHECK_MS = 30_000L, see the companion)
+        val track = refreshBeatMetadata()
+        val playing = (source == FrameSource.CAPTURED || source == FrameSource.SYNTHETIC_PLAYING) && musicPlaying
+        val gap = beatGap.blind(track, now) // arms only on a track CHANGE, never first sight
+        val holdMs = Settings.beatPauseHoldMs(this)
+        if (playing || gap) { beatPausedAt = -1L; beatWasPlaying = true }
+        else if (beatWasPlaying) { beatPausedAt = now; beatWasPlaying = false } // the pause began this tick
+        val state = when {
+            playing || gap -> BeatPlayback.PLAYING
+            beatPausedAt >= 0 && holdMs > 0 && now - beatPausedAt < holdMs -> BeatPlayback.PAUSED
+            else -> BeatPlayback.NOTHING
+        }
+        val glyphs = Settings.customGlyphs(this)
+        val theme = BeatRules.resolve(beatRules(), playingPkg, beatArtist, beatAlbum) { id ->
+            glyphs.any { it.id == id }
+        } ?: return null
+        return when (state) {
+            BeatPlayback.PLAYING -> {
+                // on-the-beat pulse: only when the theme asks for it AND beat sync is on AND
+                // a capture is open (the existing mic path; synthetic runs have no audio)
+                var pulseLevel: Int? = null
+                if (theme.pulse && Settings.beatSyncEnabled(this) && record != null) {
+                    pulseLevel = if (beatSync.feed(bands(samples))) 255 else 60
+                }
+                beatStateFrame(resolveThemeDesign(theme, BeatPlayback.PLAYING, glyphs),
+                    BeatPlayback.PLAYING, elapsedMs(), theme.speed, pulseLevel)
+            }
+            BeatPlayback.PAUSED -> {
+                val held = Settings.beatPauseHoldMs(this) > 0 && beatPausedAt >= 0 &&
+                    now - beatPausedAt < Settings.beatPauseHoldMs(this)
+                if (held) beatStateFrame(resolveThemeDesign(theme, BeatPlayback.PAUSED, glyphs),
+                    BeatPlayback.PAUSED, 0, theme.speed, null) else null
+            }
+            else -> beatStateFrame(resolveThemeDesign(theme, BeatPlayback.NOTHING, glyphs),
+                BeatPlayback.NOTHING, 0, theme.speed, null)
+        }
+    }
+
+    /** The current rules (read per tick; the codec is a cheap string split). */
+    private fun beatRules(): List<com.jero009.openglyph.beat.BeatRule> =
+        runCatching { com.jero009.openglyph.beat.BeatStore.rules(this) }.getOrDefault(emptyList())
+
+    /** Artist/album/title of the playing session (same MediaSessionManager as the app poll). */
+    private fun refreshBeatMetadata(): String? {
+        val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
+        if (now - beatMetaAt < SESSION_THROTTLE_MS) return beatTrack
+        beatMetaAt = now
+        runCatching {
+            val msm = getSystemService(MediaSessionManager::class.java) ?: return@runCatching
+            val sessions = msm.getActiveSessions(ComponentName(this, DownloadListenerService::class.java))
+            val pkg = playingPackage(sessions.map { it.packageName to (it.playbackState?.state ?: 0) })
+                ?: return@runCatching
+            val md = sessions.firstOrNull { it.packageName == pkg }?.metadata ?: return@runCatching
+            beatArtist = runCatching {
+                md.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)
+            }.getOrNull() ?: beatArtist
+            beatAlbum = runCatching { md.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM) }.getOrNull()
+                ?: beatAlbum
+            beatTrack = runCatching { md.getString(android.media.MediaMetadata.METADATA_KEY_TITLE) }.getOrNull()
+                ?: beatTrack
+        }
+        return beatTrack
+    }
+    // /wp:b9-beat
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -434,6 +564,9 @@ class VisualizerService : Service() {
         const val WINDOW = 2048 // ~93 ms at 22.05 kHz
         const val GRID = 13
         const val SESSION_THROTTLE_MS = 500L // MediaSessionManager poll rate; matches the mic debounce
+        // wp:b9-beat
+        const val BEAT_BATTERY_CHECK_MS = 30_000L // beat's tool-path low-battery floor poll rate
+        // /wp:b9-beat
 
         /** True while the service is up in any run kind (set in onCreate/onDestroy). */
         @Volatile var RUNNING = false

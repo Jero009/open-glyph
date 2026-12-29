@@ -4,6 +4,9 @@ import android.content.Context
 // wp:a8-floor
 import com.jero009.openglyph.aod.aodFloorClamped
 // /wp:a8-floor
+// wp:b9-beat
+import com.jero009.openglyph.beat.BeatStore
+// /wp:b9-beat
 import com.jero009.openglyph.status.volumeHoldClamped
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.frameOf
@@ -826,4 +829,18 @@ object Settings {
     fun setVolumeHoldMs(ctx: Context, ms: Int) =
         p(ctx).edit().putInt("volume_hold_ms", volumeHoldClamped(ms)).apply()
     // /wp:a4-volhold
+
+    // wp:b9-beat
+    /** WP-B9 beat: the rule/theme store lives in beat/BeatStore on the SAME 'open_glyph' prefs
+     *  under wp:b9_ keys (LyricsStore pattern - no new schema here). These accessors exist so
+     *  service/UI reads go through Settings like every other tool knob: beat's OWN tool-path
+     *  low-battery floor (5..100, default 15 - NOT the A8 toy floor key) and the beat-sync
+     *  switch (default OFF). */
+    fun beatLowBatteryFloor(ctx: Context): Int = BeatStore.lowBatteryFloor(ctx)
+    fun setBeatLowBatteryFloor(ctx: Context, v: Int) = BeatStore.setLowBatteryFloor(ctx, v)
+    fun beatSyncEnabled(ctx: Context): Boolean = BeatStore.syncEnabled(ctx)
+    fun setBeatSyncEnabled(ctx: Context, on: Boolean) = BeatStore.setSyncEnabled(ctx, on)
+    fun beatPauseHoldMs(ctx: Context): Long = BeatStore.pauseHoldMs(ctx)
+    fun setBeatPauseHoldMs(ctx: Context, ms: Long) = BeatStore.setPauseHoldMs(ctx, ms)
+    // /wp:b9-beat
 }
