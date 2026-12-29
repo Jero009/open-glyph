@@ -35,6 +35,7 @@ import com.jero009.openglyph.R
 import com.jero009.openglyph.designs.Designs
 import androidx.compose.foundation.Image
 import com.jero009.openglyph.ui.Black
+import com.jero009.openglyph.ui.Dim
 import com.jero009.openglyph.ui.DesignPreview
 import com.jero009.openglyph.ui.GhostButton
 import com.jero009.openglyph.ui.Hairline
@@ -241,6 +242,85 @@ private fun ConfigureScreen(id: Int, onSave: (Options) -> Unit, onCancel: () -> 
                         style = MaterialTheme.typography.labelSmall)
                 }
             }
+        }
+
+        // ROTATION (WP-B11: pack schedule via JobScheduler / USER_PRESENT, Settings accessors)
+        NtCard {
+            Kicker(stringResource(R.string.widget_cfg_rotation))
+            var mode by remember { mutableStateOf(com.jero009.openglyph.data.Settings.widgetRotationMode(ctx, id)) }
+            var pack by remember { mutableStateOf(com.jero009.openglyph.data.Settings.widgetRotationPack(ctx, id)) }
+            SwitchRow(stringResource(R.string.widget_rotation_enabled),
+                sub = stringResource(R.string.widget_rotation_enabled_sub),
+                checked = mode != RotationSchedule.MODE_OFF,
+                onChecked = { on ->
+                    mode = if (on) RotationSchedule.MODE_HOURLY else RotationSchedule.MODE_OFF
+                    com.jero009.openglyph.data.Settings.setWidgetRotationMode(ctx, id, mode)
+                })
+            if (pack.isEmpty()) {
+                NtRow(onClick = {
+                    pack = designs.map { it.id }
+                    com.jero009.openglyph.data.Settings.setWidgetRotationPack(ctx, id, pack)
+                }) {
+                    MainLabel(stringResource(R.string.widget_rotation_pack))
+                    Text(stringResource(R.string.widget_rotation_pack_empty),
+                        style = MaterialTheme.typography.labelSmall, color = White)
+                }
+            } else {
+                NtRow(onClick = {}) {
+                    MainLabel(stringResource(R.string.widget_rotation_pack))
+                    Text(ctx.getString(R.string.widget_rotation_pack_count, pack.size),
+                        style = MaterialTheme.typography.labelSmall, color = White)
+                }
+            }
+            if (mode != RotationSchedule.MODE_OFF) {
+                Segmented(listOf(
+                    stringResource(R.string.widget_rotation_hourly),
+                    stringResource(R.string.widget_rotation_daily),
+                    stringResource(R.string.widget_rotation_unlock)),
+                    when (mode) {
+                        RotationSchedule.MODE_HOURLY -> 0
+                        RotationSchedule.MODE_DAILY -> 1
+                        else -> 2
+                    }) {
+                    mode = when (it) {
+                        0 -> RotationSchedule.MODE_HOURLY
+                        1 -> RotationSchedule.MODE_DAILY
+                        else -> RotationSchedule.MODE_UNLOCK
+                    }
+                    com.jero009.openglyph.data.Settings.setWidgetRotationMode(ctx, id, mode)
+                }
+                // NEXT CHANGE: next design of the pack + the next boundary (or "next unlock").
+                val nextId = com.jero009.openglyph.data.Settings.widgetRotationNextDesign(ctx, id)
+                val nextDesign = nextId?.let { Designs.resolve(ctx, it) }
+                NtRow(onClick = {}) {
+                    MainLabel(stringResource(R.string.widget_rotation_next))
+                    if (nextDesign != null) {
+                        Text(nameOf(nextDesign, ctx),
+                            style = MaterialTheme.typography.labelSmall, color = White)
+                    }
+                }
+                if (nextDesign != null) {
+                    val frame = remember(nextId) { nextDesign.render(13, 0, java.time.LocalDateTime.now()) }
+                    Image(GlyphWidget.bitmap(frame, looks).asImageBitmap(), contentDescription = null,
+                        Modifier.size(96.dp).align(Alignment.CenterHorizontally).padding(vertical = 4.dp))
+                }
+                val at = if (mode == RotationSchedule.MODE_UNLOCK) {
+                    stringResource(R.string.widget_rotation_at_unlock)
+                } else {
+                    val nowMs = System.currentTimeMillis()
+                    val nextMs = RotationSchedule.nextBoundaryMs(mode, nowMs,
+                        RotationSchedule.zoneOffsetSeconds(nowMs))
+                    java.time.Instant.ofEpochMilli(nextMs).atZone(java.time.ZoneId.systemDefault())
+                        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+                }
+                NtRow(onClick = {}) {
+                    MainLabel(stringResource(R.string.widget_rotation_at))
+                    Text(at, style = MaterialTheme.typography.labelSmall, color = White)
+                }
+            }
+            Text(stringResource(R.string.widget_rotation_system),
+                Modifier.fillMaxWidth().padding(top = 4.dp),
+                color = Dim, style = MaterialTheme.typography.labelSmall)
         }
 
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),

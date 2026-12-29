@@ -44,6 +44,12 @@
     <string name="widget_folder_kicker">WIDGET · FOLDER</string>
 
     <string name="widget_rotation_kicker">WIDGET · PACK ROTATION</string>
+    <string name="widget_cfg_rotation">Rotation</string>
+    <string name="widget_rotation_enabled">Rotation enabled</string>
+    <string name="widget_rotation_enabled_sub">Rotate a local pack of designs by schedule</string>
+    <string name="widget_rotation_pack_empty">None — tap to use all designs</string>
+    <string name="widget_rotation_at">At</string>
+    <string name="widget_rotation_at_unlock">Next unlock</string>
     <string name="widget_rotation_mode">Schedule</string>
     <string name="widget_rotation_hourly">Hourly</string>
     <string name="widget_rotation_daily">Daily</string>
