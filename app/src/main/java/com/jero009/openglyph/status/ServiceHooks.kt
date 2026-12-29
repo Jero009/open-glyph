@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import com.jero009.openglyph.alerts.Alerts
 import com.jero009.openglyph.automation.AutomationRuntime
+import com.jero009.openglyph.gestures.GestureRuntime // wp:b5core-gestures
 import com.jero009.openglyph.matrix.MatrixController
 
 /**
@@ -80,6 +81,9 @@ object ServiceHooks {
         // wp:b4a-alerts
         hooks.add(Hook("b4a-alerts", { a -> Alerts.start(a.ctx) }, { c -> Alerts.stop(c) }))
         // /wp:b4a-alerts
+        // wp:b5core-gestures
+        hooks.add(Hook("b5core-gestures", { a -> GestureRuntime.start(a.ctx) }, { c -> GestureRuntime.stop(c) }))
+        // /wp:b5core-gestures
         return hooks
     }
 
