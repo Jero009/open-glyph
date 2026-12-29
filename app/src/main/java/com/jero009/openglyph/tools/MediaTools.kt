@@ -16,5 +16,9 @@ object MediaTools {
         // The Tools page ALSO carries the Gestures BigCard (wp:b5core-gestures) that opens it.
         Tool("gestures", R.string.gestures_card_title, R.string.gestures_card_sub),
         // /wp:b5ui-gestures
+        // wp:b3ui-rules: the B3 rules tool (engine in rules/, UI via ToolDetailScreen).
+        // SOLE entry point - the Tools grid tile comes from this registry entry, no BigCard.
+        Tool("rules", R.string.rules_tool_name, R.string.rules_tool_desc),
+        // /wp:b3ui-rules
     )
 }
