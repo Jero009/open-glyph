@@ -20,5 +20,9 @@ object MediaTools {
         // SOLE entry point - the Tools grid tile comes from this registry entry, no BigCard.
         Tool("rules", R.string.rules_tool_name, R.string.rules_tool_desc),
         // /wp:b3ui-rules
+        // wp:b6m2-text: the B6 text tool (M1 core in text/, UI via ToolDetailScreen).
+        // SOLE entry point - the Tools grid tile comes from this registry entry, no BigCard.
+        Tool("text", R.string.text_tool_name, R.string.text_tool_summary),
+        // /wp:b6m2-text
     )
 }
