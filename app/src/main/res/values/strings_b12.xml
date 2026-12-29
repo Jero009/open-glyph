@@ -1,0 +1,38 @@
+<resources>
+    <!-- wp:b12-editor: editor upgrade panels (onion skin / selection / playback / safeguard),
+         saves library sort rows and the LOCAL-ONLY footer. Mockup: b12-editor. -->
+    <string name="b12_unsaved">UNSAVED</string>
+    <string name="b12_restore_draft">Restore draft</string>
+    <string name="b12_onion_header">Onion skin</string>
+    <string name="b12_onion_hint">Show neighbouring frames as low-brightness ghosts.</string>
+    <string name="b12_onion_frames">Frames</string>
+    <string name="b12_onion_opacity">Opacity</string>
+    <string name="b12_selection_header">Selection</string>
+    <string name="b12_selection_hint">Flood-fill picks. Drop outside the selection warns before overwriting.</string>
+    <string name="b12_selection_shape">Connected shape</string>
+    <string name="b12_selection_shape_sub">Flood fill same-brightness connected dots</string>
+    <string name="b12_selection_tone">Same-brightness tone</string>
+    <string name="b12_selection_tone_sub">Flood fill all dots of one tone</string>
+    <string name="b12_sel_select">Select</string>
+    <string name="b12_sel_move">Move</string>
+    <string name="b12_sel_copy">Copy</string>
+    <string name="b12_drop_warning_title">Drop outside the window?</string>
+    <string name="b12_drop_warning_text">Part of the selection falls outside the round matrix window and will be dropped.</string>
+    <string name="b12_drop_confirm">Drop it</string>
+    <string name="b12_playback_header">Playback</string>
+    <string name="b12_playback_hint">Preview-only. Loop / Once / Ping-pong / Reverse.</string>
+    <string name="b12_playback_loop">Loop</string>
+    <string name="b12_playback_once">Once</string>
+    <string name="b12_playback_pingpong">Ping-pong</string>
+    <string name="b12_playback_reverse">Reverse</string>
+    <string name="b12_fps">FPS</string>
+    <string name="b12_safeguard_header">Safeguard</string>
+    <string name="b12_autosave">Autosave</string>
+    <string name="b12_autosave_sub">Off by default</string>
+    <string name="b12_sort_helper">Sorting is preview-only; nothing changes your saved order.</string>
+    <string name="b12_sort_recent">Recent</string>
+    <string name="b12_sort_name">Name</string>
+    <string name="b12_sort_frames">Frames</string>
+    <string name="b12_sort_size">Size</string>
+    <string name="b12_local_only">LOCAL ONLY — SAVES NEVER LEAVE THIS DEVICE</string>
+</resources>

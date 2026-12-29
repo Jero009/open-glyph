@@ -65,6 +65,17 @@ import com.jero009.openglyph.designs.copyName
 import com.jero009.openglyph.designs.designSnapshotFrames
 import com.jero009.openglyph.import.GifImport
 import com.jero009.openglyph.matrix.Frame
+// wp:b12-editor
+import com.jero009.openglyph.matrix.PlaybackMode
+import com.jero009.openglyph.matrix.SelectionMode
+import com.jero009.openglyph.matrix.copied
+import com.jero009.openglyph.matrix.droppedOutside
+import com.jero009.openglyph.matrix.floodShape
+import com.jero009.openglyph.matrix.floodTone
+import com.jero009.openglyph.matrix.moved
+import com.jero009.openglyph.matrix.onionComposite
+import com.jero009.openglyph.matrix.playbackOf
+// /wp:b12-editor
 import com.jero009.openglyph.matrix.cleared
 import com.jero009.openglyph.matrix.inCircle
 import com.jero009.openglyph.matrix.inverted
@@ -137,7 +148,37 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    fun push(next: EditorDoc) { undo = (undo + doc).takeLast(64); redo = emptyList(); doc = next }
+    // wp:b12-editor: onion skin, selection, playback (preview-only per D4), autosave + unsaved guard
+    var dirty by remember(glyphId, stepBucket, chargeBucket, copyFromDesignId) { mutableStateOf(false) }
+    var onionOn by remember { mutableStateOf(false) }
+    var onionCount by remember { mutableIntStateOf(2) }
+    var onionOpacity by remember { mutableIntStateOf(20) }
+    var fillTone by remember { mutableStateOf(false) }          // false = CS connected shape, true = ST tone
+    var selAction by remember { mutableStateOf(SelectionMode.SELECT) }
+    var selection by remember { mutableStateOf(emptySet<Int>()) }
+    var playbackMode by remember { mutableStateOf(PlaybackMode.LOOP) }
+    var fps by remember { mutableIntStateOf(12) }
+    var autosave by remember { mutableStateOf(Settings.autosaveEnabled(ctx)) }
+    var pendingShift by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var playTick by remember { mutableIntStateOf(0) }
+    // /wp:b12-editor
+
+    fun push(next: EditorDoc) { undo = (undo + doc).takeLast(64); redo = emptyList(); dirty = true; doc = next }
+
+    // wp:b12-editor: MOVE/COPY the selection by one dot; outside-drop warns first (mockup)
+    fun shiftSelection(dx: Int, dy: Int) {
+        if (selection.isEmpty()) return
+        val dropped = droppedOutside(selection, 13, dx, dy)
+        if (dropped.isNotEmpty()) { pendingShift = dx to dy; return }   // warn before overwriting
+        val f = if (selAction == SelectionMode.MOVE) moved(doc.frame, 13, selection, dx, dy)
+                else copied(doc.frame, 13, selection, dx, dy)
+        push(EditorDoc(doc.frames.toMutableList().also { it[doc.current] = f }, doc.current))
+        selection = selection.mapNotNull { i ->
+            val x = i % 13 + dx; val y = i / 13 + dy
+            if (x in 0 until 13 && y in 0 until 13 && inCircle(13, x, y)) y * 13 + x else null
+        }.toSet()
+    }
+    // /wp:b12-editor
 
     fun paint(x: Int, y: Int) {
         if (!inCircle(13, x, y)) return
@@ -145,10 +186,19 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
         val v = if (tool == EditorTool.BRUSH) brightness.coerceIn(0, 255) else 0
         val f = doc.frame
         if (f.getOrNull(i) == v) return
-        if (!strokeOpen) { undo = (undo + doc).takeLast(64); redo = emptyList(); strokeOpen = true }
+        if (!strokeOpen) { undo = (undo + doc).takeLast(64); redo = emptyList(); strokeOpen = true; dirty = true }
         val next = f.copyOf().also { it[i] = v }
         doc = doc.copy(frames = doc.frames.toMutableList().also { it[doc.current] = next })
     }
+
+    // wp:b12-editor: in SELECT mode a tap is a flood-fill pick, not a paint stroke
+    fun gridTap(x: Int, y: Int) {
+        if (!inCircle(13, x, y)) return
+        if (selAction == SelectionMode.SELECT) {
+            selection = if (fillTone) floodTone(doc.frame, 13, x, y) else floodShape(doc.frame, 13, x, y)
+        } else paint(x, y)
+    }
+    // /wp:b12-editor
 
     fun selectFrame(i: Int) { if (i != doc.current) push(doc.copy(current = i)) }
     fun addFrame() { durList = null; push(EditorDoc(doc.frames + doc.frame.copyOf(), doc.frames.size)) }
@@ -206,6 +256,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
             else Settings.setChargeGlyph(ctx, chargeBucket, ref)
         }
         else Settings.addCustomGlyph(ctx, name.trim().ifEmpty { "glyph" }, doc.frames, durMs, durList?.takeIf { it.size == doc.frames.size })
+        dirty = false
         Toast.makeText(ctx, R.string.ui_saved, Toast.LENGTH_SHORT).show()
         onBack()
     }
@@ -217,8 +268,16 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
         savedForExport = saved
     }
 
-    if (playing) LaunchedEffect(playing, durMs, doc.frames.size) {
-        while (true) { delay(durMs.toLong()); doc = doc.copy(current = (doc.current + 1) % doc.frames.size) }
+    if (playing) LaunchedEffect(playing, fps, doc.frames.size, playbackMode) {
+        // wp:b12-editor: the preview runs the selected playback mode (D4: preview-only) at the FPS row's rate
+        val delayMs = (1000 / fps.coerceIn(1, 30)).coerceAtLeast(20)
+        while (true) { delay(delayMs.toLong()); playTick++; doc = doc.copy(current = playbackOf(playbackMode, doc.frames.size, playTick)) }
+    }
+    // wp:b12-editor: autosave (OFF by default, Museum parity) writes a draft doc while on
+    LaunchedEffect(autosave, doc, durMs, durList, name) {
+        if (autosave) Settings.setEditorDraft(ctx,
+            glyphToJson(name.trim().ifEmpty { "draft" }, GLYPH_TYPE_DESIGN, doc.frames, durMs,
+                durList?.takeIf { it.size == doc.frames.size }))
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -226,12 +285,22 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Kicker(stringResource(R.string.editor_kicker))
+            // wp:b12-editor: the unsaved-work guard cue (red = live state, the screen's single accent)
+            if (dirty) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                androidx.compose.foundation.Canvas(Modifier.size(8.dp)) { drawCircle(SignalRed) }
+                Text(stringResource(R.string.b12_unsaved), style = MaterialTheme.typography.labelSmall, color = Dim)
+            }
+            // /wp:b12-editor
             GhostButton(stringResource(R.string.ui_back), onBack)
         }
         Text(stringResource(R.string.editor_hint), style = MaterialTheme.typography.bodySmall, color = Dim)
 
-        EditorGrid(doc.frame, Modifier.fillMaxWidth().aspectRatio(1f),
-            onStrokeStart = { strokeOpen = false }, onPaint = ::paint)
+        // wp:b12-editor: onion ghosts ride beside the current drawing; in SELECT mode taps flood-pick
+        val displayFrame = if (onionOn && !playing)
+            onionComposite(doc.frames, doc.current, onionCount, onionOpacity) else doc.frame
+        EditorGrid(displayFrame, Modifier.fillMaxWidth().aspectRatio(1f),
+            onStrokeStart = { strokeOpen = false }, onPaint = ::gridTap, selection = selection)
+        // /wp:b12-editor
 
         Segmented(listOf(stringResource(R.string.editor_brush), stringResource(R.string.editor_eraser)), tool.ordinal) {
             tool = EditorTool.entries[it]
@@ -249,6 +318,24 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
         if (stepBucket == null)
             GhostButton(stringResource(R.string.editor_import_gif),
                 { gifPicker.launch(arrayOf("image/gif")) }, Modifier.fillMaxWidth())
+
+        // wp:b12-editor: ONION SKIN / SELECTION / PLAYBACK / SAFEGUARD panels (mockup: b12-editor)
+        OnionSkinPanel(onionOn, onionCount, onionOpacity,
+            onEnabled = { onionOn = it }, onCount = { onionCount = it }, onOpacity = { onionOpacity = it })
+        SelectionPanel(fillTone, selAction, selection,
+            onFillTone = { fillTone = it; selection = emptySet() },
+            onAction = { selAction = it; if (it == SelectionMode.SELECT) selection = emptySet() },
+            onShift = ::shiftSelection, onClear = { selection = emptySet() })
+        if (doc.frames.size > 1)
+            PlaybackPanel(playbackMode, fps, onMode = { playbackMode = it; playTick = 0 }, onFps = { fps = it })
+        SwitchRow(stringResource(R.string.b12_autosave), sub = stringResource(R.string.b12_autosave_sub),
+            checked = autosave, onChecked = { on ->
+                autosave = on                              // write only on user action (mockup caveat)
+                Settings.setAutosaveEnabled(ctx, on)
+                if (!on) Settings.setEditorDraft(ctx, null)
+            })
+        // /wp:b12-editor
+
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GhostButton(stringResource(R.string.editor_clear), { push(EditorDoc(doc.frames.mapIndexed { i, f ->
                 if (i == doc.current) cleared() else f
@@ -363,6 +450,25 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
         )
     }
 
+    if (pendingShift != null) AlertDialog(
+        // wp:b12-editor: the outside-drop warning (open question 2) - a confirm dialog
+        onDismissRequest = { pendingShift = null },
+        title = { Text(stringResource(R.string.b12_drop_warning_title), color = White) },
+        text = { Text(stringResource(R.string.b12_drop_warning_text), color = Dim) },
+        confirmButton = {
+            val (dx, dy) = pendingShift!!
+            TextButton(onClick = {
+                pendingShift = null
+                val f = if (selAction == SelectionMode.MOVE) moved(doc.frame, 13, selection, dx, dy)
+                        else copied(doc.frame, 13, selection, dx, dy)
+                push(EditorDoc(doc.frames.toMutableList().also { it[doc.current] = f }, doc.current))
+                selection = emptySet()
+            }) { Text(stringResource(R.string.b12_drop_confirm).uppercase(), color = SignalRed) }
+        },
+        dismissButton = { TextButton(onClick = { pendingShift = null }) { Text(stringResource(R.string.settings_cancel).uppercase(), color = Dim) } },
+        containerColor = Surface,
+    )
+
     if (gifError != null) AlertDialog(
         onDismissRequest = { gifError = null },
         title = { Text(stringResource(R.string.editor_gif_title), color = White) },
@@ -381,7 +487,8 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
  *  dots drawn by brightness, corners outside the circle disabled. Shared with the brick level
  *  editor (v2.7). */
 @Composable
-internal fun EditorGrid(frame: Frame, modifier: Modifier = Modifier, onStrokeStart: () -> Unit, onPaint: (Int, Int) -> Unit) {
+internal fun EditorGrid(frame: Frame, modifier: Modifier = Modifier, onStrokeStart: () -> Unit, onPaint: (Int, Int) -> Unit,
+                        selection: Set<Int> = emptySet()) {
     val paint by rememberUpdatedState(onPaint)
     val start by rememberUpdatedState(onStrokeStart)
     Canvas(modifier.pointerInput(Unit) {
@@ -411,6 +518,74 @@ internal fun EditorGrid(frame: Frame, modifier: Modifier = Modifier, onStrokeSta
                     else -> 0.06f                // disabled: outside the round window
                 },
             )
+            // wp:b12-editor: selected dots wear a hairline ring
+            if (y * 13 + x in selection) drawCircle(
+                color = SignalRed, radius = cell * 0.42f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f),
+                center = Offset(x * cell + cell / 2, y * cell + cell / 2))
         }
     }
 }
+
+// wp:b12-editor
+// The WP-B12 upgrade panels per the approved mockup (b12-editor/editor-upgrades): ONION SKIN,
+// SELECTION (CS/ST rows + SELECT/MOVE/COPY pills + D-pad shifts) and PLAYBACK (preview-only).
+
+/** ONION SKIN: switch, Frames segmented [1|2|3], Opacity segmented [10%|20%|30%]. */
+@Composable
+internal fun OnionSkinPanel(enabled: Boolean, count: Int, opacity: Int,
+                            onEnabled: (Boolean) -> Unit, onCount: (Int) -> Unit, onOpacity: (Int) -> Unit) {
+    NtCard {
+        SwitchRow(stringResource(R.string.b12_onion_header), sub = stringResource(R.string.b12_onion_hint),
+            checked = enabled, onChecked = onEnabled)
+        if (enabled) {
+            SectionHeader(stringResource(R.string.b12_onion_frames))
+            Segmented(listOf("1", "2", "3"), count - 1) { onCount(it + 1) }
+            SectionHeader(stringResource(R.string.b12_onion_opacity))
+            Segmented(listOf("10%", "20%", "30%"), opacity / 10 - 1) { onOpacity((it + 1) * 10) }
+        }
+    }
+}
+
+/** SELECTION: CS/ST nav rows, SELECT/MOVE/COPY pills, D-pad shifts when a selection is live. */
+@Composable
+internal fun SelectionPanel(fillTone: Boolean, action: SelectionMode, selection: Set<Int>,
+                            onFillTone: (Boolean) -> Unit, onAction: (SelectionMode) -> Unit,
+                            onShift: (Int, Int) -> Unit, onClear: () -> Unit) {
+    NtCard {
+        Text(stringResource(R.string.b12_selection_hint), style = MaterialTheme.typography.bodySmall, color = Dim)
+        NavRow(stringResource(R.string.b12_selection_shape), value = "CS", sub = stringResource(R.string.b12_selection_shape_sub),
+            onClick = { onFillTone(false) })
+        NavRow(stringResource(R.string.b12_selection_tone), value = "ST", sub = stringResource(R.string.b12_selection_tone_sub),
+            onClick = { onFillTone(true) })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Segmented(listOf(stringResource(R.string.b12_sel_select), stringResource(R.string.b12_sel_move),
+                stringResource(R.string.b12_sel_copy)), action.ordinal, Modifier.weight(1f)) { onAction(SelectionMode.entries[it]) }
+        }
+        if (selection.isNotEmpty() && action != SelectionMode.SELECT) {
+            Text("${selection.size}", style = MaterialTheme.typography.labelSmall, color = Dim)
+            val arrows = listOf(0 to -1, -1 to 0, 1 to 0, 0 to 1)
+            val labels = listOf("↑", "←", "→", "↓")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                arrows.forEachIndexed { i, (dx, dy) ->
+                    GhostButton(labels[i], { onShift(dx, dy) }, Modifier.weight(1f))
+                }
+            }
+            GhostButton(stringResource(R.string.settings_cancel), onClear, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** PLAYBACK: Loop / Once / Ping-pong / Reverse segmented + FPS slider 1..30 (preview-only, D4). */
+@Composable
+internal fun PlaybackPanel(mode: PlaybackMode, fps: Int, onMode: (PlaybackMode) -> Unit, onFps: (Int) -> Unit) {
+    NtCard {
+        Text(stringResource(R.string.b12_playback_hint), style = MaterialTheme.typography.bodySmall, color = Dim)
+        Segmented(listOf(stringResource(R.string.b12_playback_loop), stringResource(R.string.b12_playback_once),
+            stringResource(R.string.b12_playback_pingpong), stringResource(R.string.b12_playback_reverse)),
+            mode.ordinal) { onMode(PlaybackMode.entries[it]) }
+        SliderRow(stringResource(R.string.b12_fps), fps.toFloat(), 1f..30f, valueText = fps.toString(), steps = 29) {
+            onFps(it.roundToInt())
+        }
+    }
+}
+// /wp:b12-editor
