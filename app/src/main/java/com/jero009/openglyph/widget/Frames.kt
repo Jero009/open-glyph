@@ -123,3 +123,78 @@ private fun coverage(cx: Float, cy: Float, dotX: Float, dotY: Float, r: Float): 
     }
     return hit * 255 / (SS * SS)
 }
+
+// wp:b11-widgets
+// WP-B11 art-widget looks: pure option layer over the A9 renderer (no android.graphics).
+// Defaults reproduce the pre-B11 2x2 render exactly (white LEDs, 0x14FFFFFF off dots,
+// DIM off style, opaque black background, 0.42 corner, invert off, identity brightness).
+// SignalRed accent matches the app's #D71921 token (B10 shelf's SHELF_RED).
+
+/** The single app accent as ARGB - LED "accent" colour mode. */
+const val B11_ACCENT = 0xFFD71921.toInt()
+
+/** LED colour modes for the art widget. */
+enum class LedColorMode { WHITE, BLACK, ACCENT, CUSTOM }
+
+/** Corner roundness ticks (discrete 0..3): 0.30 / 0.34 / 0.38 / 0.42. Tick 3 = today's render. */
+fun cornerFraction(tick: Int): Float = (0.30f + 0.04f * tick.coerceIn(0, 3))
+
+/**
+ * The art widget's look options. Stored per widget instance; [WidgetLooks] defaults are
+ * byte-identical to the legacy 2x2 render so existing instances keep their look.
+ */
+data class WidgetLooks(
+    val ledMode: LedColorMode = LedColorMode.WHITE,
+    val customLed: Int = 0xFFFFFFFF.toInt(),
+    val offStyle: OffDotStyle = OffDotStyle.DIM,
+    val background: Int = 0xFF000000.toInt(),   // RGB (alpha comes from [bgAlpha])
+    val bgAlpha: Int = 0xFF,                    // 0..255
+    val cornerTick: Int = 3,
+    val invert: Boolean = false,
+    val brightnessMin: Int = 0,                 // percent 0..100
+    val brightnessMax: Int = 100,               // percent 0..100, >= min
+)
+
+/** Maps the option set onto the A9 [DotLook]. Pure. */
+fun looksToDotLook(looks: WidgetLooks): DotLook {
+    val dotOn = when (looks.ledMode) {
+        LedColorMode.WHITE -> 0xFFFFFFFF.toInt()
+        LedColorMode.BLACK -> 0xFF000000.toInt()
+        LedColorMode.ACCENT -> B11_ACCENT
+        LedColorMode.CUSTOM -> looks.customLed
+    }
+    return DotLook(
+        dotOn = dotOn,
+        dotOff = if (looks.offStyle == OffDotStyle.DIM) 0x14FFFFFF else 0,
+        background = ((looks.bgAlpha.coerceIn(0, 255)) shl 24) or (looks.background and 0xFFFFFF),
+        offDotStyle = looks.offStyle,
+        invert = looks.invert,
+        cornerRadiusFraction = cornerFraction(looks.cornerTick),
+        gapFraction = 0f,
+    )
+}
+
+/**
+ * Brightness range: authored 0..255 values land inside [minPct]..[maxPct] percent of full.
+ * 0 stays 0 (an off LED never lights); 0..100 is the identity (backward-compat default).
+ * Hostile inputs clamp; negatives/near-255 marker values (v < 0 is an ARGB marker) pass through.
+ */
+fun applyBrightnessRange(frame: Frame, minPct: Int, maxPct: Int): Frame {
+    val min = minPct.coerceIn(0, 100)
+    val max = maxPct.coerceIn(min, 100)
+    if (min == 0 && max == 100) return frame
+    return Frame(frame.size) { v ->
+        val a = frame[v]
+        if (a <= 0) a
+        else {
+            val lo = min * 255 / 100
+            val hi = max * 255 / 100
+            lo + (hi - lo) * (a and 0xFF) / 255
+        }
+    }
+}
+
+/** Full widget pixel render: brightness range, then the A9 dot pipeline. Pure. */
+fun renderWidgetPixels(frame: Frame, sizePx: Int, looks: WidgetLooks): IntArray =
+    renderDots(applyBrightnessRange(frame, looks.brightnessMin, looks.brightnessMax), sizePx, looksToDotLook(looks))
+// /wp:b11-widgets

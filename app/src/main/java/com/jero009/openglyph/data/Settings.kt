@@ -843,4 +843,26 @@ object Settings {
     fun beatPauseHoldMs(ctx: Context): Long = BeatStore.pauseHoldMs(ctx)
     fun setBeatPauseHoldMs(ctx: Context, ms: Long) = BeatStore.setPauseHoldMs(ctx, ms)
     // /wp:b9-beat
+
+    // wp:b11-widgets
+    /** WP-B11 widget pack rotation: the pack/mode store lives in widget/RotationJobs.kt
+     *  (RotationStore, PresetsStore pattern) on the widget prefs under wp:b11_ keys.
+     *  These accessors keep service/UI reads going through Settings like every knob. */
+    fun widgetRotationMode(ctx: Context, widgetId: Int): String =
+        com.jero009.openglyph.widget.RotationStore.mode(ctx, widgetId)
+    fun setWidgetRotationMode(ctx: Context, widgetId: Int, mode: String) {
+        com.jero009.openglyph.widget.RotationStore.setMode(ctx, widgetId, mode)
+        com.jero009.openglyph.widget.RotationJobs.schedule(ctx, widgetId)
+    }
+    fun widgetRotationPack(ctx: Context, widgetId: Int): List<String> =
+        com.jero009.openglyph.widget.RotationStore.pack(ctx, widgetId)
+    fun setWidgetRotationPack(ctx: Context, widgetId: Int, pack: List<String>) =
+        com.jero009.openglyph.widget.RotationStore.setPack(ctx, widgetId, pack)
+    fun widgetRotationNextDesign(ctx: Context, widgetId: Int): String? {
+        val pack = com.jero009.openglyph.widget.RotationStore.pack(ctx, widgetId)
+        if (pack.isEmpty()) return null
+        return pack[com.jero009.openglyph.widget.RotationStore.nextPosition(
+            pack, com.jero009.openglyph.widget.RotationStore.position(ctx, widgetId))]
+    }
+    // /wp:b11-widgets
 }

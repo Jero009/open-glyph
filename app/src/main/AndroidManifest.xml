@@ -27,6 +27,15 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- /wp:b4b-alerts-ui -->
 
+    <!-- wp:b11-widgets : the folder app picker lists launchable apps (package visibility) -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+    <!-- /wp:b11-widgets -->
+
     <!-- wp:b2-actions -->
     <!-- 2.7: setInterruptionFilter (DND actions) needs this user-granted policy access -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
@@ -116,6 +125,22 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/matrix_shelf_widget" />
         </receiver>
         <!-- /wp:b10-presets -->
+        <!-- wp:b11-widgets -->
+        <!-- Art widget folder: opens OUTSIDE the widget grid, translucent, closes on outside tap. -->
+        <activity android:name=".widget.FolderActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Pack rotation: JobScheduler jobs advance hourly/daily packs; the receiver is the
+             event path (USER_PRESENT unlock advance, TIMESET/TIMEZONE re-schedule). -->
+        <service android:name=".widget.RotationJobService" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver android:name=".widget.RotationReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.USER_PRESENT" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <!-- /wp:b11-widgets -->
         <!-- wp:export -->
         <!-- v2.3.3 export/import: .glyph / .glyphbackup files shared from cacheDir/share -->
         <provider

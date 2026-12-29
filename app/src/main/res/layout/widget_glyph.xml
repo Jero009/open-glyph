@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- wp:b11-widgets: no hardcoded background - the bitmap paints the configured
+     background colour+alpha itself (default opaque black = the old #D9000000 look). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="#D9000000">
+    android:layout_height="match_parent">
 
     <ImageView
         android:id="@+id/widget_glyph_view"
