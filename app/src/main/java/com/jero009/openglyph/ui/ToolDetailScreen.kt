@@ -333,6 +333,19 @@ private fun VolumeControls(ctx: Context, onOpenEditor: (String) -> Unit) {
             valueText = stringResource(R.string.tool_seconds, seconds)) {
             seconds = it.roundToInt(); Settings.setVolumeSeconds(ctx, seconds)
         }
+        // wp:a4-volhold
+        // 2 s hold after the LAST volume event (Museum 16.6); OFF keeps the show-for window only.
+        // The selection lives in remember-ed state updated INSIDE the callback - reading the
+        // saved Settings value into a plain val compiles but the pills never move.
+        var holdOn by remember { mutableStateOf(Settings.volumeHoldMs(ctx) != 0) }
+        Kicker(stringResource(R.string.tool_volume_hold))
+        Segmented(listOf(stringResource(R.string.rules_off), stringResource(R.string.tool_volume_hold_2s)),
+            if (holdOn) 1 else 0) { i ->
+            holdOn = i == 1
+            Settings.setVolumeHoldMs(ctx, if (i == 1) 2000 else 0)
+        }
+        Text(stringResource(R.string.tool_volume_hold_sub), style = MaterialTheme.typography.bodySmall, color = Dim)
+        // /wp:a4-volhold
         NtRow(onClick = { stepsOpen = true }) {
             MainLabel(stringResource(R.string.tool_step_icons), stringResource(R.string.tool_step_icons_hint))
             Kicker("+", color = White)

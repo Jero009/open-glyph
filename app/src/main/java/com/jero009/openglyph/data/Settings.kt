@@ -4,6 +4,7 @@ import android.content.Context
 // wp:a8-floor
 import com.jero009.openglyph.aod.aodFloorClamped
 // /wp:a8-floor
+import com.jero009.openglyph.status.volumeHoldClamped
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.frameOf
 import com.jero009.openglyph.matrix.frameOfHex
@@ -816,4 +817,13 @@ object Settings {
     fun rulesEnabled(ctx: Context): Boolean = toolEnabled(ctx, "rules")
     fun setRulesEnabled(ctx: Context, on: Boolean) = setToolEnabled(ctx, "rules", on)
     // /wp:b3-rules
+
+    // wp:a4-volhold
+    /** WP-A4: hold after the LAST volume event, in ms (valid 0 or 2000, default 2000). Read-side
+     *  clamp: the restore path writes raw. 0 = the legacy volumeSeconds window only. */
+    fun volumeHoldMs(ctx: Context): Int = volumeHoldClamped(p(ctx).getInt("volume_hold_ms", 2000))
+
+    fun setVolumeHoldMs(ctx: Context, ms: Int) =
+        p(ctx).edit().putInt("volume_hold_ms", volumeHoldClamped(ms)).apply()
+    // /wp:a4-volhold
 }
