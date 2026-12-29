@@ -105,4 +105,34 @@ class AchievementsTest {
         assertFalse(Achievements.bloomwaveUnlocked(9L))
         assertTrue(Achievements.bloomwaveUnlocked(10L))
     }
+
+    // ---- locked bonus designs stay out of the gallery/slot-picker lists (integrator fix) ----
+
+    @Test
+    fun lockedBonusIds_freshInstallLocksAllThree() {
+        assertEquals(setOf("frostfall", "emberline", "bloomwave"),
+            Achievements.lockedBonusIds(AchievementStore.readCounters(emptyMap())))
+    }
+
+    @Test
+    fun lockedBonusIds_exactCrossingReleasesEach() {
+        // frostfall unlocked at exactly 300, the other two still locked
+        assertEquals(setOf("emberline", "bloomwave"),
+            Achievements.lockedBonusIds(300L, 0L, 0L))
+        assertEquals(setOf("frostfall", "bloomwave"),
+            Achievements.lockedBonusIds(299L, 100L, 0L))
+        assertEquals(emptySet<String>(), Achievements.lockedBonusIds(300L, 100L, 10L))
+    }
+
+    @Test
+    fun browseListLockedFilter_lockedAbsent_presentOnceUnlocked() {
+        val ids = com.jero009.openglyph.designs.Designs.all.map { it.id }
+        val fresh = Achievements.withoutLockedBonus(ids, Achievements.lockedBonusIds(0L, 0L, 0L))
+        assertFalse("frostfall" in fresh); assertFalse("emberline" in fresh); assertFalse("bloomwave" in fresh)
+        // everything shipped before B15 is untouched
+        assertTrue("snowman" in fresh); assertTrue("classic" in fresh)
+        val all = Achievements.withoutLockedBonus(ids, Achievements.lockedBonusIds(300L, 100L, 10L))
+        assertTrue("frostfall" in all); assertTrue("emberline" in all); assertTrue("bloomwave" in all)
+        assertEquals(ids, all)
+    }
 }

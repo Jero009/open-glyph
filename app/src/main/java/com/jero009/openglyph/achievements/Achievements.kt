@@ -32,4 +32,24 @@ object Achievements {
     fun frostfallUnlocked(showMinutes: Long) = unlocked(showMinutes, Counter.SHOW_MINUTES.threshold)
     fun emberlineUnlocked(alertFires: Long) = unlocked(alertFires, Counter.ALERT_FIRES.threshold)
     fun bloomwaveUnlocked(designsCreated: Long) = unlocked(designsCreated, Counter.DESIGNS_CREATED.threshold)
+
+    /** Pure (JVM tested): the bonus design ids still LOCKED at these counter values. The gallery
+     *  browse list and the presets slot picker exclude exactly these (the achievements screen is
+     *  the reveal surface); everything else - including everything shipped before B15 - stays. */
+    fun lockedBonusIds(showMinutes: Long, alertFires: Long, designsCreated: Long): Set<String> {
+        val locked = LinkedHashSet<String>()
+        if (!frostfallUnlocked(showMinutes)) locked += FROSTFALL_ID
+        if (!emberlineUnlocked(alertFires)) locked += EMBERLINE_ID
+        if (!bloomwaveUnlocked(designsCreated)) locked += BLOOMWAVE_ID
+        return locked
+    }
+
+    /** Pure (JVM tested): convenience for [Map]-keyed counters (AchievementStore.counters shape). */
+    fun lockedBonusIds(counters: Map<Counter, Long>): Set<String> =
+        lockedBonusIds(counters[Counter.SHOW_MINUTES] ?: 0L, counters[Counter.ALERT_FIRES] ?: 0L,
+            counters[Counter.DESIGNS_CREATED] ?: 0L)
+
+    /** Pure (JVM tested): ids minus the locked bonus designs, order preserved. */
+    fun withoutLockedBonus(ids: List<String>, locked: Set<String>): List<String> =
+        ids.filter { it !in locked }
 }
