@@ -118,6 +118,10 @@ object Alerts {
                 )
             )
         }
+        // wp:b15-achievements: a job was posted in either branch - count one alert fire
+        com.jero009.openglyph.achievements.AchievementStore.record(ctx,
+            com.jero009.openglyph.achievements.Counter.ALERT_FIRES)
+        // /wp:b15-achievements
         syncHolds(ctx)
         main.removeCallbacks(watchdog)
         main.postDelayed(watchdog, WATCHDOG_MS)

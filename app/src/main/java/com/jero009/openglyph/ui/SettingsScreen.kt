@@ -75,7 +75,7 @@ import kotlin.math.roundToInt
 @android.annotation.SuppressLint("BatteryLife")
 @Composable
 fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
-                  onOpenEditor: (String) -> Unit) {
+                  onOpenEditor: (String) -> Unit, onOpenAchievements: () -> Unit = {}) {
     val ctx = LocalContext.current
     var customs by remember { mutableStateOf(Settings.visibleCustomGlyphs(ctx)) }
     var pending by remember { mutableStateOf<Frame?>(null) }
@@ -97,6 +97,10 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
             onClick = { onOpenDesign(Settings.aodDesignId(ctx)) })
         NavRow(stringResource(R.string.settings_volume), onClick = { onOpenTool("volume") })
         NavRow(stringResource(R.string.settings_pomodoro), onClick = { onOpenTool("pomodoro") })
+        // wp:b15-achievements: the achievements entry row (local counters + bonus designs)
+        NavRow(stringResource(R.string.ach_entry), sub = stringResource(R.string.ach_entry_sub),
+            onClick = onOpenAchievements)
+        // /wp:b15-achievements
         NightScheduleCard(ctx)
         AutomationCard(ctx)
 
