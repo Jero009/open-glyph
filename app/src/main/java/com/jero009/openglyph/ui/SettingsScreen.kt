@@ -316,7 +316,7 @@ private fun NightScheduleCard(ctx: android.content.Context) {
     if (designOpen) DesignPickDialog(designs, night,
         onPick = { id -> night = id; Settings.setNightDesignId(ctx, id); designOpen = false },
         onClose = { designOpen = false })
-    if (timePick >= 0) TimePickDialog(timePick,
+    if (timePick >= 0) TimePickDialog(timePick, current = if (timePick == 0) window.first else window.second,
         onPick = { m ->
             window = if (timePick == 0) m to window.second else window.first to m
             Settings.setNightWindow(ctx, window.first, window.second)
@@ -351,21 +351,15 @@ private fun DesignPickDialog(designs: List<Design>, current: String,
     )
 }
 
-/** Start/end hour picker at 30-minute granularity. */
+/** Start/end time picker at 5-minute granularity: Nothing Glyph Timer dial dialog. */
 @Composable
-private fun TimePickDialog(which: Int, onPick: (Int) -> Unit, onClose: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(stringResource(if (which == 0) R.string.settings_night_from else R.string.settings_night_until), color = White) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                (0 until 1440 step 30).forEach { m ->
-                    NtRow(onClick = { onPick(m) }) { MainLabel(clockLabel(m)) }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.settings_cancel), color = Dim) } },
-        containerColor = Surface,
+private fun TimePickDialog(which: Int, current: Int, onPick: (Int) -> Unit, onClose: () -> Unit) {
+    TimeDialDialog(
+        title = stringResource(if (which == 0) R.string.settings_night_from else R.string.settings_night_until),
+        initialHours = current / 60,           // the dial opens on the row's current time (mockup)
+        initialMinutes = current % 60,
+        onPick = onPick,
+        onClose = onClose,
     )
 }
 
