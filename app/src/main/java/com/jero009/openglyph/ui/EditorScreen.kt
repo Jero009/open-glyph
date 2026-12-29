@@ -55,8 +55,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jero009.openglyph.R
 import com.jero009.openglyph.data.GLYPH_TYPE_DESIGN
+import com.jero009.openglyph.data.GlyphParseResult
 import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.data.glyphToJson
+import com.jero009.openglyph.data.parseGlyphJson
 import com.jero009.openglyph.data.sanitizeFileName
 import com.jero009.openglyph.designs.Design
 import com.jero009.openglyph.designs.Designs
@@ -75,6 +77,12 @@ import com.jero009.openglyph.matrix.floodTone
 import com.jero009.openglyph.matrix.moved
 import com.jero009.openglyph.matrix.onionComposite
 import com.jero009.openglyph.matrix.playbackOf
+import com.jero009.openglyph.import.EmojiImport
+import com.jero009.openglyph.import.RawImport
+import com.jero009.openglyph.tools.ExportStl
+import com.jero009.openglyph.tools.ExportStl.StlGeometry
+import com.jero009.openglyph.tools.ExportStl.StlMode
+import com.jero009.openglyph.import.VideoImport
 // /wp:b12-editor
 import com.jero009.openglyph.matrix.cleared
 import com.jero009.openglyph.matrix.inCircle
@@ -161,6 +169,22 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
     var autosave by remember { mutableStateOf(Settings.autosaveEnabled(ctx)) }
     var pendingShift by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var playTick by remember { mutableIntStateOf(0) }
+    // wp:b12-editor wiring (integrator fix): import + STL entry points and the draft-restore guard
+    var importFrames by remember { mutableIntStateOf(12) }
+    var importThreshold by remember { mutableIntStateOf(50) }
+    var importDither by remember { mutableStateOf(false) }
+    var emojiOpen by remember { mutableStateOf(false) }
+    var emojiText by remember { mutableStateOf("") }
+    var rawOpen by remember { mutableStateOf(false) }
+    var rawFormat by remember { mutableIntStateOf(0) }   // 0 Museum JSON, 1 pixel array, 2 frame list
+    var rawText by remember { mutableStateOf("") }
+    var stlOpen by remember { mutableStateOf(false) }
+    var stlCutout by remember { mutableStateOf(false) }
+    var stlBase by remember { mutableStateOf("3.0") }
+    var stlPixH by remember { mutableStateOf("2.0") }
+    var stlPixS by remember { mutableStateOf("2.5") }
+    var restoreDraftOpen by remember { mutableStateOf(false) }
+    // /wp:b12-editor wiring
     // /wp:b12-editor
 
     fun push(next: EditorDoc) { undo = (undo + doc).takeLast(64); redo = emptyList(); dirty = true; doc = next }
@@ -244,6 +268,38 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
         }
     }
 
+    // wp:b12-editor wiring: VIDEO IMPORT (SAF content URI, no storage permission), draft-restore guard
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && stepBucket == null) scope.launch(Dispatchers.IO) {
+            val frames = VideoImport.decodeFrames(ctx, uri, importFrames, importThreshold, importDither)
+            if (frames.isEmpty()) snackbar.showSnackbar(ctx.getString(R.string.b12_import_failed))
+            else {
+                push(EditorDoc(frames, 0)); durMs = 200; durList = null
+                snackbar.showSnackbar(ctx.getString(R.string.b12_import_done, frames.size))
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (glyphId == null && stepBucket == null && chargeBucket == null && copyFromDesignId == null &&
+            prefill == null && Settings.autosaveEnabled(ctx) && Settings.editorDraft(ctx) != null)
+            restoreDraftOpen = true
+    }
+    // STL EXPORT: SAF CREATE_DOCUMENT, geometry from the dialog fields (mockup: stl-export)
+    val stlLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) scope.launch(Dispatchers.IO) {
+            val geo = StlGeometry(stlBase.toDoubleOrNull() ?: 3.0,
+                stlPixH.toDoubleOrNull() ?: 2.0, stlPixS.toDoubleOrNull() ?: 2.5)
+            val stl = ExportStl.stlFor(doc.frames,
+                if (stlCutout) StlMode.CUTOUT else StlMode.RAISED, geo, 13)
+            runCatching {
+                ctx.contentResolver.openOutputStream(uri)?.use { it.write(stl.toByteArray()) }
+            }
+            snackbar.showSnackbar(ctx.getString(R.string.b12_stl_done, ExportStl.triangleCount(doc.frames,
+                if (stlCutout) StlMode.CUTOUT else StlMode.RAISED, geo, 13)))
+        }
+    }
+    // /wp:b12-editor wiring
+
     fun save() {
         if (stepBucket != null) Settings.setStepIcon(ctx, stepBucket, doc.frame)
         else if (chargeBucket != null) {
@@ -319,6 +375,24 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
             GhostButton(stringResource(R.string.editor_import_gif),
                 { gifPicker.launch(arrayOf("image/gif")) }, Modifier.fillMaxWidth())
 
+        // wp:b12-editor wiring: IMPORT rows (video / emoji / raw) landing frames in this document
+        if (stepBucket == null) NtCard {
+            SectionHeader(stringResource(R.string.b12_import_header))
+            NavRow(stringResource(R.string.b12_import_video), sub = stringResource(R.string.b12_import_video_hint),
+                onClick = { videoPicker.launch(arrayOf("video/*")) })
+            NavRow(stringResource(R.string.b12_import_emoji), sub = stringResource(R.string.b12_import_emoji_hint),
+                onClick = { emojiOpen = true })
+            NavRow(stringResource(R.string.b12_import_raw), sub = stringResource(R.string.b12_import_raw_hint),
+                onClick = { rawOpen = true })
+            SliderRow(stringResource(R.string.b12_import_frames), importFrames.toFloat(), 1f..24f,
+                valueText = importFrames.toString(), steps = 23) { importFrames = it.roundToInt() }
+            SliderRow(stringResource(R.string.b12_import_threshold), importThreshold.toFloat(), 1f..100f,
+                valueText = "$importThreshold%", steps = 99) { importThreshold = it.roundToInt() }
+            Segmented(listOf(stringResource(R.string.b12_tone_threshold), stringResource(R.string.b12_tone_dither)),
+                if (importDither) 1 else 0) { importDither = it == 1 }
+        }
+        // /wp:b12-editor wiring
+
         // wp:b12-editor: ONION SKIN / SELECTION / PLAYBACK / SAFEGUARD panels (mockup: b12-editor)
         OnionSkinPanel(onionOn, onionCount, onionOpacity,
             onEnabled = { onionOn = it }, onCount = { onionCount = it }, onOpacity = { onionOpacity = it })
@@ -392,7 +466,12 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
             }
         }
 
-        PrimaryButton(stringResource(R.string.settings_save), { saveOpen = true }, Modifier.fillMaxWidth())
+        // wp:b12-editor wiring: EXPORT STL beside the save pill (mockup: stl-export)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GhostButton(stringResource(R.string.b12_stl_title), { stlOpen = true }, Modifier.weight(1f))
+            PrimaryButton(stringResource(R.string.settings_save), { saveOpen = true }, Modifier.weight(1f))
+        }
+        // /wp:b12-editor wiring
         Spacer(Modifier.height(16.dp))
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
@@ -466,6 +545,134 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
             }) { Text(stringResource(R.string.b12_drop_confirm).uppercase(), color = SignalRed) }
         },
         dismissButton = { TextButton(onClick = { pendingShift = null }) { Text(stringResource(R.string.settings_cancel).uppercase(), color = Dim) } },
+        containerColor = Surface,
+    )
+
+    // wp:b12-editor wiring: RAW IMPORT paste dialog (A6 codecs parse locally)
+    if (rawOpen) AlertDialog(
+        onDismissRequest = { rawOpen = false },
+        title = { Text(stringResource(R.string.b12_import_raw), color = White) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.b12_import_raw_hint), style = MaterialTheme.typography.bodySmall, color = Dim)
+                Segmented(listOf(stringResource(R.string.b12_raw_museum), stringResource(R.string.b12_raw_pixels),
+                    stringResource(R.string.b12_raw_frames)), rawFormat) { rawFormat = it }
+                OutlinedTextField(value = rawText, onValueChange = { rawText = it },
+                    placeholder = { Text(stringResource(R.string.b12_raw_paste), color = Dim) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = White, unfocusedTextColor = White, cursorColor = White,
+                        focusedBorderColor = Dim, unfocusedBorderColor = Hairline))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val fmt = RawImport.RawFormat.entries[rawFormat]
+                when (val r = RawImport.parse(rawText, fmt)) {
+                    is RawImport.Result.Ok -> {
+                        rawOpen = false
+                        push(EditorDoc(r.frames, 0)); durMs = 200; durList = null
+                        scope.launch { snackbar.showSnackbar(if (r.warnings.isEmpty()) ctx.getString(R.string.b12_import_done, r.frames.size)
+                            else r.warnings.first()) }
+                    }
+                    RawImport.Result.TooNew -> scope.launch { snackbar.showSnackbar(ctx.getString(R.string.ui_import_too_new)) }
+                    RawImport.Result.Failed -> scope.launch { snackbar.showSnackbar(ctx.getString(R.string.b12_raw_failed)) }
+                }
+            }) { Text(stringResource(R.string.b12_import_apply).uppercase(), color = White) }
+        },
+        dismissButton = { TextButton(onClick = { rawOpen = false }) { Text(stringResource(R.string.settings_cancel).uppercase(), color = Dim) } },
+        containerColor = Surface,
+    )
+
+    // wp:b12-editor wiring: EMOJI IMPORT paste dialog (rendered to bitmap, thresholded)
+    if (emojiOpen) AlertDialog(
+        onDismissRequest = { emojiOpen = false },
+        title = { Text(stringResource(R.string.b12_import_emoji), color = White) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.b12_emoji_warning), style = MaterialTheme.typography.bodySmall, color = SignalRed)
+                OutlinedTextField(value = emojiText, onValueChange = { emojiText = it }, singleLine = true,
+                    placeholder = { Text(stringResource(R.string.b12_emoji_paste), color = Dim) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = White, unfocusedTextColor = White, cursorColor = White,
+                        focusedBorderColor = Dim, unfocusedBorderColor = Hairline))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val frames = EmojiImport.decodeFrame(emojiText, importThreshold, importDither)
+                if (frames.isEmpty()) scope.launch { snackbar.showSnackbar(ctx.getString(R.string.b12_import_failed)) }
+                else { emojiOpen = false; push(EditorDoc(frames, 0)); durMs = 200; durList = null }
+            }) { Text(stringResource(R.string.b12_import_apply).uppercase(), color = White) }
+        },
+        dismissButton = { TextButton(onClick = { emojiOpen = false }) { Text(stringResource(R.string.settings_cancel).uppercase(), color = Dim) } },
+        containerColor = Surface,
+    )
+
+    // wp:b12-editor wiring: STL EXPORT dialog per the mockup (mode + mm geometry + warning)
+    if (stlOpen) {
+        val geo = StlGeometry(stlBase.toDoubleOrNull() ?: 3.0,
+            stlPixH.toDoubleOrNull() ?: 2.0, stlPixS.toDoubleOrNull() ?: 2.5)
+        val warn = ExportStl.subMmWarning(geo)
+        AlertDialog(
+            onDismissRequest = { stlOpen = false },
+            title = { Text(stringResource(R.string.b12_stl_title), color = White) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.b12_stl_mode_hint), style = MaterialTheme.typography.bodySmall, color = Dim)
+                    Segmented(listOf(stringResource(R.string.b12_stl_raised), stringResource(R.string.b12_stl_cutout)),
+                        if (stlCutout) 1 else 0) { stlCutout = it == 1 }
+                    OutlinedTextField(value = stlBase, onValueChange = { stlBase = it }, singleLine = true,
+                        label = { Text(stringResource(R.string.b12_stl_base), color = Dim) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = White, unfocusedTextColor = White, cursorColor = White,
+                            focusedBorderColor = Dim, unfocusedBorderColor = Hairline))
+                    OutlinedTextField(value = stlPixH, onValueChange = { stlPixH = it }, singleLine = true,
+                        label = { Text(stringResource(R.string.b12_stl_pixel_h), color = Dim) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = White, unfocusedTextColor = White, cursorColor = White,
+                            focusedBorderColor = Dim, unfocusedBorderColor = Hairline))
+                    OutlinedTextField(value = stlPixS, onValueChange = { stlPixS = it }, singleLine = true,
+                        label = { Text(stringResource(R.string.b12_stl_pixel_s), color = Dim) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = White, unfocusedTextColor = White, cursorColor = White,
+                            focusedBorderColor = Dim, unfocusedBorderColor = Hairline))
+                    if (warn != null) Text(warn, style = MaterialTheme.typography.bodySmall, color = SignalRed)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    stlOpen = false
+                    stlLauncher.launch(sanitizeFileName(name.trim().ifEmpty { "glyph" }) + ".stl")
+                }) { Text(stringResource(R.string.b12_stl_create).uppercase(), color = White) }
+            },
+            dismissButton = { TextButton(onClick = { stlOpen = false }) { Text(stringResource(R.string.settings_cancel).uppercase(), color = Dim) } },
+            containerColor = Surface,
+        )
+    }
+
+    // wp:b12-editor wiring: RESTORE DRAFT guard - plain cancel discards the draft
+    if (restoreDraftOpen) AlertDialog(
+        onDismissRequest = { restoreDraftOpen = false; Settings.setEditorDraft(ctx, null) },
+        title = { Text(stringResource(R.string.b12_draft_title), color = White) },
+        text = { Text(stringResource(R.string.b12_draft_text), color = Dim) },
+        confirmButton = {
+            TextButton(onClick = {
+                restoreDraftOpen = false
+                when (val r = Settings.editorDraft(ctx)?.let { parseGlyphJson(it) }) {
+                    is GlyphParseResult.Ok -> {
+                        push(EditorDoc(r.doc.frames, 0))
+                        name = r.doc.name
+                        durMs = r.doc.frameDurMs
+                        durList = r.doc.frameDurMsList
+                    }
+                    else -> scope.launch { snackbar.showSnackbar(ctx.getString(R.string.b12_import_failed)) }
+                }
+            }) { Text(stringResource(R.string.b12_draft_restore).uppercase(), color = White) }
+        },
+        dismissButton = {
+            TextButton(onClick = { restoreDraftOpen = false; Settings.setEditorDraft(ctx, null) }) {
+                Text(stringResource(R.string.b12_draft_discard).uppercase(), color = Dim) }
+        },
         containerColor = Surface,
     )
 
