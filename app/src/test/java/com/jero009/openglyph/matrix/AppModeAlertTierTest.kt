@@ -30,6 +30,9 @@ class AppModeAlertTierTest {
         assertTrue(AppMode.render()) // trigger outranks the plain hold in pass 0
         assertEquals(1, callsT); assertEquals(0, callsO)
         AppMode.hold("trigger:x", null)
+        assertTrue(AppMode.render()) // only the plain hold is left: it renders last
+        assertEquals(1, callsO)
+        AppMode.hold("other", null)
         assertFalse(AppMode.holdsActive())
         AppMode.clear()
     }

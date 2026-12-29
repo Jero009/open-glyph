@@ -8,3 +8,6 @@ app/libs/*.aar
 keystore/*
 !keystore/open-glyph-release.crt
 dist/
+
+# Kotlin compiler session files (build artifacts, never track)
+.kotlin/

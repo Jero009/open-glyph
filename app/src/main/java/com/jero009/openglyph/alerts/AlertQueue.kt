@@ -174,9 +174,12 @@ class AlertQueue(
         if (activeNormal == null) promote(essential = false)
         for (s in listOfNotNull(activeEssential, activeNormal)) startIfDue(s, nowMs, isInteractive, isKeyguardLocked, dark)
         essRendering = rendering(activeEssential, nowMs, isInteractive, isKeyguardLocked, dndOn, quiet = false, saver)
+        // both tiers render only through rendering(): started (past the arrival delay), not
+        // stays-dark, not silenced, frame non-null - never before the 2 s delay (gate fix)
+        val normRendering = !essRendering && rendering(activeNormal, nowMs, isInteractive, isKeyguardLocked, dndOn, quiet, saver)
         val tick = AlertTick(
-            normalFrame = if (!essRendering && activeNormal != null && !dark && !quiet) frame(activeNormal!!, nowMs, saver) else null,
-            essentialFrame = if (essRendering || (activeEssential != null && !dark)) frame(activeEssential!!, nowMs, saver) else null,
+            normalFrame = if (normRendering) frame(activeNormal!!, nowMs, saver) else null,
+            essentialFrame = if (essRendering) frame(activeEssential!!, nowMs, saver) else null,
             normalId = activeNormal?.job?.id,
             essentialId = activeEssential?.job?.id,
         )
