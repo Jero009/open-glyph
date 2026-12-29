@@ -6,6 +6,7 @@ import com.jero009.openglyph.alerts.Alerts
 import com.jero009.openglyph.automation.AutomationRuntime
 import com.jero009.openglyph.gestures.GestureRuntime // wp:b5core-gestures
 import com.jero009.openglyph.matrix.MatrixController
+import com.jero009.openglyph.rules.RuleRuntime // wp:b3-rules
 
 /**
  * Integration seam for TriggerService (batch 0): work packages register their feature
@@ -84,6 +85,9 @@ object ServiceHooks {
         // wp:b5core-gestures
         hooks.add(Hook("b5core-gestures", { a -> GestureRuntime.start(a.ctx) }, { c -> GestureRuntime.stop(c) }))
         // /wp:b5core-gestures
+        // wp:b3-rules
+        hooks.add(Hook("b3-rules", { a -> RuleRuntime.start(a.ctx) }, { c -> RuleRuntime.stop(c) }))
+        // /wp:b3-rules
         return hooks
     }
 

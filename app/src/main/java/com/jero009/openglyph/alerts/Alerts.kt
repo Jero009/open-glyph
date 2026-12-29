@@ -88,6 +88,11 @@ object Alerts {
         if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         if (sbn.packageName == ctx.packageName) return
         val key = sbn.key ?: return
+        // wp:b3-rules
+        if (com.jero009.openglyph.rules.Rules.suppressNormal(
+                com.jero009.openglyph.rules.RuleStore.alertsQuiet(ctx),
+                sbn.notification.priority >= Notification.PRIORITY_HIGH)) return
+        // /wp:b3-rules
         val snap = snapshot(sbn)
         // wp:b4b-alerts-ui: per-rule resolution first (the simulated extra bypasses the
         // matcher); an EMPTY rule list keeps the legacy B4a path below exactly as it was
