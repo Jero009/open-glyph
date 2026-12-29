@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- wp:b11-widgets : art widget configure, folder activity, pack rotation -->
+<resources>
+    <string name="widget_cfg_kicker">WIDGET · CONFIGURE</string>
+    <string name="widget_cfg_resize_hint">The Glyph widget is fully resizable. Long-press on the home screen and drag a corner to resize from 1x1 up to 4x4.</string>
+    <string name="widget_cfg_preview">Preview</string>
+    <string name="widget_cfg_looks">Looks</string>
+    <string name="widget_cfg_animation">Animation</string>
+    <string name="widget_cfg_action">Tap action</string>
+
+    <string name="widget_looks_led">LED colour</string>
+    <string name="widget_looks_off">Off LEDs</string>
+    <string name="widget_looks_bg">Background</string>
+    <string name="widget_looks_bg_value">%1$s · %2$d%%</string>
+    <string name="widget_looks_bg_colour">Background colour</string>
+    <string name="widget_looks_black">Black</string>
+    <string name="widget_looks_white">White</string>
+    <string name="widget_looks_corner">Corner roundness</string>
+    <string name="widget_looks_invert">Invert</string>
+    <string name="widget_looks_invert_sub">Swap lit and off LEDs</string>
+    <string name="widget_looks_bmin">Brightness min %</string>
+    <string name="widget_looks_bmax">Brightness max %</string>
+
+    <string name="widget_anim_always">Always</string>
+    <string name="widget_anim_tap">On tap</string>
+    <string name="widget_anim_never">Never</string>
+    <string name="widget_anim_rest_frame">Rest frame</string>
+
+    <string name="widget_action_next">Next design</string>
+    <string name="widget_action_aod">To always-on</string>
+    <string name="widget_action_folder">Folder</string>
+    <string name="widget_action_none">None</string>
+    <string name="widget_action_app">Open app</string>
+    <string name="widget_action_link">Open link</string>
+    <string name="widget_action_app_hint">Package name (e.g. com.google.android.apps.maps)</string>
+    <string name="widget_action_link_hint">https:// link to open</string>
+
+    <string name="widget_folder">Folder</string>
+    <string name="widget_folder_count">%1$d apps</string>
+    <string name="widget_folder_add">Add app</string>
+    <string name="widget_folder_hint">Up to 12 shortcuts. Long-press a tile to remove.</string>
+    <string name="widget_folder_outside">Tap outside to close</string>
+    <string name="widget_folder_pick">Pick an app</string>
+    <string name="widget_folder_kicker">WIDGET · FOLDER</string>
+
+    <string name="widget_rotation_kicker">WIDGET · PACK ROTATION</string>
+    <string name="widget_rotation_mode">Schedule</string>
+    <string name="widget_rotation_hourly">Hourly</string>
+    <string name="widget_rotation_daily">Daily</string>
+    <string name="widget_rotation_unlock">On unlock</string>
+    <string name="widget_rotation_off">Off</string>
+    <string name="widget_rotation_pack">Local pack</string>
+    <string name="widget_rotation_pack_count">Local pack · %1$d designs</string>
+    <string name="widget_rotation_next">Next change</string>
+    <string name="widget_rotation_system">Backed by JobScheduler. Listens to USER_PRESENT for unlock and TIMESET / TIMEZONE so boundaries stay correct after clock or timezone changes. Jobs cancel when the widget is removed.</string>
+</resources>
