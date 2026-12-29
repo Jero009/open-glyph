@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- wp:b8-lyrics: WP-B8 lyrics strings. No UI ships in this WP (folder picker + toggle
+         ride WP-B9's Beat screen); these are the labels it will wire. -->
+    <string name="lyrics_tool_name">Lyrics</string>
+    <string name="lyrics_switch_title">Lyrics on the Matrix</string>
+    <string name="lyrics_switch_summary">Word-timed lyrics from local .lrc files or a local broadcast feed, in place of the visualizer</string>
+    <string name="lyrics_lrc_folder_title">.lrc folder</string>
+    <string name="lyrics_lrc_folder_summary">Folder holding \u201cArtist - Title.lrc\u201d files. Nothing is bundled and nothing is looked up online.</string>
+    <string name="lyrics_feed_note">Other apps can push lyrics via the com.jero009.openglyph.action.LYRICS_FEED broadcast.</string>
+    <!-- /wp:b8-lyrics -->
+</resources>

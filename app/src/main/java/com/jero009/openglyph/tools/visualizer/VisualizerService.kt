@@ -34,6 +34,11 @@ import com.jero009.openglyph.status.customStyleGlyphId
 // wp:a5-stepaside
 import com.jero009.openglyph.status.inCallNow
 // /wp:a5-stepaside
+// wp:b8-lyrics
+import com.jero009.openglyph.lyrics.LrcParser
+import com.jero009.openglyph.lyrics.LyricsRenderer
+import com.jero009.openglyph.lyrics.LyricsStore
+// /wp:b8-lyrics
 import com.jero009.openglyph.tools.downloads.DownloadListenerService
 import kotlin.math.roundToInt
 
@@ -72,6 +77,18 @@ class VisualizerService : Service() {
     private var stepAsideCfg: Pair<Long, String>? = null
     private var stepAside = StepAside(StepAside.DEFAULT_STEP_ASIDE_S.toLong(), StepAside.DEFAULT_SCOPE)
     // /wp:a5-stepaside
+    // wp:b8-lyrics
+    // WP-B8 lyrics override state: the feed snapshot currently loaded into the renderer
+    // (keyed by the store's delivery timestamp), the media track title polled alongside
+    // the visualizer's session refresh, and this tick's lyrics frame. The A5 step-aside
+    // above still gates first - lyrics yield exactly like the visualizer because the
+    // override only runs after mayShow() passes.
+    private var lyricsCfgAt = -1L
+    private var lyricsRenderer: LyricsRenderer? = null
+    private var lyricsTrack: String? = null
+    private var lyricsTrackAt = 0L
+    private var lyricsCurrent: Frame? = null
+    // /wp:b8-lyrics
 
     private val loop = object : Runnable {
         override fun run() {
@@ -141,6 +158,19 @@ class VisualizerService : Service() {
                     FrameSource.SYNTHETIC_PLAYING -> playingFrame(raw, glyphId)
                     else -> darkFrame()
                 }
+                // wp:b8-lyrics
+                // WP-B8: while lyrics are active (master switch + a live feed) and the
+                // playing media track matches the feed's track, the visualizer hold shows
+                // lyric frames instead of visualizer frames. A null lyrics frame (gap or
+                // overshoot) releases the hold, so the chosen design shows through.
+                if (lyricsTakeOver()) {
+                    AppMode.hold("visualizer", null)
+                    lyricsCurrent?.let { f -> AppMode.hold("visualizer") { f } }
+                    AppMode.render()
+                    handler.postDelayed(this, 1000L / FPS)
+                    return
+                }
+                // /wp:b8-lyrics
                 AppMode.hold("visualizer", null)
                 AppMode.hold("visualizer") { lastFrame }
                 AppMode.render()
@@ -208,6 +238,54 @@ class VisualizerService : Service() {
             playingPkg = playingPackage(sessions.map { it.packageName to (it.playbackState?.state ?: 0) })
         }
     }
+
+    // wp:b8-lyrics
+    /** True when WP-B8 lyrics replace the visualizer this tick; updates [lyricsCurrent]. */
+    private fun lyricsTakeOver(): Boolean {
+        if (!runCatching { LyricsStore.enabled(this) }.getOrDefault(false)) {
+            if (lyricsRenderer != null) MatrixController.log("lyrics: switch off, visualizer returns")
+            lyricsRenderer = null; lyricsCurrent = null
+            return false
+        }
+        val feedAt = runCatching { LyricsStore.feedAtMs(this) }.getOrDefault(-1L)
+        if (feedAt < 0) { // no feed / cleared by a `clear` broadcast: the visualizer returns
+            lyricsRenderer = null; lyricsCurrent = null
+            return false
+        }
+        if (lyricsCfgAt != feedAt) {
+            lyricsCfgAt = feedAt
+            val feedTrack = runCatching { LyricsStore.feedTrack(this) }.getOrNull()
+            val lrc = runCatching { LyricsStore.feedLrc(this) }.getOrNull().orEmpty()
+            val parsed = runCatching { LrcParser.parse(lrc) }.getOrNull()
+            lyricsRenderer = LyricsRenderer(parsed, fallbackTitle = feedTrack)
+            MatrixController.log("lyrics: active (track=$feedTrack lines=${parsed?.lines?.size ?: 0})")
+        }
+        val renderer = lyricsRenderer ?: return false
+        val media = refreshLyricsTrack() ?: return false // nothing playing: no match
+        val feedTrack = runCatching { LyricsStore.feedTrack(this) }.getOrNull()
+        if (feedTrack != null && !media.equals(feedTrack, ignoreCase = true)) return false
+        val offset = runCatching { LyricsStore.feedOffsetMs(this) }.getOrDefault(0L)
+        lyricsCurrent = renderer.frameAt(SystemClock.elapsedRealtime() - feedAt + offset)
+        return true
+    }
+
+    /** The playing session's track title (same session manager as [refreshPlayingPackage], throttled). */
+    private fun refreshLyricsTrack(): String? {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lyricsTrackAt < SESSION_THROTTLE_MS) return lyricsTrack
+        lyricsTrackAt = now
+        runCatching {
+            val msm = getSystemService(MediaSessionManager::class.java) ?: return@runCatching
+            val sessions = msm.getActiveSessions(ComponentName(this, DownloadListenerService::class.java))
+            val pkg = playingPackage(sessions.map { it.packageName to (it.playbackState?.state ?: 0) }) ?: return@runCatching
+            lyricsTrack = runCatching {
+                sessions.firstOrNull { it.packageName == pkg }?.metadata
+                    ?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)
+            }.getOrNull()
+        }
+        return lyricsTrack
+    }
+    // /wp:b8-lyrics
 
     override fun onBind(intent: Intent?): IBinder? = null
 
