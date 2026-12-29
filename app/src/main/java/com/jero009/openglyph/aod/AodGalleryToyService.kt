@@ -19,6 +19,10 @@ import com.jero009.openglyph.status.TriggerService
 import com.nothing.ketchum.GlyphToy
 import java.time.LocalDateTime
 
+// wp:b5core-gestures (C2-9: ONE line - the gesture engine arms while the toy has the matrix)
+@Volatile var toyActive = false
+// /wp:b5core-gestures
+
 /**
  * The single Open Glyph Always-On toy: renders the selected design (Designs.all or a custom glyph)
  * on bind and on every EVENT_AOD. Never edits settings; the widget and the app UI do that.

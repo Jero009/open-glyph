@@ -778,4 +778,13 @@ object Settings {
     fun chargingRing(ctx: Context): Boolean = p(ctx).getBoolean("charging_ring", false)
     fun setChargingRing(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("charging_ring", on).apply()
     // /wp:a2-charging
+
+    // wp:b5core-gestures
+    /** WP-B5: the gestures master switch is the REAL tool key `tool_gestures`, so the existing
+     *  anyToolEnabled keep-alive keeps TriggerService alive with gestures alone (zero
+     *  TriggerService edits). Sensitivity/vibrate/screen-on/bindings live in gestures/GestureStore
+     *  on the same 'open_glyph' prefs under wp:b5_ keys. */
+    fun gesturesEnabled(ctx: Context): Boolean = toolEnabled(ctx, "gestures")
+    fun setGesturesEnabled(ctx: Context, on: Boolean) = setToolEnabled(ctx, "gestures", on)
+    // /wp:b5core-gestures
 }
