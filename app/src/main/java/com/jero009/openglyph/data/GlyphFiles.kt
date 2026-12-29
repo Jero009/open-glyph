@@ -1,8 +1,10 @@
 package com.jero009.openglyph.data
 
 import com.jero009.openglyph.matrix.Frame
+import com.jero009.openglyph.matrix.WHITE
 import com.jero009.openglyph.matrix.frameOfHex
 import com.jero009.openglyph.matrix.hexOf
+import com.jero009.openglyph.matrix.inCircle
 
 /**
  * v2.3.3 file formats, pure codecs + merge ops (JVM tested, no Android types).
@@ -455,4 +457,99 @@ private class Parser(private val s: String) {
         if (!digits) return null
         return s.substring(start, i).toDoubleOrNull()?.let(Json::Num)
     }
+}
+
+// ---- Glyph Museum design JSON (WP-A6) ----
+//
+// Museum schema: {"v":1|4,"frames":[{"d":ms,"p":[brightness ...]}]}. A `p` array holds the
+// VISIBLE dots of a round matrix, row-major: 137 for 13x13 (this build), 489 for 25x25.
+// Import maps a 489 array onto a 13x13 build by a pure box decimate (below); everything else
+// about the array is malformed. Mirrors parseGlyphJson's result/error style exactly.
+
+/** Pure (JVM tested): the first [p.size] brightness values laid onto the visible dots of a round
+ *  nxn grid, row-major (inCircle walk). Null unless p matches the visible count exactly —
+ *  137 on 13x13. Hidden dots stay 0; values clamp into 0..255. */
+fun unpackVisible(p: List<Int>, n: Int): Frame? {
+    val count = (0 until n * n).count { inCircle(n, it % n, it / n) }
+    if (p.size != count) return null
+    val f = Frame(n * n)
+    var k = 0
+    for (i in 0 until n * n) if (inCircle(n, i % n, i / n)) f[i] = p[k++].coerceIn(0, WHITE)
+    return f
+}
+
+/** Pure (JVM tested): the inverse of [unpackVisible] — the visible dots of a frame, row-major. */
+fun packVisible(frame: Frame, n: Int): List<Int> =
+    (0 until n * n).filter { inCircle(n, it % n, it / n) }.map { frame[it].coerceIn(0, WHITE) }
+
+/** Pure (JVM tested, documented rule): a 25x25 Museum array (489 visible dots) decimated to a
+ *  13x13 frame. Each 13-cell covers the 25x25 source cells x in [x*25/13, (x+1)*25/13) (same
+ *  for y); the target value is the MEAN of the covered cells that are VISIBLE on the 25x25
+ *  circle (rounded to nearest), 0 when none are. A 13-cell whose covered cells contain no
+ *  VISIBLE source dot (the extreme edge cells — 25x25's circle is inside theirs) falls back to
+ *  the nearest visible source dot. Visible-only averaging keeps an all-255
+ *  source all-255 after decimation — hidden corner cells would otherwise drag edge dots down.
+ *  This approximates Museum's rescale-to-fit; WP-B13 may upgrade to proper rescale/centre. */
+fun decimate25to13(p: List<Int>): Frame? {
+    val src = unpackVisible(p, 25) ?: return null
+    val f = Frame(13 * 13)
+    for (y in 0 until 13) for (x in 0 until 13) {
+        var sum = 0L; var count = 0
+        for (sy in y * 25 / 13 until (y + 1) * 25 / 13) for (sx in x * 25 / 13 until (x + 1) * 25 / 13) {
+            if (!inCircle(25, sx, sy)) continue
+            sum += src[sy * 25 + sx]; count++
+        }
+        if (count > 0) { f[y * 13 + x] = ((sum / count + 0.5).toInt()).coerceIn(0, WHITE); continue }
+        // nearest visible 25x25 dot to this cell's centre (edge fallback, keeps all-255 all-255)
+        val cx = (2 * x + 1) * 25 / 26.0; val cy = (2 * y + 1) * 25 / 26.0
+        var best = -1; var bestD = Double.MAX_VALUE
+        for (sy in 0 until 25) for (sx in 0 until 25) {
+            if (!inCircle(25, sx, sy)) continue
+            val d = (sx - cx) * (sx - cx) + (sy - cy) * (sy - cy)
+            if (d < bestD) { bestD = d; best = sy * 25 + sx }
+        }
+        f[y * 13 + x] = if (best >= 0) src[best] else 0
+    }
+    return f
+}
+
+/** Parses a Glyph Museum design JSON into a glyph doc: `p` arrays of 137 unpack 1:1 onto the
+ *  visible dots, arrays of 489 decimate 25->13, any other array (or non-numeric entry) is
+ *  Malformed. Durations clamp into the store v4 range (20..2000 ms); values clamp 0..255.
+ *  Never throws — hostile input (garbage, over-deep nesting, over [MAX_IMPORT_CHARS] chars)
+ *  comes back Malformed, mirroring [parseGlyphJson]. v>4 is TooNew. */
+fun museumJson(raw: String): GlyphParseResult {
+    if (raw.length > MAX_IMPORT_CHARS) return GlyphParseResult.Malformed
+    val root = MiniJson.parse(raw) as? Json.Obj ?: return GlyphParseResult.Malformed
+    val v = root.obj("v")?.int ?: return GlyphParseResult.Malformed
+    if (v < 1) return GlyphParseResult.Malformed
+    if (v > 4) return GlyphParseResult.TooNew
+    val framesArr = root.obj("frames")?.arr ?: return GlyphParseResult.Malformed
+    if (framesArr.isEmpty()) return GlyphParseResult.Malformed
+    val frames = ArrayList<Frame>(framesArr.size)
+    val durs = ArrayList<Int>(framesArr.size)
+    for (f in framesArr) {
+        val fo = f as? Json.Obj ?: return GlyphParseResult.Malformed
+        val d = fo.obj("d")?.int ?: return GlyphParseResult.Malformed
+        val pArr = fo.obj("p")?.arr ?: return GlyphParseResult.Malformed
+        val p = pArr.map { (it as? Json.Num)?.int ?: return GlyphParseResult.Malformed }
+        val frame = if (p.size == 137) unpackVisible(p, 13)
+            else if (p.size == 489) decimate25to13(p)
+            else return GlyphParseResult.Malformed
+        frames.add(frame ?: return GlyphParseResult.Malformed)
+        durs.add(d.coerceIn(Settings.V4_MIN_FRAME_MS, Settings.V4_MAX_FRAME_MS))
+    }
+    val perFrame = if (durs.size > 1 && durs.distinct().size > 1) durs else null
+    val uniform = perFrame?.first() ?: durs.first()
+    return GlyphParseResult.Ok(GlyphDoc("museum", GLYPH_TYPE_DESIGN, frames, uniform, perFrame))
+}
+
+/** Export: any glyph as a Glyph Museum v4 file — 137 visible dots per frame, one `d` per frame
+ *  from the store-v4 per-frame durations (uniform glyphs write their uniform duration). */
+fun glyphToMuseumJson(glyph: CustomGlyph): String {
+    val durs = perFrameDurList(glyph.frames.size, glyph.frameDurMs, glyph.frameDurMsList)
+    val fs = glyph.frames.mapIndexed { i, f ->
+        "{\"d\":${durs[i]},\"p\":[${packVisible(f, 13).joinToString(",")}]}"
+    }.joinToString(",")
+    return "{\"v\":4,\"frames\":[$fs]}"
 }

@@ -71,7 +71,12 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
             val text = runCatching {
                 ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { com.jero009.openglyph.data.readTextCapped(it) }
             }.getOrNull()
-            when (val r = text?.let(::parseGlyphJson) ?: GlyphParseResult.Malformed) {
+            // wp-a6: format sniff — a Museum file is JSON with "frames" but no "version" (the
+            // .glyph format always carries "version")
+            val isMuseum = text != null && text.trimStart().startsWith("{") &&
+                text.contains("\"frames\"") && !text.contains("\"version\"")
+            when (val r = text?.let { if (isMuseum) com.jero009.openglyph.data.museumJson(it) else parseGlyphJson(it) }
+                ?: GlyphParseResult.Malformed) {
                 is GlyphParseResult.Ok -> {
                     val (store, names) = mergeGlyphsOp(Settings.customGlyphStore(ctx), listOf(r.doc))
                     Settings.setCustomGlyphStore(ctx, store)
@@ -79,7 +84,8 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
                     snackbar.showSnackbar(ctx.resources.getQuantityString(R.plurals.gallery_glyph_imported, names.size, names.size))
                 }
                 GlyphParseResult.TooNew -> snackbar.showSnackbar(ctx.getString(R.string.ui_import_too_new))
-                GlyphParseResult.Malformed -> snackbar.showSnackbar(ctx.getString(R.string.gallery_import_failed))
+                GlyphParseResult.Malformed -> snackbar.showSnackbar(ctx.getString(
+                    if (isMuseum) R.string.museum_import_bad else R.string.gallery_import_failed))
             }
         }
     }
@@ -128,7 +134,8 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
                 if (designs.isNotEmpty() || customsShown.isNotEmpty()) {
                     items(designs, key = { "d" + it.id }) { d -> DesignRow(d, ctx) { onOpenDesign(d.id) } }
                     items(customsShown, key = { it.id }) { d ->
-                        DesignRow(d, ctx, onExport = { exportCustom(ctx, d) }) { onOpenDesign(d.id) }
+                        DesignRow(d, ctx, onExport = { exportCustom(ctx, d) },
+                            onExportMuseum = { exportMuseum(ctx, d) }) { onOpenDesign(d.id) }
                     }
                 } else {
                     item { SectionHeader(stringResource(R.string.gallery_no_matches)) }
@@ -170,6 +177,12 @@ private fun exportCustom(ctx: android.content.Context, d: Design) {
         glyphToJson(g.name, GLYPH_TYPE_DESIGN, g.frames, g.frameDurMs, g.frameDurMsList))
 }
 
+/** wp:a6: the same custom design as a Glyph Museum v4 JSON file (Name.json). */
+private fun exportMuseum(ctx: android.content.Context, d: Design) {
+    val g = Settings.customGlyphs(ctx).firstOrNull { it.id == d.id } ?: return
+    GlyphShare.shareMuseumJson(ctx, g)
+}
+
 /** Round preview: re-renders at the design's own cadence (built-ins 1 fps, animated customs their duration). */
 @Composable
 fun DesignPreview(design: Design, size: Dp, modifier: Modifier = Modifier,
@@ -181,12 +194,25 @@ fun DesignPreview(design: Design, size: Dp, modifier: Modifier = Modifier,
 }
 
 @Composable
-private fun DesignRow(d: Design, ctx: android.content.Context, onExport: (() -> Unit)? = null, onClick: () -> Unit) {
+private fun DesignRow(d: Design, ctx: android.content.Context, onExport: (() -> Unit)? = null,
+                      onExportMuseum: (() -> Unit)? = null, onClick: () -> Unit) {
     NtRow(onClick = onClick) {
         DesignPreview(d, 44.dp)
         MainLabel(nameOf(d, ctx), if (d.summaryRes != 0) stringResource(d.summaryRes) else stringResource(R.string.gallery_section_custom))
-        if (onExport != null) TextButton(onClick = onExport) {
-            Text(stringResource(R.string.ui_export).uppercase(), style = MaterialTheme.typography.labelLarge, color = White)
+        if (onExport != null) Box {
+            // wp:a6: the export pill opens a two-entry share menu (Glyph file / Museum JSON)
+            var menu by remember { mutableStateOf(false) }
+            TextButton(onClick = { menu = true }) {
+                Text(stringResource(R.string.ui_export).uppercase(), style = MaterialTheme.typography.labelLarge, color = White)
+            }
+            androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(stringResource(R.string.museum_export_glyph), color = White) },
+                    onClick = { menu = false; onExport() })
+                if (onExportMuseum != null) androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(stringResource(R.string.museum_export), color = White) },
+                    onClick = { menu = false; onExportMuseum() })
+            }
         }
         Text(">", style = MaterialTheme.typography.labelLarge, color = Dim)
     }
