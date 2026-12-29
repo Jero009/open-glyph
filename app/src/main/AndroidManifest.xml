@@ -40,8 +40,11 @@
         tools:ignore="ProtectedPermissions" />
     <!-- /wp:b3-rules -->
 
+    <!-- wp:b14-backup: allowBackup + dataExtractionRules - device-to-device transfer carries
+         open_glyph.xml; cloud-backup stays disabled (see res/xml/data_extraction_rules.xml) -->
     <application
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"

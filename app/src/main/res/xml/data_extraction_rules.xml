@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- wp:b14-backup
+     Android Auto Backup rules (dataExtractionRules, Android 12+).
+     Local-only posture: cloud-backup stays DISABLED; device-to-device (d2d)
+     transfer carries the open_glyph.xml sharedprefs (glyphs, packs, settings).
+     No BackupAgent needed - the include is expressed here. No network involved. -->
+<data-extraction-rules>
+    <!-- Cloud backup: disabled - no copy of user data ever leaves the device. -->
+    <cloud-backup disable="true" />
+
+    <!-- Device-to-device transfer: carries the app's shared prefs. -->
+    <device-transfer>
+        <include domain="sharedpref" path="open_glyph.xml" />
+    </device-transfer>
+</data-extraction-rules>
