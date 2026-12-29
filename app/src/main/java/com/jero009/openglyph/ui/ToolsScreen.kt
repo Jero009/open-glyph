@@ -66,13 +66,7 @@ fun ToolsScreen(onOpenTool: (String) -> Unit, onOpenPacks: () -> Unit, onOpenCha
             sub = "$chargePackName · " + stringResource(R.string.home_charge_packs_sub, chargeGlyphs),
             onClick = onOpenChargePacks)
         // wp:b5core-gestures
-        // The Gestures card per the approved tools-card mockup (~/projects/open-glyph-design/
-        // b5-gestures/tools-card.html): X dot icon, "Knock · tilt · pick-up · shake" sub.
-        // Stub link for now - GestureScreen (bindings) is a later WP.
-        BigCard(homeGesturesIcon(),
-            title = stringResource(R.string.gestures_card_title),
-            sub = stringResource(R.string.gestures_card_sub),
-            onClick = { /* stub until GestureScreen lands */ })
+        // card removed at integration 2026-12-30 - duplicate of the gestures tool tile (alerts pattern)
         // /wp:b5core-gestures
         Spacer(Modifier.height(24.dp))
     }

@@ -247,6 +247,7 @@ internal fun homeToolIcon(id: String): Frame = when (id) {
     "alerts" -> Grid(5).apply {                                         // wp:b4b-alerts-ui bell: dome + clapper
         hRow(1, 3, 1); hRow(0, 4, 2); set(1, 3); set(3, 3); set(2, 4)
     }.frame()
+    "gestures" -> homeGesturesIcon()                                    // wp:b5ui-gestures: the card X
     else -> homeSectionIcon(HomeSection.TOOLS)
 }
 
