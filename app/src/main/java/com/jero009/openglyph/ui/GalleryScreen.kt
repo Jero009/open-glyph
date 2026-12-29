@@ -71,7 +71,12 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
             val text = runCatching {
                 ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { com.jero009.openglyph.data.readTextCapped(it) }
             }.getOrNull()
-            when (val r = text?.let(::parseGlyphJson) ?: GlyphParseResult.Malformed) {
+            // wp-a6: format sniff — a Museum file is JSON with "frames" but no "version" (the
+            // .glyph format always carries "version")
+            val isMuseum = text != null && text.trimStart().startsWith("{") &&
+                text.contains("\"frames\"") && !text.contains("\"version\"")
+            when (val r = text?.let { if (isMuseum) com.jero009.openglyph.data.museumJson(it) else parseGlyphJson(it) }
+                ?: GlyphParseResult.Malformed) {
                 is GlyphParseResult.Ok -> {
                     val (store, names) = mergeGlyphsOp(Settings.customGlyphStore(ctx), listOf(r.doc))
                     Settings.setCustomGlyphStore(ctx, store)
@@ -79,7 +84,8 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
                     snackbar.showSnackbar(ctx.resources.getQuantityString(R.plurals.gallery_glyph_imported, names.size, names.size))
                 }
                 GlyphParseResult.TooNew -> snackbar.showSnackbar(ctx.getString(R.string.ui_import_too_new))
-                GlyphParseResult.Malformed -> snackbar.showSnackbar(ctx.getString(R.string.gallery_import_failed))
+                GlyphParseResult.Malformed -> snackbar.showSnackbar(ctx.getString(
+                    if (isMuseum) R.string.museum_import_bad else R.string.gallery_import_failed))
             }
         }
     }

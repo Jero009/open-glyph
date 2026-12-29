@@ -30,4 +30,11 @@ object GlyphShare {
         }
         ctx.startActivity(Intent.createChooser(send, fileName))
     }
+
+    /** WP-A6: the Glyph Museum JSON share entry — same cacheDir/share + FileProvider path as the
+     *  .glyph export, file "<export name>.json", payload from glyphToMuseumJson (v4, 137 dots). */
+    fun shareMuseumJson(ctx: Context, glyph: com.jero009.openglyph.data.CustomGlyph) {
+        share(ctx, com.jero009.openglyph.data.sanitizeFileName(glyph.name) + ".json",
+            com.jero009.openglyph.data.glyphToMuseumJson(glyph))
+    }
 }
