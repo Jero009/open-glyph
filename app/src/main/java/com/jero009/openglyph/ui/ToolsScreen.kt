@@ -72,7 +72,7 @@ fun ToolsScreen(onOpenTool: (String) -> Unit, onOpenPacks: () -> Unit, onOpenCha
         BigCard(homeGesturesIcon(),
             title = stringResource(R.string.gestures_card_title),
             sub = stringResource(R.string.gestures_card_sub),
-            onClick = { /* stub until GestureScreen lands */ })
+            onClick = { onOpenTool("gestures") })
         // /wp:b5core-gestures
         Spacer(Modifier.height(24.dp))
     }

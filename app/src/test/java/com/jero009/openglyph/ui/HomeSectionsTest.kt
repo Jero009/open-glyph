@@ -16,8 +16,9 @@ class HomeSectionsTest {
 
     @Test fun counts_matchTheRegistries() {
         // wp:b4b-alerts-ui: the alerts tool is the 9th entry in the registry
-        assertEquals(9, HomeSections.toolCount)
-        assertEquals(9, Tools.all.size)
+        // wp:b5ui-gestures: the gestures tool is the 10th entry in the registry
+        assertEquals(10, HomeSections.toolCount)
+        assertEquals(10, Tools.all.size)
         assertEquals(HomeSections.toolCount, Tools.all.size)
         assertEquals(7, HomeSections.gameCount)
         assertEquals(7, Games.all.size)

@@ -12,5 +12,9 @@ object MediaTools {
         Tool("pomodoro", R.string.tool_pomodoro, R.string.tool_pomodoro_summary),
         // wp:b4b-alerts-ui: the B4b alerts tool (behaviour in alerts/, UI via ToolDetailScreen)
         Tool("alerts", R.string.alerts_tool_name, R.string.alerts_tool_summary),
+        // wp:b5ui-gestures: the B5 gestures tool (engine in gestures/, UI via ToolDetailScreen).
+        // The Tools page ALSO carries the Gestures BigCard (wp:b5core-gestures) that opens it.
+        Tool("gestures", R.string.gestures_card_title, R.string.gestures_card_sub),
+        // /wp:b5ui-gestures
     )
 }

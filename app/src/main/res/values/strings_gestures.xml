@@ -3,4 +3,26 @@
 <resources>
     <string name="gestures_card_title">Gestures</string>
     <string name="gestures_card_sub">Knock · tilt · pick-up · shake fire actions</string>
+    <!-- wp:b5ui-gestures -->
+    <string name="gestures_master">Gestures</string>
+    <string name="gestures_master_sub">Fire actions from physical gestures while a design is on the Matrix</string>
+    <string name="gestures_sensitivity">Sensitivity</string>
+    <string name="gestures_firm">Firm</string>
+    <string name="gestures_medium">Medium</string>
+    <string name="gestures_gentle">Gentle</string>
+    <string name="gestures_vibrate">Vibrate on fire</string>
+    <string name="gestures_screen_on">Allow with screen on</string>
+    <string name="gestures_screen_on_sub">Normally gestures need the screen off</string>
+    <string name="gestures_bindings">Bindings</string>
+    <string name="gesture_double_knock">Double knock</string>
+    <string name="gesture_triple_knock">Triple knock</string>
+    <string name="gesture_tilt">Tilt</string>
+    <string name="gesture_pickup">Pick-up</string>
+    <string name="gesture_face_down">Face-down</string>
+    <string name="gesture_faint_knock">Shake</string>
+    <string name="gestures_helper">Armed only while a design is live and the screen is off or face down.</string>
+    <string name="gestures_view_log">View gesture log</string>
+    <string name="gestures_log_copied">Gesture log copied</string>
+    <string name="gestures_log_none">No gesture log yet</string>
+    <!-- /wp:b5ui-gestures -->
 </resources>
