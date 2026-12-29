@@ -75,6 +75,16 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
     var query by remember { mutableStateOf("") }
     val q = query.trim()
     var customs by remember { mutableStateOf(Designs.customDesigns(ctx)) }
+    // wp:b12-editor: saves library sort row (preview-only - the saved order is never rewritten)
+    var sortIx by remember { mutableIntStateOf(0) }   // 0 RECENT, 1 NAME, 2 FRAMES, 3 SIZE
+    val sortedCustoms = remember(customs, sortIx, q) {
+        when (sortIx) {
+            1 -> customs.sortedBy { nameOf(it, ctx).lowercase() }
+            2, 3 -> customs.sortedByDescending { it.frames }   // SIZE: frame count (open question 4)
+            else -> customs
+        }
+    }
+    // /wp:b12-editor
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -105,7 +115,9 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
 
     val designs = Designs.all.filter { matches(nameOf(it, ctx), q) }
     // charge-pack glyphs are managed on the TOOLS page and hidden here (2.6.1, like volume steps)
-    val customsShown = customs.filter { matches(nameOf(it, ctx), q) && !Settings.isChargePackGlyphId(ctx, it.id) }
+    // wp:b12-editor: the sort row orders the PREVIEW only; the saved store order is untouched
+    val customsShown = sortedCustoms.filter { matches(nameOf(it, ctx), q) && !Settings.isChargePackGlyphId(ctx, it.id) }
+    // /wp:b12-editor
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Black).padding(horizontal = 20.dp)) {
@@ -142,6 +154,12 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            // wp:b12-editor: SORT segmented (RECENT/NAME/FRAMES/SIZE) + LOCAL-ONLY footer (mockup: saves-library)
+            Kicker(stringResource(R.string.b12_sort_helper))
+            Segmented(listOf(stringResource(R.string.b12_sort_recent), stringResource(R.string.b12_sort_name),
+                stringResource(R.string.b12_sort_frames), stringResource(R.string.b12_sort_size)), sortIx) { sortIx = it }
+            // /wp:b12-editor
+
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (q.isEmpty() && customs.isEmpty()) item(key = "gallery_empty") { GalleryEmptyState(onOpenEditor) }
                 if (designs.isNotEmpty() || customsShown.isNotEmpty()) {
@@ -162,6 +180,13 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
                         NtCard { Text(stringResource(R.string.gallery_widgets_note), style = MaterialTheme.typography.bodySmall, color = Dim) }
                     }
                 }
+                // wp:b12-editor: LOCAL-ONLY footer - the Museum cloud saves are NOT ported (spec)
+                item(key = "b12_local_only_footer") {
+                    Text(stringResource(R.string.b12_local_only),
+                        style = MaterialTheme.typography.labelSmall, color = Dim,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
+                }
+                // /wp:b12-editor
             }
             Spacer(Modifier.height(12.dp))
         }

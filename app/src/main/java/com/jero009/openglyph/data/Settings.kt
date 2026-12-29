@@ -865,4 +865,19 @@ object Settings {
             pack, com.jero009.openglyph.widget.RotationStore.position(ctx, widgetId))]
     }
     // /wp:b11-widgets
+    // wp:b12-editor
+    /** WP-B12 editor autosave (Museum parity): OFF by default; the switch in the editor's
+     *  SAFEGUARD panel writes this key only on user action. The draft document itself lives
+     *  under `editor_autosave_doc` (JSON: name + hex frames + duration), written by the
+     *  editor while autosave is on; never part of the glyph store (D4). */
+    fun autosaveEnabled(ctx: Context): Boolean = p(ctx).getBoolean("editor_autosave", false)
+
+    fun setAutosaveEnabled(ctx: Context, on: Boolean) =
+        p(ctx).edit().putBoolean("editor_autosave", on).apply()
+
+    fun editorDraft(ctx: Context): String? = p(ctx).getString("editor_autosave_doc", null)
+
+    fun setEditorDraft(ctx: Context, doc: String?) =
+        p(ctx).edit().putString("editor_autosave_doc", doc).apply()
+    // /wp:b12-editor
 }
