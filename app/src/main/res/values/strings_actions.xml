@@ -21,5 +21,21 @@
     <string name="action_beat_start">Start Beat</string>
     <string name="action_beat_stop">Stop Beat</string>
     <string name="action_design">Set always-on design</string>
+    <!-- wp:b2ui-picker -->
+    <string name="action_none">None</string>
+    <string name="action_sheet_kicker">Action</string>
+    <string name="action_group_torch">Torch</string>
+    <string name="action_group_dnd">Do Not Disturb</string>
+    <string name="action_group_ringer">Ringer</string>
+    <string name="action_group_volume">Volume</string>
+    <string name="action_group_media">Media</string>
+    <string name="action_group_params">More</string>
+    <string name="action_timer_value">Timer %1$d s</string>
+    <string name="action_design_value">Design: %1$s</string>
+    <string name="action_app_hint">com.example.app</string>
+    <string name="action_link_hint">https://example.com</string>
+    <string name="action_design_hint">design name</string>
+    <!-- /wp:b2ui-picker -->
+
     <!-- /wp:b2-actions -->
 </resources>

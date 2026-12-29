@@ -122,3 +122,28 @@ object Actions {
         is Action.Design -> "design:${action.name}"
     }
 }
+
+// wp:b2ui-picker: pure spec helpers for the ActionPicker sheet (no Android types).
+object ActionPickerSpec {
+    /** Timer stepper bounds + step per the approved b2 mockup (clamp 5..120 s, ±5 s). */
+    const val TIMER_STEP_S = 5
+    const val TIMER_STEP_MIN_S = 5
+    const val TIMER_STEP_MAX_S = 120
+
+    fun stepTimer(seconds: Int, delta: Int): Int =
+        (seconds + delta).coerceIn(TIMER_STEP_MIN_S, TIMER_STEP_MAX_S)
+
+    /** All listable actions in sheet order, grouped; null group = ungrouped parameterised tail. */
+    val fixedActions: List<Pair<String?, Action>> = listOf(
+        "torch" to Action.TorchOn, "torch" to Action.TorchOff, "torch" to Action.TorchToggle,
+        "dnd" to Action.DndOn, "dnd" to Action.DndOff, "dnd" to Action.DndToggle,
+        "ringer" to Action.RingerCycle, "ringer" to Action.RingerNormal,
+        "ringer" to Action.RingerVibrate, "ringer" to Action.RingerSilent,
+        "volume" to Action.VolumeUp, "volume" to Action.VolumeDown,
+        "media" to Action.MediaToggle, "media" to Action.MediaNext,
+        null to Action.BeatStart, null to Action.BeatStop,
+    )
+
+    /** Group keys for the parameterised rows, in sheet order. */
+    val paramTypes: List<String> = listOf("app", "link", "timer", "design")
+}
