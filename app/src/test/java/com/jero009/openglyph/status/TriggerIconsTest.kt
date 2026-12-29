@@ -21,7 +21,9 @@ class TriggerIconsTest {
     }
 
     @Test fun a3Icons_presentAndLegible() {
-        for (id in listOf("unlock", "lock", "camera", "incall", "shake")) {
+        // wp:fix-shake: "shake" left the row list (ChargeShake owns shake playback), but its
+        // built-in frame stays as an icon resource and must remain legible.
+        for (id in listOf("unlock", "lock", "camera", "incall")) {
             assertTrue("a3 icon $id missing from TriggerIcons.ids", TriggerIcons.ids.contains(id))
             val f = TriggerIcons.frame(id)
             assertEquals(169, f.size)
@@ -29,6 +31,9 @@ class TriggerIconsTest {
             assertTrue("a3 icon $id too sparse: $lit lit pixels", lit >= 4)
             for (p in 0 until 169) if (f[p] > 0) assertTrue("a3 icon $id lit outside circle at ${p % 13},${p / 13}", inCircle(13, p % 13, p / 13))
         }
+        val shake = TriggerIcons.frame("shake")
+        assertEquals(169, shake.size)
+        assertTrue(shake.count { it > 0 } >= 4)
         // unlock vs lock must differ (open vs closed shackle)
         assertFalse(TriggerIcons.frame("unlock").contentEquals(TriggerIcons.frame("lock")))
     }
