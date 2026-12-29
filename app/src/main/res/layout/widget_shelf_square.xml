@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- wp:b10-presets: 2x2 (and taller) square variant - same chip ids as the row layout -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#D9000000"
+    android:padding="4dp">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="horizontal">
+        <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_gravity="center_vertical">
+            <ImageView android:id="@+id/shelf_img0" android:layout_width="40dp" android:layout_height="40dp"
+                android:layout_gravity="center_horizontal" android:contentDescription="@string/widget_shelf_desc" />
+            <TextView android:id="@+id/shelf_name0" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="bottom|center_horizontal" android:textColor="#FFFFFF" android:textSize="8sp" android:maxLines="1" />
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_gravity="center_vertical">
+            <ImageView android:id="@+id/shelf_img1" android:layout_width="40dp" android:layout_height="40dp"
+                android:layout_gravity="center_horizontal" android:contentDescription="@string/widget_shelf_desc" />
+            <TextView android:id="@+id/shelf_name1" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="bottom|center_horizontal" android:textColor="#FFFFFF" android:textSize="8sp" android:maxLines="1" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="horizontal">
+        <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_gravity="center_vertical">
+            <ImageView android:id="@+id/shelf_img2" android:layout_width="40dp" android:layout_height="40dp"
+                android:layout_gravity="center_horizontal" android:contentDescription="@string/widget_shelf_desc" />
+            <TextView android:id="@+id/shelf_name2" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="bottom|center_horizontal" android:textColor="#FFFFFF" android:textSize="8sp" android:maxLines="1" />
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_gravity="center_vertical">
+            <ImageView android:id="@+id/shelf_img3" android:layout_width="40dp" android:layout_height="40dp"
+                android:layout_gravity="center_horizontal" android:contentDescription="@string/widget_shelf_desc" />
+            <TextView android:id="@+id/shelf_name3" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="bottom|center_horizontal" android:textColor="#FFFFFF" android:textSize="8sp" android:maxLines="1" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/shelf_aod"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textColor="#B1B3B3"
+        android:textSize="10sp"
+        android:maxLines="1" />
+</LinearLayout>

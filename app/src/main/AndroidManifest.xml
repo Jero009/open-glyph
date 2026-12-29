@@ -102,6 +102,17 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/aod_gallery_widget" />
         </receiver>
         <!-- /wp:design -->
+        <!-- wp:b10-presets -->
+        <!-- AOD shelf widget: preset chips, tap = set as always-on (writes aod_design + ACTION_REFRESH).
+             Same exported receiver guards as AodGalleryWidget - only our own package-targeted broadcasts apply. -->
+        <receiver android:name=".widget.MatrixShelfWidget" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.jero009.openglyph.widget.SHELF_APPLY" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/matrix_shelf_widget" />
+        </receiver>
+        <!-- /wp:b10-presets -->
         <!-- wp:export -->
         <!-- v2.3.3 export/import: .glyph / .glyphbackup files shared from cacheDir/share -->
         <provider

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- wp:b10-presets -->
+<resources>
+    <!-- gallery PRESETS section -->
+    <string name="presets_header">Presets</string>
+    <string name="presets_helper">A slot = design + effects + speed. Max 12.</string>
+    <string name="presets_slots">Your slots</string>
+    <string name="presets_counter">%1$d/12</string>
+    <string name="presets_empty">Empty</string>
+    <string name="presets_set_always_on">Set as always-on</string>
+    <string name="presets_active">● Active</string>
+    <string name="presets_assign">Assign design</string>
+    <string name="presets_assign_title">Assign to slot %1$d</string>
+    <string name="presets_clear">Clear slot</string>
+    <string name="presets_tag_always_on">Always-on</string>
+    <string name="presets_set_done">Always-on set</string>
+
+    <!-- live designs card -->
+    <string name="presets_live_header">Live designs</string>
+    <string name="presets_live_helper">Always live on the matrix.</string>
+    <string name="presets_live_footer">Live designs render real data — no slot needed.</string>
+    <string name="presets_live_clock_sub">Live clock face</string>
+    <string name="presets_live_clock_status">Current time</string>
+    <string name="presets_live_clock_tag">Exists</string>
+    <string name="presets_live_calendar_sub">Month grid of dots, one highlighted day</string>
+    <string name="presets_live_calendar_status">Month grid + day</string>
+    <string name="presets_live_battery_sub">Percent ring + digit dots, updates live</string>
+    <string name="presets_live_battery_status">37% + percent ring</string>
+
+    <!-- the two new live designs (DesignKind.LIVE entries in Designs.all) -->
+    <string name="design_calendar">Calendar</string>
+    <string name="design_calendar_s">Month grid + day</string>
+    <string name="design_battery">Battery</string>
+    <string name="design_battery_s">Percent ring + number</string>
+
+    <!-- shelf widget -->
+    <string name="widget_shelf_aod">AOD: %1$s</string>
+    <string name="widget_shelf_desc">AOD shelf: tap a preset chip to set it as always-on</string>
+</resources>
+<!-- /wp:b10-presets -->

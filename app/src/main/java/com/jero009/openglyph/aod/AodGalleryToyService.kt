@@ -15,6 +15,9 @@ import com.jero009.openglyph.data.Settings
 import com.jero009.openglyph.designs.Designs
 import com.jero009.openglyph.designs.animationDelayMs
 import com.jero009.openglyph.matrix.MatrixController
+// wp:b10-presets
+import com.jero009.openglyph.presets.BatteryFrame
+// /wp:b10-presets
 import com.jero009.openglyph.status.TriggerService
 import com.nothing.ketchum.GlyphToy
 import java.time.LocalDateTime
@@ -96,6 +99,10 @@ class AodGalleryToyService : Service() {
             MatrixController.showToy(cleared(MatrixController.matrixLength()))
             return 1000L
         }
+        // wp:b10-presets: the BATTERY live design reads this process-wide cache (the render
+        // lambda has no Context), refreshed on every toy tick - same capacity read as above.
+        if (capacity in 1..100) BatteryFrame.cachedPercent = capacity
+        // /wp:b10-presets
         // /wp:a8-floor
         val now = LocalDateTime.now()
         // Day/night schedule: the effective design re-resolves on every tick, so crossing the
