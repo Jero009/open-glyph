@@ -351,21 +351,15 @@ private fun DesignPickDialog(designs: List<Design>, current: String,
     )
 }
 
-/** Start/end hour picker at 30-minute granularity. */
+/** Start/end time picker at 5-minute granularity: Nothing Glyph Timer dial dialog. */
 @Composable
 private fun TimePickDialog(which: Int, onPick: (Int) -> Unit, onClose: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(stringResource(if (which == 0) R.string.settings_night_from else R.string.settings_night_until), color = White) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                (0 until 1440 step 30).forEach { m ->
-                    NtRow(onClick = { onPick(m) }) { MainLabel(clockLabel(m)) }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.settings_cancel), color = Dim) } },
-        containerColor = Surface,
+    TimeDialDialog(
+        title = stringResource(if (which == 0) R.string.settings_night_from else R.string.settings_night_until),
+        initialHours = 0,
+        initialMinutes = 0,
+        onPick = onPick,
+        onClose = onClose,
     )
 }
 
