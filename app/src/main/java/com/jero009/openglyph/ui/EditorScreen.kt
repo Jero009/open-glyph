@@ -312,6 +312,10 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
             else Settings.setChargeGlyph(ctx, chargeBucket, ref)
         }
         else Settings.addCustomGlyph(ctx, name.trim().ifEmpty { "glyph" }, doc.frames, durMs, durList?.takeIf { it.size == doc.frames.size })
+        // wp:b15-achievements: one editor save = one design created
+        com.jero009.openglyph.achievements.AchievementStore.record(ctx,
+            com.jero009.openglyph.achievements.Counter.DESIGNS_CREATED)
+        // /wp:b15-achievements
         dirty = false
         Toast.makeText(ctx, R.string.ui_saved, Toast.LENGTH_SHORT).show()
         onBack()
@@ -321,6 +325,10 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
     fun saveDesignAndOfferExport() {
         val saved = name.trim().ifEmpty { "glyph" }
         Settings.addCustomGlyph(ctx, saved, doc.frames, durMs, durList?.takeIf { it.size == doc.frames.size })
+        // wp:b15-achievements: the DESIGN save path counts too (it writes the same store)
+        com.jero009.openglyph.achievements.AchievementStore.record(ctx,
+            com.jero009.openglyph.achievements.Counter.DESIGNS_CREATED)
+        // /wp:b15-achievements
         savedForExport = saved
     }
 

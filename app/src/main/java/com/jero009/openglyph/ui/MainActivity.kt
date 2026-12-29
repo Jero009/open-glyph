@@ -34,6 +34,11 @@ sealed class Screen {
     data class ToolDetail(val id: String) : Screen()
     data class Game(val id: String) : Screen()
 
+    // wp:b15-achievements
+    /** WP-B15: the local achievements screen (counters + bonus designs). */
+    data object Achievements : Screen()
+    // /wp:b15-achievements
+
     /** The matrix editor; glyphId null = draw new, otherwise edit a copy of that custom glyph.
      *  copyFrom (v2.3.5) = COPY & EDIT of any design: prefills its frames as a new custom glyph. */
     data class Editor(val glyphId: String?, val copyFrom: String? = null) : Screen()
@@ -104,6 +109,9 @@ private fun screenKey(s: Screen): String = when (s) {
     Screen.ChargePacks -> "chargepacks"
     Screen.Tools -> "tools"
     Screen.Toys -> "toys"
+    // wp:b15-achievements
+    Screen.Achievements -> "achievements"
+    // /wp:b15-achievements
     is Screen.DesignDetail -> "design:" + s.id
     is Screen.ToolDetail -> "tool:" + s.id
     is Screen.Game -> "game:" + s.id
@@ -124,6 +132,9 @@ private fun screenFor(key: String): Screen = when {
     key == "chargepacks" -> Screen.ChargePacks
     key == "tools" -> Screen.Tools
     key == "toys" -> Screen.Toys
+    // wp:b15-achievements
+    key == "achievements" -> Screen.Achievements
+    // /wp:b15-achievements
     key == "create" -> Screen.Gallery   // pre-v2.2 stacks: the CREATE entry now lives on the AOD page
     key.startsWith("design:") -> Screen.DesignDetail(key.removePrefix("design:"))
     key.startsWith("tool:") -> Screen.ToolDetail(key.removePrefix("tool:"))
@@ -168,6 +179,9 @@ fun AppRoot() {
             onOpenDesign = { stack.add(Screen.DesignDetail(it)) },
             onOpenTool = { stack.add(Screen.ToolDetail(it)) },
             onOpenEditor = { stack.add(Screen.Editor(it.takeIf { id -> id != "new" })) },
+            // wp:b15-achievements
+            onOpenAchievements = { stack.add(Screen.Achievements) },
+            // /wp:b15-achievements
         )
         is Screen.Onboarding -> OnboardingScreen(onDone = {
             Settings.setOnboardingDone(ctx)
@@ -221,5 +235,10 @@ fun AppRoot() {
             onOpenGame = { stack.add(Screen.Game(it)) },
             onBack = { stack.removeAt(stack.lastIndex) },
         )
+        // wp:b15-achievements
+        is Screen.Achievements -> com.jero009.openglyph.achievements.AchievementScreen(
+            onBack = { stack.removeAt(stack.lastIndex) },
+        )
+        // /wp:b15-achievements
     }
 }

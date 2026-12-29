@@ -85,6 +85,13 @@ object Designs {
         Design("calendar", R.string.design_calendar, R.string.design_calendar_s, DesignKind.LIVE) { n, _, now -> CalendarFrame.calendarFrame(n, now.toLocalDate()) },
         Design("battery", R.string.design_battery, R.string.design_battery_s, DesignKind.LIVE) { n, _, _ -> BatteryFrame.batteryFrame(n, BatteryFrame.livePercent()) },
         // /wp:b10-presets
+        // wp:b15-achievements: the three bundled seasonal BONUS designs (our own original dot
+        // patterns, DesignKind.SEASONAL). They ship bundled; unlock STATUS is communicated on
+        // the achievements screen only - nothing already bundled here becomes gated.
+        Design("frostfall", R.string.design_frostfall, R.string.design_frostfall_s, DesignKind.SEASONAL) { n, _, _ -> frostfall(n) },
+        Design("emberline", R.string.design_emberline, R.string.design_emberline_s, DesignKind.SEASONAL) { n, _, _ -> emberline(n) },
+        Design("bloomwave", R.string.design_bloomwave, R.string.design_bloomwave_s, DesignKind.SEASONAL) { n, _, _ -> bloomwave(n) },
+        // /wp:b15-achievements
     )
 
     fun byId(id: String): Design? = all.firstOrNull { it.id == id }
@@ -297,3 +304,35 @@ private fun bell(n: Int, tick: Int): Frame = frame(n) {
     for ((x, y) in cells) set(x + dx, y)
     set(6, 9)   // clapper stays centred while the bell swings
 }
+
+// wp:b15-achievements: the bonus-design renderers - original dot art (no copied patterns).
+// Frostfall: three staggered snow columns drifting down onto a ground line (winter).
+private fun frostfall(n: Int): Frame = frame(n) {
+    val flakes = listOf(3 to 3, 6 to 5, 9 to 2, 4 to 8, 8 to 9, 2 to 6, 10 to 7)
+    for ((x, y) in flakes) set(x, y)
+    set(5, 4, 170); set(7, 3, 170); set(3, 10, 170)   // lighter, mid-air flakes
+    for (x in 2..n - 3) set(x, n - 2, 120)            // settled ground line
+}
+
+// Emberline: sparks rising off a bed of embers along the bottom, brightest at the core.
+private fun emberline(n: Int): Frame = frame(n) {
+    for (x in 3..n - 4) set(x, n - 3, if (x in 5..7) WHITE else 150)
+    set(5, n - 6, 200); set(7, n - 5, 170); set(6, n - 8, 140)   // rising sparks
+    set(4, n - 5, 110); set(8, n - 7, 110)                        // fading side sparks
+}
+
+// Bloomwave: a centred bloom - four petals at 90 deg with an inner and outer echo ring.
+private fun bloomwave(n: Int): Frame = frame(n) {
+    val c = n / 2
+    for (k in 0 until 4) {
+        val a = Math.toRadians(k * 90.0 + 45.0)
+        for (len in 2..4) set((c + cos(a) * len).roundToInt(), (c + sin(a) * len).roundToInt(),
+            if (len == 4) 170 else WHITE)
+    }
+    set(c, c); set(c, c - 1); set(c - 1, c); set(c + 1, c); set(c, c + 1)   // core
+    for (k in 0 until 4) {   // outer echo petals, dimmer
+        val a = Math.toRadians(k * 90.0)
+        set((c + cos(a) * 5).roundToInt(), (c + sin(a) * 5).roundToInt(), 120)
+    }
+}
+// /wp:b15-achievements
