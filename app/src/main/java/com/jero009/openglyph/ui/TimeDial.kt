@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -63,10 +65,13 @@ fun hourForAngle(deg: Double): Int {
 /** Major tick (full ink, taller) every 5th tick of the 60-tick ring. */
 fun tickMajor(i: Int): Boolean = i % 5 == 0
 
-/** Clockwise-from-top angle (deg) of a pointer position relative to the box centre. */
+/** Clockwise-from-top angle (deg) of a pointer position relative to the box centre, or -1
+ *  at the EXACT centre (dx = dy = 0): atan2(+0, -0.0) is 180 there and would jump the
+ *  value to 12:00 / :30 on a tap on the big digits (audit A1). */
 private fun pointerAngle(pos: Offset, size: IntSize): Double {
     val dx = (pos.x - size.width / 2f).toDouble()
     val dy = (pos.y - size.height / 2f).toDouble()
+    if (dx == 0.0 && dy == 0.0) return -1.0
     return (Math.toDegrees(atan2(dx, -dy)) + 360.0) % 360.0
 }
 
@@ -83,10 +88,13 @@ fun TimeDial(hours: Int, minutes: Int, editing: Int,
              modifier: Modifier = Modifier, snapMinutes: Int = 5, hourMarks: Int = 24) {
     fun apply(pos: Offset, size: IntSize) {
         val deg = pointerAngle(pos, size)
+        if (deg < 0) return
         if (editing == 0) onChange(hourForAngle(deg), minutes)
         else onChange(hours, minuteForAngle(deg, snapMinutes))
     }
-    Box(modifier.size(280.dp), contentAlignment = Alignment.Center) {
+    // TalkBack: the dial exposes its value; the SET TIME pill is a plain button (audit A2)
+    Box(modifier.size(280.dp).semantics { contentDescription = "%02d:%02d".format(hours, minutes) },
+        contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()
             .pointerInput(editing, snapMinutes) {
                 detectDragGestures { change, _ ->
