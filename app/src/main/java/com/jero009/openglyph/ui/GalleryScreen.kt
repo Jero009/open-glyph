@@ -50,6 +50,7 @@ import com.jero009.openglyph.data.mergeGlyphsOp
 import com.jero009.openglyph.data.parseGlyphJson
 import com.jero009.openglyph.data.sanitizeFileName
 import com.jero009.openglyph.designs.Design
+import com.jero009.openglyph.designs.DesignKind
 import com.jero009.openglyph.designs.Designs
 import com.jero009.openglyph.designs.animationDelayMs
 // wp:b10-presets
@@ -113,7 +114,9 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
         }
     }
 
-    val designs = Designs.all.filter { matches(nameOf(it, ctx), q) }
+    // wp:b10-presets: DesignKind.LIVE designs (calendar/battery) live ONLY in the presets LIVE DESIGNS card
+    val designs = Designs.all.filter { it.kind != DesignKind.LIVE && matches(nameOf(it, ctx), q) }
+    // /wp:b10-presets
     // charge-pack glyphs are managed on the TOOLS page and hidden here (2.6.1, like volume steps)
     // wp:b12-editor: the sort row orders the PREVIEW only; the saved store order is untouched
     val customsShown = sortedCustoms.filter { matches(nameOf(it, ctx), q) && !Settings.isChargePackGlyphId(ctx, it.id) }
