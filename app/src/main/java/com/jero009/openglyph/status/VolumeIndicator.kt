@@ -73,17 +73,23 @@ object VolumeIndicator {
 
     /** The single display path for every event kind. */
     private fun show(context: Context, raw: String, custom: Frame?, bucket: Int, value: Int, max: Int) {
+        // wp:a4-volhold
+        // teardown timing: the flash window is volumeSeconds, extended by volume_hold_ms so the
+        // indicator holds ~2 s after the LAST event (each queued event re-shows through this
+        // path, resetting the teardown - a burst keeps it alive and the hold counts from the
+        // last press). hold 0 = the legacy volumeSeconds window only.
+        val teardownMs = volumeTeardownMs(Settings.volumeSeconds(context) * 1000L, Settings.volumeHoldMs(context))
+        // /wp:a4-volhold
         if (raw == STEPS_VOLUME_STYLE) {
             // STEPS: the drawn glyph for the nearest bucket at or below the current volume
             // (falling back upward, then to plain BAR when the pack is empty) + BAR level dots
-            AppMode.flash(stepsVolumeFrame(Settings.nearestStepIcon(context, bucket), bucket),
-                Settings.volumeSeconds(context) * 1000L)
+            AppMode.flash(stepsVolumeFrame(Settings.nearestStepIcon(context, bucket), bucket), teardownMs)
         } else if (custom != null) {
             // a drawn custom indicator replaces the whole frame - no level dots over it
-            AppMode.flash(custom, Settings.volumeSeconds(context) * 1000L)
+            AppMode.flash(custom, teardownMs)
         } else {
             val (style, _) = resolveVolumeStyle(raw, null)
-            AppMode.flash(volumeFrame(style, value, max), Settings.volumeSeconds(context) * 1000L)
+            AppMode.flash(volumeFrame(style, value, max), teardownMs)
         }
         if (!logged) { logged = true; MatrixController.log("volume indicator active") }
         AppMode.render()   // push the volume frame NOW - waiting for the next 100 ms tick made the takeover feel late
@@ -165,6 +171,18 @@ internal fun classicBucket(value: Int): Int =
 
 internal fun classicDuplicateDropped(extended: Boolean, nowMs: Long, lastExtendedAtMs: Long): Boolean =
     !extended && nowMs - lastExtendedAtMs < 1000
+
+/** Pure (JVM tested): the teardown window for a volume flash. WP-A4: with a hold, the window is
+ *  `volumeSeconds` + `volume_hold_ms` (each queued event re-shows and resets it, so it expires
+ *  hold ms after the LAST event); hold 0 = the legacy `volumeSeconds` window only. */
+internal fun volumeTeardownMs(baseMs: Long, holdMs: Int): Long =
+    if (holdMs > 0) baseMs + holdMs.coerceIn(0, VOLUME_HOLD_MAX_MS).toLong() else baseMs
+
+/** WP-A4: the hold after the last volume event, in ms; only 0 and [VOLUME_HOLD_MAX_MS] are valid. */
+const val VOLUME_HOLD_MAX_MS = 2000
+
+/** Pure (JVM tested): the read-side clamp for `volume_hold_ms` - anything but 0 snaps to the 2000 default. */
+internal fun volumeHoldClamped(ms: Int): Int = if (ms <= 0) 0 else VOLUME_HOLD_MAX_MS
 
 /** Prefix marking a volume style backed by a saved custom glyph; the rest is the glyph id. */
 const val CUSTOM_STYLE_PREFIX = "custom:"
