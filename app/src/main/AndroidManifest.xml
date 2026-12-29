@@ -24,6 +24,11 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- /wp:media -->
 
+    <!-- wp:b2-actions -->
+    <!-- 2.7: setInterruptionFilter (DND actions) needs this user-granted policy access -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- /wp:b2-actions -->
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
