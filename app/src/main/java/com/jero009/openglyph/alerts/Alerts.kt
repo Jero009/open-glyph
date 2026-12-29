@@ -88,15 +88,31 @@ object Alerts {
         if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         if (sbn.packageName == ctx.packageName) return
         val key = sbn.key ?: return
-        if (!AlertMatcher.matches(AlertStore.rules(ctx), snapshot(sbn))) return
-        val (frames, frameDurMs) = resolveFrames(ctx) ?: return
-        val essential = sbn.notification.priority >= Notification.PRIORITY_HIGH
-        q.post(
-            AlertJob(
-                id = key, essential = essential, frames = frames, frameDurMs = frameDurMs,
-                duration = duration(ctx), arrivedAtMs = System.currentTimeMillis(),
+        val snap = snapshot(sbn)
+        // wp:b4b-alerts-ui: per-rule resolution first (the simulated extra bypasses the
+        // matcher); an EMPTY rule list keeps the legacy B4a path below exactly as it was
+        val rule = AlertRuleStore.pickRule(AlertRuleStore.list(ctx), snap,
+            sbn.notification.extras?.getString("com.jero009.openglyph.extra.SIMULATED_ALERT_ID"))
+        if (rule != null) {
+            val (frames, frameDurMs, dur) = ruleJobParts(ctx, rule, snap) ?: return
+            q.post(
+                AlertJob(
+                    id = key, essential = rule.essential || sbn.notification.priority >= Notification.PRIORITY_HIGH,
+                    frames = frames, frameDurMs = frameDurMs,
+                    duration = dur, arrivedAtMs = System.currentTimeMillis(),
+                )
             )
-        )
+        } else {
+            if (!AlertMatcher.matches(AlertStore.rules(ctx), snap)) return
+            val (frames, frameDurMs) = resolveFrames(ctx) ?: return
+            val essential = sbn.notification.priority >= Notification.PRIORITY_HIGH
+            q.post(
+                AlertJob(
+                    id = key, essential = essential, frames = frames, frameDurMs = frameDurMs,
+                    duration = duration(ctx), arrivedAtMs = System.currentTimeMillis(),
+                )
+            )
+        }
         syncHolds(ctx)
         main.removeCallbacks(watchdog)
         main.postDelayed(watchdog, WATCHDOG_MS)
@@ -198,6 +214,48 @@ object Alerts {
             }
         }
         return Pair((0 until 13).map { bounce(13, it) }, DEFAULT_FRAME_MS)
+    }
+
+    /** wp:b4b-alerts-ui: frames/duration from a picked RULE. GLYPH -> the custom glyph's frames
+     *  (as resolveFrames does for a ref), PRESET -> the built-in design at 13x13, TEXT ->
+     *  scrolling text of the rule text or the notification's sender name. frameDurMs is scaled
+     *  by 1/speed; the stored loop field is a later WP's effect. */
+    private fun ruleJobParts(ctx: Context, rule: AlertRuleDef, snap: AlertSnapshot): Triple<List<Frame>, Long, AlertDuration>? {
+        val frames: List<Frame>
+        val baseMs: Long
+        when (rule.source) {
+            "PRESET" -> {
+                val d = com.jero009.openglyph.designs.Designs.byId(rule.glyphRef) ?: return null
+                val now = runCatching { java.time.LocalDateTime.now() }.getOrDefault(java.time.LocalDateTime.MIN)
+                frames = (0 until d.frames).map { d.render(13, it, now) }
+                baseMs = com.jero009.openglyph.designs.animationDelayMs(d, 0)
+            }
+            "TEXT" -> {
+                val t = (if (rule.useSenderName) snap.conversationLabel ?: snap.title else null)
+                    ?: rule.text
+                if (t.isBlank()) return null
+                frames = (0 until 8).map { i ->
+                    com.jero009.openglyph.text.scroll(
+                        t, com.jero009.openglyph.text.PIXEL, com.jero009.openglyph.text.ScrollDir.L,
+                        (rule.speed.coerceIn(0.5f, 2.0f) * 20).toInt().coerceAtLeast(10), i * 250L, 13)
+                }
+                baseMs = 250L
+            }
+            else -> { // GLYPH
+                val g = AutomationEvents.resolveGlyph(rule.glyphRef, Settings.visibleCustomGlyphs(ctx))
+                if (g == null || g.frames.isEmpty()) return null
+                frames = g.frames.toList()
+                baseMs = g.frameDurAt(0).toLong().coerceAtLeast(1)
+            }
+        }
+        val dur = when (rule.durationRaw) {
+            "LOOPS" -> AlertDuration.Loops(rule.durationValue.coerceIn(1, 30))
+            "UNTIL_DISMISS" -> AlertDuration.UntilDismiss
+            "UNTIL_UNLOCK" -> AlertDuration.UntilUnlock
+            else -> AlertDuration.Seconds(rule.durationValue.coerceIn(1, 60))
+        }
+        val scaled = (baseMs / rule.speed.coerceIn(0.5f, 2.0f)).toLong().coerceAtLeast(20)
+        return Triple(frames, scaled, dur)
     }
 
     private fun duration(ctx: Context): AlertDuration = when (AlertStore.durationModeRaw(ctx)) {
