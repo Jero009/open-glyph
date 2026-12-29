@@ -31,6 +31,9 @@ import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.MatrixController
 import com.jero009.openglyph.status.TriggerService
 import com.jero009.openglyph.status.customStyleGlyphId
+// wp:a5-stepaside
+import com.jero009.openglyph.status.inCallNow
+// /wp:a5-stepaside
 import com.jero009.openglyph.tools.downloads.DownloadListenerService
 import kotlin.math.roundToInt
 
@@ -63,6 +66,12 @@ class VisualizerService : Service() {
     private var kind = ACTION_PROJECTION // capture kind this run was started with
     private val micPolicy = MicPolicy(MIC_DEBOUNCE_MS)
     private val peak = PeakNormalizer() // rolling-peak scale for the custom glyph level
+    // wp:a5-stepaside
+    // WP-A5: the persistent step-aside state machine (window survives across ticks) plus the
+    // config it was built from, so a mid-run settings change rebuilds it without losing state.
+    private var stepAsideCfg: Pair<Long, String>? = null
+    private var stepAside = StepAside(StepAside.DEFAULT_STEP_ASIDE_S.toLong(), StepAside.DEFAULT_SCOPE)
+    // /wp:a5-stepaside
 
     private val loop = object : Runnable {
         override fun run() {
@@ -98,6 +107,35 @@ class VisualizerService : Service() {
                 AppMode.hold("visualizer", null)
                 AppMode.render()
             } else {
+                // wp:a5-stepaside
+                // WP-A5 visualizer step-aside: while the hold is up, a ringing/in-call state
+                // (detected exactly like status/Triggers.kt: telephony call state OR
+                // AudioManager MODE_IN_CALL via inCallNow) or a playing alert per scope
+                // (Alerts.alertActive(), C2-3) suppresses the hold for vis_step_aside_s so
+                // the call/alert glyph can show; the window expires and the visualizer
+                // returns. Mic path verified unchanged: RATE stays 22050 Hz 16-bit mono PCM.
+                val saS = Settings.visStepAsideS(this@VisualizerService).toLong()
+                val saScope = Settings.visStepAsideScope(this@VisualizerService)
+                if (stepAsideCfg != saS to saScope) {
+                    stepAsideCfg = saS to saScope
+                    stepAside = StepAside(saS, saScope)
+                }
+                val callActive = runCatching {
+                    inCallNow(
+                        getSystemService(android.telephony.TelephonyManager::class.java)?.callState
+                            != android.telephony.TelephonyManager.CALL_STATE_IDLE,
+                        getSystemService(android.media.AudioManager::class.java)?.mode ?: 0,
+                        android.media.AudioManager.MODE_IN_CALL,
+                    )
+                }.getOrDefault(false)
+                if (!stepAside.mayShow(SystemClock.elapsedRealtime(), callActive,
+                        com.jero009.openglyph.alerts.Alerts.alertActive())) {
+                    AppMode.hold("visualizer", null) // yield so the call/alert glyph renders
+                    AppMode.render()
+                    handler.postDelayed(this, 1000L / FPS)
+                    return
+                }
+                // /wp:a5-stepaside
                 lastFrame = when (source) {
                     FrameSource.CAPTURED -> capturedFrame(raw, glyphId)
                     FrameSource.SYNTHETIC_PLAYING -> playingFrame(raw, glyphId)

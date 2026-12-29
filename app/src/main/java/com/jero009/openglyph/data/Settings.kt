@@ -9,6 +9,11 @@ import com.jero009.openglyph.matrix.frameOf
 import com.jero009.openglyph.matrix.frameOfHex
 import com.jero009.openglyph.matrix.hexOf
 import kotlin.math.roundToInt
+// wp:a5-stepaside
+import com.jero009.openglyph.tools.visualizer.StepAside
+import com.jero009.openglyph.tools.visualizer.stepAsideScopeClamped
+import com.jero009.openglyph.tools.visualizer.stepAsideSecondsClamped
+// /wp:a5-stepaside
 
 enum class TriggerMode { FLASH, HOLD }
 enum class VolumeStyle { BAR, RING, NUMBER, FILL }
@@ -787,4 +792,20 @@ object Settings {
     fun gesturesEnabled(ctx: Context): Boolean = toolEnabled(ctx, "gestures")
     fun setGesturesEnabled(ctx: Context, on: Boolean) = setToolEnabled(ctx, "gestures", on)
     // /wp:b5core-gestures
+
+    // wp:a5-stepaside
+    /** WP-A5 visualizer step-aside window length in seconds (valid 3/5/8/15, default 5). */
+    fun visStepAsideS(ctx: Context): Int =
+        stepAsideSecondsClamped(p(ctx).getInt("vis_step_aside_s", StepAside.DEFAULT_STEP_ASIDE_S))
+
+    fun setVisStepAsideS(ctx: Context, s: Int) =
+        p(ctx).edit().putInt("vis_step_aside_s", stepAsideSecondsClamped(s)).apply()
+
+    /** WP-A5 step-aside scope: "calls" (default) or "calls+alerts". */
+    fun visStepAsideScope(ctx: Context): String =
+        stepAsideScopeClamped(p(ctx).getString("vis_step_aside_scope", StepAside.DEFAULT_SCOPE))
+
+    fun setVisStepAsideScope(ctx: Context, scope: String) =
+        p(ctx).edit().putString("vis_step_aside_scope", stepAsideScopeClamped(scope)).apply()
+    // /wp:a5-stepaside
 }
