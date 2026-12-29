@@ -30,7 +30,7 @@ sealed interface ActionResult {
 /** Thin Android-side dispatcher for [Action]. Every SDK call sits inside runCatching. */
 object ActionExecutor {
     private const val TIMER_HOLD = "action:timer"
-    private var torchOn = false
+    @Volatile private var torchOn = false   // read/written from trigger threads (audit B2)
     private val handler by lazy { Handler(Looper.getMainLooper()) }
 
     // A hold whose provider returns null is NOT removed from AppMode's map, so expiry
