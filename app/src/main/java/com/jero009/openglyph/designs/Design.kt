@@ -8,6 +8,10 @@ import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.Grid
 import com.jero009.openglyph.matrix.WHITE
 import com.jero009.openglyph.matrix.clockTwoLine
+// wp:b10-presets
+import com.jero009.openglyph.presets.BatteryFrame
+import com.jero009.openglyph.presets.CalendarFrame
+// /wp:b10-presets
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import kotlin.math.PI
@@ -17,7 +21,9 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-enum class DesignKind { CLOCK, AMBIENT, SEASONAL }
+// wp:b10-presets: DesignKind.LIVE extension - the WP-B10 live frame types (CALENDAR/BATTERY) join the clock.
+enum class DesignKind { CLOCK, AMBIENT, SEASONAL, LIVE }
+// /wp:b10-presets
 
 /** One always-on design: a pure frame function. `tick` drives animations (AOD toy uses the minute of day). */
 class Design(val id: String, val nameRes: Int, val summaryRes: Int, val kind: DesignKind,
@@ -74,6 +80,11 @@ object Designs {
         Design("gammaramp", R.string.design_gammaramp, R.string.design_gammaramp_s, DesignKind.AMBIENT,
             frames = 11, frameDurMs = 300) { n, t, _ -> gammaRamp(n, t) },
         Design("gammacolumns", R.string.design_gammacolumns, R.string.design_gammacolumns_s, DesignKind.AMBIENT) { n, _, _ -> gammaColumns(n) },
+        // wp:b10-presets: the two new live kinds - pure renderers delegating to presets/ frames.
+        // Clock behaviour above is untouched; battery percent comes from the toy-refreshed cache.
+        Design("calendar", R.string.design_calendar, R.string.design_calendar_s, DesignKind.LIVE) { n, _, now -> CalendarFrame.calendarFrame(n, now.toLocalDate()) },
+        Design("battery", R.string.design_battery, R.string.design_battery_s, DesignKind.LIVE) { n, _, _ -> BatteryFrame.batteryFrame(n, BatteryFrame.livePercent()) },
+        // /wp:b10-presets
     )
 
     fun byId(id: String): Design? = all.firstOrNull { it.id == id }

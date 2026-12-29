@@ -2,6 +2,11 @@ package com.jero009.openglyph.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+// wp:b10-presets
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+// /wp:b10-presets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +52,14 @@ import com.jero009.openglyph.data.sanitizeFileName
 import com.jero009.openglyph.designs.Design
 import com.jero009.openglyph.designs.Designs
 import com.jero009.openglyph.designs.animationDelayMs
+// wp:b10-presets
+import com.jero009.openglyph.presets.PresetSlot
+import com.jero009.openglyph.presets.Presets
+import com.jero009.openglyph.presets.PresetsStore
+import com.jero009.openglyph.ui.SignalRed
+import com.jero009.openglyph.ui.SurfaceHigh
+import com.jero009.openglyph.ui.CardShape
+// /wp:b10-presets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -140,6 +153,9 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
                 } else {
                     item { SectionHeader(stringResource(R.string.gallery_no_matches)) }
                 }
+                // wp:b10-presets: the PRESETS section (12 slots + live designs card) when not searching
+                if (q.isEmpty()) item(key = "presets_section") { PresetsSection(ctx, snackbar) }
+                // /wp:b10-presets
                 if (q.isEmpty()) {
                     item { SectionHeader(stringResource(R.string.gallery_section_widgets)) }
                     item {
@@ -217,3 +233,214 @@ private fun DesignRow(d: Design, ctx: android.content.Context, onExport: (() -> 
         Text(">", style = MaterialTheme.typography.labelLarge, color = Dim)
     }
 }
+
+// wp:b10-presets
+// The PRESETS section (per the approved mockup): kicker + helper, YOUR SLOTS card with the
+// 12-slot tile grid (filled = dot preview + name + effect/speed line; empty = dashed tile
+// with +), the ACTIVE preset ring-marked red with the ALWAYS-ON tag, one flat row per
+// filled slot with SET AS ALWAYS-ON (or ● ACTIVE), and the LIVE DESIGNS card listing
+// CLOCK / CALENDAR / BATTERY with dot previews and a set-always-on action each.
+@Composable
+private fun PresetsSection(ctx: android.content.Context, snackbar: SnackbarHostState) {
+    var slots by remember { mutableStateOf(PresetsStore.slots(ctx)) }
+    var active by remember { mutableStateOf(PresetsStore.activeIndex(ctx)) }
+    var assignTo by remember { mutableStateOf(-1) }   // slot index awaiting a design assignment
+    var manageSlot by remember { mutableStateOf(-1) } // filled slot showing its action dialog
+    val scope = rememberCoroutineScope()
+
+    Column(Modifier.fillMaxWidth()) {
+        SectionHeader(stringResource(R.string.presets_header))
+        Text(stringResource(R.string.presets_helper), style = MaterialTheme.typography.bodySmall, color = Dim)
+
+        NtCard(Modifier.padding(top = 8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Kicker(stringResource(R.string.presets_slots), color = White)
+                Text(stringResource(R.string.presets_counter, slots.count { it != null }),
+                    style = MaterialTheme.typography.labelSmall, color = Dim)
+            }
+            // 12 tiles: 4 rows of 3
+            for (row in 0 until 4) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (col in 0 until 3) {
+                        val i = row * 3 + col
+                        PresetSlotTile(slots[i], i == active, Modifier.weight(1f)) {
+                            manageSlot = if (slots[i] != null) i else -1
+                            if (slots[i] == null) assignTo = i
+                        }
+                    }
+                }
+            }
+            // one flat row per filled slot: the always-on action (mockup: grid for scanning, rows for actions)
+            slots.forEachIndexed { i, slot ->
+                if (slot == null) return@forEachIndexed
+                NtRow(onClick = { manageSlot = i }) {
+                    presetPreview(slot, 36.dp)
+                    MainLabel(presetName(ctx, slot), presetSub(ctx, slot))
+                    if (i == active) Text(stringResource(R.string.presets_active),
+                        style = MaterialTheme.typography.labelSmall, color = Dim)
+                    else TextButton(onClick = {
+                        active = i
+                        PresetsStore.setActiveIndex(ctx, i)
+                        Presets.applyAlwaysOn(ctx, slot)
+                        scope.launch { snackbar.showSnackbar(ctx.getString(R.string.presets_set_done)) }
+                    }) { Text(stringResource(R.string.presets_set_always_on).uppercase(),
+                        style = MaterialTheme.typography.labelSmall, color = SignalRed) }
+                }
+            }
+        }
+
+        NtCard(Modifier.padding(top = 12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Kicker(stringResource(R.string.presets_live_header), color = White)
+                Text(stringResource(R.string.presets_live_helper), style = MaterialTheme.typography.labelSmall, color = Dim)
+            }
+            LiveDesignRow(Designs.byId("classic"), ctx,
+                sub = stringResource(R.string.presets_live_clock_sub), status = stringResource(R.string.presets_live_clock_status),
+                tag = stringResource(R.string.presets_live_clock_tag)) {
+                applyLive(ctx, "classic", scope, snackbar)
+            }
+            LiveDesignRow(Designs.byId("calendar"), ctx,
+                sub = stringResource(R.string.presets_live_calendar_sub), status = stringResource(R.string.presets_live_calendar_status),
+                ring = true) {
+                applyLive(ctx, "calendar", scope, snackbar)
+            }
+            LiveDesignRow(Designs.byId("battery"), ctx,
+                sub = stringResource(R.string.presets_live_battery_sub), status = stringResource(R.string.presets_live_battery_status)) {
+                applyLive(ctx, "battery", scope, snackbar)
+            }
+            Text(stringResource(R.string.presets_live_footer), style = MaterialTheme.typography.bodySmall, color = Dim)
+        }
+    }
+
+    if (assignTo >= 0) AssignDesignDialog(ctx, assignTo, onDismiss = { assignTo = -1 }) { designId ->
+        PresetsStore.setSlot(ctx, assignTo, PresetSlot(designId))
+        slots = PresetsStore.slots(ctx)
+        assignTo = -1
+    }
+    if (manageSlot >= 0) SlotActionsDialog(ctx, manageSlot, slots[manageSlot],
+        onDismiss = { manageSlot = -1 },
+        onAlwaysOn = {
+            active = manageSlot
+            PresetsStore.setActiveIndex(ctx, manageSlot)
+            slots[manageSlot]?.let { Presets.applyAlwaysOn(ctx, it) }
+            manageSlot = -1
+        },
+        onAssign = { assignTo = manageSlot; manageSlot = -1 },
+        onClear = {
+            PresetsStore.clearSlot(ctx, manageSlot)
+            if (active == manageSlot) { PresetsStore.setActiveIndex(ctx, -1); active = -1 }
+            slots = PresetsStore.slots(ctx)
+            manageSlot = -1
+        })
+}
+
+private fun applyLive(ctx: android.content.Context, designId: String, scope: kotlinx.coroutines.CoroutineScope,
+                      snackbar: SnackbarHostState) {
+    PresetsStore.setActiveIndex(ctx, -1)
+    Presets.applyAlwaysOn(ctx, PresetSlot(designId))
+    scope.launch { snackbar.showSnackbar(ctx.getString(R.string.presets_set_done)) }
+}
+
+/** The slot's frame through its effect stack, as a small round preview (A9 path, never hand-placed dots). */
+@Composable
+private fun presetPreview(slot: PresetSlot, size: Dp) {
+    val d = Designs.byId(slot.designId)
+    val frame = remember(slot) { d?.let { Presets.render(it, slot, 0, LocalDateTime.now()) } }
+    Box(Modifier.size(size)) { MatrixView(frame, 13, Modifier.fillMaxSize()) }
+}
+
+private fun presetName(ctx: android.content.Context, slot: PresetSlot): String = presetDesignName(ctx, slot.designId)
+
+private fun presetDesignName(ctx: android.content.Context, designId: String): String {
+    val d = Designs.byId(designId)
+    return if (d != null && d.nameRes != 0) ctx.getString(d.nameRes) else designId.removePrefix("custom:")
+}
+
+private fun presetSub(ctx: android.content.Context, slot: PresetSlot): String {
+    val effects = slot.effectIds.ifEmpty { listOf("-") }.joinToString(" + ")
+    val design = if (Designs.byId(slot.designId) != null) "" else ctx.getString(R.string.gallery_section_custom) + " · "
+    return (design + effects.uppercase() + " · SPEED " + slot.speed)
+}
+
+/** One slot tile: filled = bordered square with preview + name; empty = dashed hairline + '+'. */
+@Composable
+private fun PresetSlotTile(slot: PresetSlot?, isActive: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val border = when {
+        isActive -> Modifier.border(1.dp, SignalRed, CardShape)
+        slot != null -> Modifier.border(1.dp, Hairline, CardShape)
+        else -> Modifier.border(1.dp, Hairline, CardShape)   // mockup dashes are illustrative; app token hairline
+    }
+    Column(modifier
+        .heightIn(min = 72.dp)
+        .then(border)
+        .background(if (slot != null) SurfaceHigh else androidx.compose.ui.graphics.Color.Transparent, CardShape)
+        .clickable(onClick = onClick)
+        .padding(6.dp),
+        verticalArrangement = Arrangement.SpaceBetween) {
+        if (slot == null) {
+            Text("+", style = MaterialTheme.typography.titleLarge, color = Dim)
+            Text(stringResource(R.string.presets_empty).uppercase(), style = MaterialTheme.typography.labelSmall, color = Dim)
+        } else {
+            presetPreview(slot, 32.dp)
+            Text(presetName(androidx.compose.ui.platform.LocalContext.current, slot),
+                style = MaterialTheme.typography.labelMedium, color = White, maxLines = 1)
+            if (isActive) Text(stringResource(R.string.presets_tag_always_on).uppercase(),
+                style = MaterialTheme.typography.labelSmall, color = SignalRed)
+        }
+    }
+}
+
+/** LIVE DESIGNS row: dot preview, name + status, optional tag/ring, tap = set as always-on. */
+@Composable
+private fun LiveDesignRow(d: Design?, ctx: android.content.Context, sub: String, status: String,
+                          tag: String? = null, ring: Boolean = false, onSet: () -> Unit) {
+    if (d == null) return
+    NtRow(onClick = onSet) {
+        Box(Modifier.border(1.dp, if (ring) SignalRed else Hairline, CardShape)) { DesignPreview(d, 44.dp) }
+        MainLabel(nameOf(d, ctx), sub)
+        Column(horizontalAlignment = Alignment.End) {
+            Text(status, style = MaterialTheme.typography.labelSmall, color = Dim)
+            if (tag != null) Text(tag.uppercase(), style = MaterialTheme.typography.labelSmall, color = Dim)
+        }
+    }
+}
+
+/** Design assignment: every built-in + custom design, into the tapped slot. */
+@Composable
+private fun AssignDesignDialog(ctx: android.content.Context, slotIndex: Int, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    val designs = remember { Designs.all + Designs.customDesigns(ctx) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {},
+        dismissButton = {},
+        title = { Text(stringResource(R.string.presets_assign_title, slotIndex + 1), color = White) },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                items(designs, key = { it.id }) { d ->
+                    NtRow(onClick = { onPick(d.id) }) {
+                        DesignPreview(d, 36.dp)
+                        MainLabel(nameOf(d, ctx), null)
+                    }
+                }
+            }
+        })
+}
+
+/** Filled-slot actions: set as always-on / re-assign / clear. */
+@Composable
+private fun SlotActionsDialog(ctx: android.content.Context, slotIndex: Int, slot: PresetSlot?,
+                              onDismiss: () -> Unit, onAlwaysOn: () -> Unit, onAssign: () -> Unit, onClear: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {},
+        dismissButton = {},
+        title = { Text(presetDesignName(ctx, slot?.designId ?: ""), color = White) },
+        text = {
+            Column {
+                TextButton(onClick = onAlwaysOn) { Text(stringResource(R.string.presets_set_always_on).uppercase(), color = SignalRed) }
+                TextButton(onClick = onAssign) { Text(stringResource(R.string.presets_assign).uppercase(), color = White) }
+                TextButton(onClick = onClear) { Text(stringResource(R.string.presets_clear).uppercase(), color = Dim) }
+            }
+        })
+}
+// /wp:b10-presets
