@@ -316,7 +316,7 @@ private fun NightScheduleCard(ctx: android.content.Context) {
     if (designOpen) DesignPickDialog(designs, night,
         onPick = { id -> night = id; Settings.setNightDesignId(ctx, id); designOpen = false },
         onClose = { designOpen = false })
-    if (timePick >= 0) TimePickDialog(timePick,
+    if (timePick >= 0) TimePickDialog(timePick, current = if (timePick == 0) window.first else window.second,
         onPick = { m ->
             window = if (timePick == 0) m to window.second else window.first to m
             Settings.setNightWindow(ctx, window.first, window.second)
@@ -353,11 +353,11 @@ private fun DesignPickDialog(designs: List<Design>, current: String,
 
 /** Start/end time picker at 5-minute granularity: Nothing Glyph Timer dial dialog. */
 @Composable
-private fun TimePickDialog(which: Int, onPick: (Int) -> Unit, onClose: () -> Unit) {
+private fun TimePickDialog(which: Int, current: Int, onPick: (Int) -> Unit, onClose: () -> Unit) {
     TimeDialDialog(
         title = stringResource(if (which == 0) R.string.settings_night_from else R.string.settings_night_until),
-        initialHours = 0,
-        initialMinutes = 0,
+        initialHours = current / 60,           // the dial opens on the row's current time (mockup)
+        initialMinutes = current % 60,
         onPick = onPick,
         onClose = onClose,
     )
