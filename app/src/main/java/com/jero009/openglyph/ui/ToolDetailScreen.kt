@@ -112,6 +112,7 @@ fun ToolDetailScreen(id: String, onOpenDesign: (String) -> Unit, onOpenEditor: (
             "downloads" -> DownloadsControls(ctx)
             "alerts" -> com.jero009.openglyph.alerts.AlertsControls(ctx) // wp:b4b-alerts-ui
             "gestures" -> com.jero009.openglyph.gestures.GestureControls(ctx) // wp:b5ui-gestures
+            "rules" -> com.jero009.openglyph.rules.RulesControls(ctx) // wp:b3ui-rules
             "visualizer" -> VisualizerControls(ctx, onOpenEditor)
             "pomodoro" -> PomodoroControls(ctx)
         }
