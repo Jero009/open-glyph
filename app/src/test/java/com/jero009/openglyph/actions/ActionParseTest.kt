@@ -5,7 +5,10 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ActionParseTest {
-    private fun rt(s: String) = assertEquals(s, Actions.serialize(Actions.parse(s)))
+    private fun rt(s: String) {
+        val a = Actions.parse(s)
+        assertEquals(s, Actions.serialize(requireNotNull(a)))
+    }
 
     @Test
     fun roundTripEveryStorageString() {

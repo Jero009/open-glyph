@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- wp:b2-actions: display labels for the action picker (follow-up WP) -->
+    <string name="action_torch">Toggle torch</string>
+    <string name="action_torch_on">Torch on</string>
+    <string name="action_torch_off">Torch off</string>
+    <string name="action_dnd_toggle">Toggle Do Not Disturb</string>
+    <string name="action_dnd_on">Do Not Disturb on</string>
+    <string name="action_dnd_off">Do Not Disturb off</string>
+    <string name="action_ringer_cycle">Cycle ringer mode</string>
+    <string name="action_ringer_normal">Ringer: normal</string>
+    <string name="action_ringer_vibrate">Ringer: vibrate</string>
+    <string name="action_ringer_silent">Ringer: silent</string>
+    <string name="action_volume_up">Volume up</string>
+    <string name="action_volume_down">Volume down</string>
+    <string name="action_media_toggle">Play / pause media</string>
+    <string name="action_media_next">Next media track</string>
+    <string name="action_app">Open app</string>
+    <string name="action_link">Open link</string>
+    <string name="action_timer">Matrix timer</string>
+    <string name="action_beat_start">Start Beat</string>
+    <string name="action_beat_stop">Stop Beat</string>
+    <string name="action_design">Set always-on design</string>
+    <!-- /wp:b2-actions -->
+</resources>
