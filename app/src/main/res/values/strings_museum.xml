@@ -3,6 +3,8 @@
 <resources>
     <!-- Share-menu entry for the Museum JSON export (GlyphShare.shareMuseumJson). -->
     <string name="museum_export">Museum JSON</string>
+    <!-- Share-menu entry for the native .glyph export (sits beside the Museum JSON entry). -->
+    <string name="museum_export_glyph">Glyph file</string>
     <!-- Snackbar when a sniffed Museum file fails to parse. -->
     <string name="museum_import_bad">Not a valid Glyph Museum file</string>
 </resources>
