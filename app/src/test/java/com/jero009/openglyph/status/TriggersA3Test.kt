@@ -12,19 +12,27 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * WP-A3: pure dispatch tests for the unlock/lock/camera/incall/shake triggers.
- * State triggers (unlock, camera, incall) ride the shared [stateDispatch]; momentary
- * triggers (lock, shake) ride [momentaryDispatch] - released after the play window and
+ * WP-A3: pure dispatch tests for the unlock/lock/camera/incall triggers.
+ * State triggers (unlock, camera, incall) ride the shared [stateDispatch]; the momentary
+ * trigger (lock) rides [momentaryDispatch] - released after the play window and
  * never resurrected by the tick re-arm loop (C2-6). Shake runs over recorded fixtures
  * (STEP = 20 ms, 600 ms quiet, then a 4 Hz sine burst) through A1's ShakePipeline.
+ * WP-fix-shake: the standalone A3 shake trigger is REMOVED - ChargeShake (Battery tool)
+ * owns shake playback entirely.
  */
 class TriggersA3Test {
-    // ---- the five ids join the icon table (rows + outbound set derive from it) ----
+    // ---- the ids join the icon table (rows + outbound set derive from it) ----
     @Test fun a3Ids_areInTriggerIconsIds_andEventIdsAreUppercase() {
-        for (id in listOf("unlock", "lock", "camera", "incall", "shake"))
+        for (id in listOf("unlock", "lock", "camera", "incall"))
             assertTrue("$id missing from TriggerIcons.ids", TriggerIcons.ids.contains(id))
         for (id in Triggers.A3_TRIGGER_IDS)
             assertEquals(id.uppercase(), Triggers.triggerEventId(id))
+    }
+
+    @Test fun shake_isNoLongerATrigger() {
+        assertFalse("shake must not be a TriggerIcons row", TriggerIcons.ids.contains("shake"))
+        assertFalse("shake must not fire outbound events", Triggers.A3_TRIGGER_IDS.contains("shake"))
+        assertFalse(MomentaryIds.contains("shake"))
     }
 
     // ---- state triggers: first-sample seed rule + rising/falling edges ----
@@ -69,7 +77,7 @@ class TriggersA3Test {
         assertEquals(MomentaryAction.RELEASE, momentaryDispatch(TriggerMode.HOLD, true, false))
     }
 
-    @Test fun shakeMomentary_sameSemanticsAsLock() {
+    @Test fun momentaryDispatch_genericSemanticsHoldAfterShakeRemoval() {
         assertEquals(MomentaryAction.PLAY_FLASH, momentaryDispatch(TriggerMode.FLASH, false, true))
         assertEquals(MomentaryAction.PLAY_HOLD, momentaryDispatch(TriggerMode.HOLD, false, true))
         assertEquals(MomentaryAction.NONE, momentaryDispatch(TriggerMode.HOLD, true, true))
@@ -77,19 +85,11 @@ class TriggersA3Test {
     }
 
     // ---- C2-6: the tick re-arm loop must exclude the momentary ids ----
-    @Test fun reArmLoop_excludesLockAndShake_butKeepsOtherHolds() {
+    @Test fun reArmLoop_excludesLock_butKeepsOtherHolds() {
         assertTrue(MomentaryIds.contains("lock"))
-        assertTrue(MomentaryIds.contains("shake"))
-        assertEquals(2, MomentaryIds.size)
+        assertEquals(1, MomentaryIds.size)
         assertFalse(MomentaryIds.contains("unlock"))
         assertFalse(MomentaryIds.contains("camera"))
-    }
-
-    // ---- shake gating: only outside charging ----
-    @Test fun shakeListener_onlyWhileEnabledAndNotCharging() {
-        assertTrue(shakeShouldListen(toolEnabled = true, charging = false))
-        assertFalse(shakeShouldListen(toolEnabled = true, charging = true))
-        assertFalse(shakeShouldListen(toolEnabled = false, charging = false))
     }
 
     // ---- recorded shake fixtures: STEP = 20 ms, 600 ms quiet then a 4 Hz sine burst ----

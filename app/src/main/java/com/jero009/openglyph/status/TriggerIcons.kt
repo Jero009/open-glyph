@@ -12,7 +12,9 @@ import kotlin.math.sqrt
 object TriggerIcons {
     val ids = listOf("torch", "dnd", "ringer", "wifi", "bluetooth", "hotspot", "airplane", "data", "battery_low", "alarm", "charging",
         // wp:a3-triggers
-        "unlock", "lock", "camera", "incall", "shake"
+        // wp:fix-shake: "shake" left the row list (the Battery tool owns shake playback);
+        // its built-in frame below is kept as an icon resource.
+        "unlock", "lock", "camera", "incall"
         // /wp:a3-triggers
     )
 

@@ -179,4 +179,35 @@ class ChargeShakeTest {
         assertNull(Settings.chargeIconRefToGlyphId(""))
         assertNull(Settings.chargeIconRefToGlyphId("builtin:full"))
     }
+
+    // ---- WP-fix-shake: an empty bucket must NOT degrade to the plain percent number ----
+
+    @Test fun playbackBucket_fullPack_neverFallsBackToTheNumber() {
+        // every coarse bucket drawn: every level resolves to its own bucket, never null
+        val drawn = (0..100 step 10).toList()
+        for (level in 1..100) {
+            val b = playbackBucket(drawn, chargeBucket(level))
+            assertTrue("level $level fell back to the number", b != null)
+            assertEquals(chargeBucket(level), b)
+        }
+        // fine mode: every percent drawn, every level hits its own bucket
+        val fine = (0..100).toList()
+        for (level in 1..100)
+            assertEquals(level, playbackBucket(fine, chargeBucket(level, fine = true)))
+        assertEquals(100, playbackBucket(fine, chargeBucket(130, fine = true)))
+    }
+
+    @Test fun playbackBucket_sparsePack_playsNearestDrawnBucket() {
+        val drawn = listOf(0, 60)
+        // coarse: level 30 -> bucket 30, nearest drawn at or below is 0
+        assertEquals(0, playbackBucket(drawn, chargeBucket(30)))
+        // coarse: level 95 -> bucket 90, nearest at or below is 60
+        assertEquals(60, playbackBucket(drawn, chargeBucket(95)))
+        // above the last drawn bucket (bucket 100): clamps to the highest drawn
+        assertEquals(60, playbackBucket(drawn, chargeBucket(100)))
+        // below every drawn bucket: the lowest drawn one (40)
+        assertEquals(40, playbackBucket(listOf(40, 80), chargeBucket(20)))
+        // a completely empty pack still falls back to the number (null)
+        assertNull(playbackBucket(emptyList(), 50))
+    }
 }

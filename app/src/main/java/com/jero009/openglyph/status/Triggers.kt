@@ -117,18 +117,18 @@ internal fun momentaryDispatch(mode: TriggerMode, was: Boolean?, now: Boolean): 
     else -> if (mode == TriggerMode.HOLD) MomentaryAction.PLAY_HOLD else MomentaryAction.PLAY_FLASH
 }
 
-/** Momentary trigger ids excluded from the tick re-arm loop (C2-6). */
-internal val MomentaryIds = setOf("lock", "shake")
+/** Momentary trigger ids excluded from the tick re-arm loop (C2-6). WP-fix-shake: "shake" left
+ *  the trigger set - the Battery tool's ChargeShake owns shake playback entirely. */
+internal val MomentaryIds = setOf("lock")
 
 /** Pure in-call mapping (JVM tested): a telephony call state OR the VoIP approximation
  *  (AudioManager.mode == MODE_IN_CALL) counts as in-call. */
 internal fun inCallNow(telInCall: Boolean, audioMode: Int, modeInCall: Int): Boolean =
     telInCall || audioMode == modeInCall
-
-/** Pure shake-listener gating (JVM tested): the accelerometer listener only runs while the
- *  triggers tool is enabled AND the device is not charging (ChargeShake owns charging). */
-internal fun shakeShouldListen(toolEnabled: Boolean, charging: Boolean): Boolean =
-    toolEnabled && !charging
+// wp:fix-shake: the standalone shake listener (shakeShouldListen/shakeUpdate/shakeFire) is gone -
+// it flashed the A3 "shake" STATUS glyph and stole the moment from ChargeShake via
+// AppMode.flashBusy(). Shake now belongs to the Battery tool only (status/ChargeShake.kt):
+// Battery tool on -> pack/percent glyph, off -> nothing.
 // /wp:a3-triggers
 
 /** Trigger engine: system state changes become glyph flashes or dimmed holds, per the per-trigger settings. */
@@ -143,11 +143,9 @@ object Triggers {
     private val unavailableCameras = mutableSetOf<String>()
     private var cameraAvailCallback: CameraManager.AvailabilityCallback? = null
     private var incallTel = false                      // telephony says a call is up (PHONE_STATE broadcast)
-    private var sensorManager: android.hardware.SensorManager? = null
-    private var shakeListener: android.hardware.SensorEventListener? = null
 
     /** A3 outbound trigger ids (Automation ACTION_TRIGGER events, uppercase). */
-    val A3_TRIGGER_IDS = setOf("unlock", "lock", "camera", "incall", "shake")
+    val A3_TRIGGER_IDS = setOf("unlock", "lock", "camera", "incall")
 
     /** Outbound event id: uppercase trigger id (JVM tested). */
     internal fun triggerEventId(id: String): String = id.uppercase()
@@ -243,7 +241,6 @@ object Triggers {
             }
         }
         runCatching { cameraManager?.registerAvailabilityCallback(exec, cameraAvailCallback!!) }
-        sensorManager = ctx.getSystemService(android.hardware.SensorManager::class.java)
 // /wp:a3-triggers
 
         cameraManager = ctx.getSystemService(CameraManager::class.java)
@@ -292,7 +289,6 @@ object Triggers {
         // wp:a3-triggers: incall polls the VoIP half (AudioManager MODE_IN_CALL) once a second;
         // the telephony half arrives by broadcast
         set(ctx, "incall", inCallNow(incallTel, ctx.getSystemService(AudioManager::class.java)?.mode ?: 0, AudioManager.MODE_IN_CALL))
-        shakeUpdate(ctx)
         for ((id, now) in state)
             // torch holds while the flashlight is on regardless of its stored mode; charging
             // re-arms in HOLD/UNTIL_UNPLUG; other holds re-arm in HOLD mode only - EXCEPT the
@@ -312,8 +308,6 @@ object Triggers {
         cameraAvailCallback = null
         unavailableCameras.clear()
         incallTel = false
-        shakeListener?.let { l -> runCatching { sensorManager?.unregisterListener(l) } }
-        shakeListener = null; sensorManager = null
 // /wp:a3-triggers
         torchCallback = null; cameraManager = null
         dataObserver?.let { ctx.contentResolver.unregisterContentObserver(it) }
@@ -412,52 +406,8 @@ object Triggers {
         runCatching { com.jero009.openglyph.automation.AutomationRuntime.notifyTriggerFired(ctx, triggerEventId(id)) }
     }
 
-    /** Shake listener lifecycle, managed on tick: registered ONLY while the triggers tool is
-     *  enabled and the device is NOT charging (ChargeShake owns charging), feeding A1's
-     *  ShakePipeline at SENSOR_DELAY_GAME. On fire: optional vibration, then the glyph plays
-     *  via the same flash/hold path as every event trigger. */
-    private fun shakeUpdate(ctx: Context) {
-        val want = shakeShouldListen(Prefs.toolEnabled(ctx, StatusTools.TRIGGERS), state["charging"] == true)
-        if (want && shakeListener == null) {
-            val sm = sensorManager ?: ctx.getSystemService(android.hardware.SensorManager::class.java) ?: return
-            sensorManager = sm
-            val pipeline = com.jero009.openglyph.gestures.ShakePipeline(
-                com.jero009.openglyph.gestures.Sensitivity.of(Prefs.shakeSensitivityRaw(ctx)))
-            val l = object : android.hardware.SensorEventListener {
-                override fun onSensorChanged(e: android.hardware.SensorEvent) {
-                    val nowMs = runCatching { android.os.SystemClock.elapsedRealtime() }.getOrDefault(System.currentTimeMillis())
-                    if (pipeline.onSample(e.values[0].toDouble(), e.values[1].toDouble(), e.values[2].toDouble(),
-                            nowMs, com.jero009.openglyph.status.VolumeIndicator.lastVolumeEventMs)) {
-                        if (Prefs.shakeVibrate(ctx)) runCatching {
-                            val v = ctx.getSystemService(android.os.Vibrator::class.java)
-                            if (android.os.Build.VERSION.SDK_INT >= 29)
-                                v?.vibrate(android.os.VibrationEffect.createOneShot(120, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
-                            else @Suppress("DEPRECATION") v?.vibrate(120)
-                        }
-                        shakeFire(ctx)
-                    }
-                }
-
-                override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
-            }
-            runCatching {
-                sm.registerListener(l, sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER),
-                    android.hardware.SensorManager.SENSOR_DELAY_GAME)
-                shakeListener = l
-            }
-        } else if (!want && shakeListener != null) {
-            shakeListener?.let { l -> runCatching { sensorManager?.unregisterListener(l) } }
-            shakeListener = null
-        }
-    }
-
-    /** The shake fired: play the glyph per its stored mode like every event trigger. */
-    private fun shakeFire(ctx: Context) {
-        if (!Prefs.toolEnabled(ctx, StatusTools.TRIGGERS)) return
-        if (Prefs.triggerMode(ctx, "shake") == TriggerMode.HOLD) holdThenRelease(ctx, "shake")
-        else flashIcon(ctx, "shake")
-        outbound(ctx, "shake")
-    }
+    // wp:fix-shake: shakeUpdate/shakeFire removed - the standalone shake trigger is gone;
+    // ChargeShake (Battery tool) owns shake playback entirely.
 // /wp:a3-triggers
 
     private fun flash(ctx: Context, id: String) {

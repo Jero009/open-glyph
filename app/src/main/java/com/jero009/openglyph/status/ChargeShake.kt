@@ -22,7 +22,8 @@ import kotlin.math.abs
 /** v2.6 charging shake percent pack. While the Battery tool is on, an accelerometer listener
  *  detects a shake and flashes the active charge pack's glyph for the current battery percent
  *  bucket: an animated glyph plays ONE full cycle at its own per-frame durations, a static glyph
- *  flashes 4 s, an empty slot falls back to the plain percent number. Fires only when the phone
+ *  flashes 4 s, an empty bucket plays the nearest drawn bucket at or below the level; the plain
+ *  percent number only for a completely empty pack. Fires only when the phone
  *  is LAYING FLAT (2.6.1), plugged in or not. WP-A1: detection itself delegated to the shared
  *  gestures.ShakePipeline (Museum 16.5: stillness arm, gravity EMA, pocket + volume gates,
  *  sensitivity thresholds) - this file keeps only session + playback. */
@@ -87,6 +88,13 @@ fun shakeFrameIndex(glyph: CustomGlyph, elapsedMs: Long): Int {
     }
     return -1
 }
+
+/** Pure (JVM tested): the bucket whose glyph plays for the level's [bucket] - the nearest drawn
+ *  bucket at or below it, else the lowest drawn one; null only when the pack is COMPLETELY empty
+ *  (the caller then falls back to the plain percent number). WP-fix-shake: an empty bucket must
+ *  not silently degrade to a number. */
+internal fun playbackBucket(drawn: Collection<Int>, bucket: Int): Int? =
+    drawn.filter { it <= bucket }.maxOrNull() ?: drawn.minOrNull()
 
 /** The shake sensor session (2.6.1): runs whenever the Battery tool is on, CHARGING OR NOT -
  *  the pose gate (laying flat) replaces charging as the trigger condition. The partial wake
@@ -205,19 +213,29 @@ object ChargeShake {
         }
     }
 
-    /** Plays the pack's glyph for the level's bucket (animated: loop to the 4 s minimum, longer
+    /** Plays the pack's glyph for the level (animated: loop to the 4 s minimum, longer
      *  cycles once; static: 4 s). The pack follows the cable: [charging] reads the active pack,
-     *  unplugged shakes read the unplugged pack when one is set ("" = the active pack). Returns
-     *  false when the bucket is empty - the caller falls back to the plain percent number.
-     *  Shared by the shake AND the plug-in moment (v2.6.1: the pack owns the plug-in too). */
+     *  unplugged shakes read the unplugged pack when one is set ("" = the active pack).
+     *  WP-fix-shake: the level's own bucket being empty (or holding a stale glyph reference)
+     *  plays the NEAREST drawn bucket at or below the level, else the lowest drawn one - the
+     *  plain percent number only for a completely empty pack. Returns false when no glyph at
+     *  all can be played. Shared by the shake AND the plug-in moment (v2.6.1). */
     fun playPackGlyph(ctx: Context, level: Int, nowMs: Long, charging: Boolean): Boolean {
         val packId = Settings.chargePackIdFor(Settings.chargeUnpluggedPackId(ctx), Settings.chargeActivePackId(ctx), charging)
         val fine = Settings.chargeFine(ctx)
         val bucket = chargeBucket(level, fine)
-        val id = Settings.chargeGlyphIdIn(ctx, packId, bucket)
-        val glyph = if (id.isEmpty()) null else Settings.customGlyphs(ctx).firstOrNull { it.id == id }
-        MatrixController.log("charge pack -> bucket $bucket pack=$packId charging=$charging glyph=${glyph?.id ?: "builtin"} level=$level fine=$fine")
-        if (glyph == null || glyph.frames.isEmpty()) return false
+        val byId = HashMap<String, CustomGlyph>()
+        Settings.customGlyphs(ctx).forEach { byId[it.id] = it }
+        fun glyphAt(b: Int): CustomGlyph? {
+            val ref = Settings.chargeGlyphIdIn(ctx, packId, b)
+            if (ref.isEmpty()) return null
+            return byId[ref]?.takeIf { it.frames.isNotEmpty() }
+        }
+        val drawn = (0..100).filter { glyphAt(it) != null }
+        val b = playbackBucket(drawn, bucket)
+        val glyph = b?.let { glyphAt(it) }
+        MatrixController.log("charge pack -> bucket ${b ?: -1} pack=$packId charging=$charging glyph=${glyph?.id ?: "builtin"} level=$level fine=$fine")
+        if (glyph == null) return false
         val startMs = nowMs
         AppMode.hold(HOLD_ID) {
             val elapsed = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L) - startMs
