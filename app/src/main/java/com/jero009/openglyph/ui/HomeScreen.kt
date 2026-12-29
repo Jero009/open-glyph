@@ -244,6 +244,9 @@ internal fun homeToolIcon(id: String): Frame = when (id) {
         ringPixels(5).forEach { (x, y) -> set(x, y) }
         set(2, 2); set(2, 1); set(3, 2)
     }.frame()
+    "alerts" -> Grid(5).apply {                                         // wp:b4b-alerts-ui bell: dome + clapper
+        hRow(1, 3, 1); hRow(0, 4, 2); set(1, 3); set(3, 3); set(2, 4)
+    }.frame()
     else -> homeSectionIcon(HomeSection.TOOLS)
 }
 

@@ -3,4 +3,65 @@
 <resources>
     <string name="alerts_tool_name">Alerts</string>
     <string name="alerts_tool_summary">Play glyph designs for matched notifications</string>
+
+    <!-- wp:b4b-alerts-ui -->
+    <string name="alerts_rules">Alert rules</string>
+    <string name="alerts_rules_sub">Per-rule glyphs, matching and timing</string>
+    <string name="alerts_rule">Alert rule</string>
+    <string name="alerts_new_rule">New alert rule</string>
+    <string name="alerts_empty">No alert rules yet</string>
+    <string name="alerts_empty_hint">Create a rule to play a glyph when a matched notification arrives. The single legacy alert below keeps working while the list is empty.</string>
+    <string name="alerts_match_hint">Within a tab any match fires; across tabs all must match.</string>
+
+    <string name="alerts_design">Design</string>
+    <string name="alerts_source_glyph">Glyph</string>
+    <string name="alerts_source_preset">Preset</string>
+    <string name="alerts_source_text">Text</string>
+    <string name="alerts_pick_glyph">Pick a glyph</string>
+    <string name="alerts_pick_preset">Pick a preset design</string>
+    <string name="alerts_text_hint">Text to scroll</string>
+    <string name="alerts_use_sender">Use sender name</string>
+    <string name="alerts_use_sender_hint">Scrolling text; use sender name from the notification</string>
+
+    <string name="alerts_match">Match</string>
+    <string name="alerts_match_apps">Apps</string>
+    <string name="alerts_match_chats">Chats</string>
+    <string name="alerts_match_contacts">Contacts</string>
+    <string name="alerts_match_keywords">Keywords</string>
+    <string name="alerts_add_app">Add app</string>
+    <string name="alerts_add_chat">Add</string>
+    <string name="alerts_add_keyword">Add</string>
+    <string name="alerts_add_contact">Add contact</string>
+    <string name="alerts_grant_contacts">Grant contacts access</string>
+    <string name="alerts_tap_remove">Tap to remove</string>
+
+    <string name="alerts_behaviour">Behaviour</string>
+    <string name="alerts_duration">Duration</string>
+    <string name="alerts_duration_seconds">Seconds</string>
+    <string name="alerts_duration_loops">Loops</string>
+    <string name="alerts_until_dismiss">Until dismiss</string>
+    <string name="alerts_until_unlock">Until unlock</string>
+    <string name="alerts_duration_until_hint">Plays until the notification is dismissed, or until you unlock the screen.</string>
+    <string name="alerts_seconds_val">%d s</string>
+    <string name="alerts_loops_val">%d loops</string>
+    <string name="alerts_essential">Essential</string>
+    <string name="alerts_essential_sub">Overrides dismiss timers; never silenced</string>
+
+    <string name="alerts_style">Style</string>
+    <string name="alerts_speed">Speed</string>
+    <string name="alerts_loop">Loop</string>
+    <string name="alerts_loop_forward">Forward</string>
+    <string name="alerts_loop_reverse">Reverse</string>
+    <string name="alerts_loop_pingpong">Ping-pong</string>
+
+    <string name="alerts_save">Save rule</string>
+    <string name="alerts_delete">Delete</string>
+
+    <string name="alerts_stays_dark_in_use">Stay dark while in use</string>
+    <string name="alerts_stays_dark_dnd">Stay dark during Do Not Disturb</string>
+    <string name="alerts_keep_quiet">Keep alerts quiet</string>
+    <string name="alerts_keep_quiet_sub">Normal alerts stay silent; essential alerts still play</string>
+    <string name="alerts_battery_saver">Battery saver</string>
+    <string name="alerts_battery_saver_sub">Play a few loops, then rest on a frame</string>
+    <!-- /wp:b4b-alerts-ui -->
 </resources>

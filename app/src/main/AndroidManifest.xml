@@ -23,6 +23,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- /wp:media -->
+    <!-- wp:b4b-alerts-ui: contact matching needs the contact picker (permission requested on demand) -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- /wp:b4b-alerts-ui -->
 
     <!-- wp:b2-actions -->
     <!-- 2.7: setInterruptionFilter (DND actions) needs this user-granted policy access -->

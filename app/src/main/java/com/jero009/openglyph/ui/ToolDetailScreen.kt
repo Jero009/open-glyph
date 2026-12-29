@@ -110,6 +110,7 @@ fun ToolDetailScreen(id: String, onOpenDesign: (String) -> Unit, onOpenEditor: (
             StatusTools.VOLUME -> VolumeControls(ctx, onOpenEditor)
             StatusTools.BATTERY -> BatteryControls(ctx, onOpenChargePacks)
             "downloads" -> DownloadsControls(ctx)
+            "alerts" -> com.jero009.openglyph.alerts.AlertsControls(ctx) // wp:b4b-alerts-ui
             "visualizer" -> VisualizerControls(ctx, onOpenEditor)
             "pomodoro" -> PomodoroControls(ctx)
         }
