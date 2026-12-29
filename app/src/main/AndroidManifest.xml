@@ -142,5 +142,14 @@
             </intent-filter>
         </service>
         <!-- /wp:media -->
+        <!-- wp:b8-lyrics -->
+        <!-- WP-B8 lyrics feed: exported so third-party local pushers work; the receiver is
+             gated by the master switch (LyricsStore.enabled) and logs the sending package. -->
+        <receiver android:name=".lyrics.LyricsFeedReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="com.jero009.openglyph.action.LYRICS_FEED" />
+            </intent-filter>
+        </receiver>
+        <!-- /wp:b8-lyrics -->
     </application>
 </manifest>
