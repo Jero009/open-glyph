@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WP-B6-M2 text tool screen strings per the approved b6-text mockup. -->
+<resources>
+    <!-- wp:b6m2-text -->
+    <string name="text_tool_name">Text</string>
+    <string name="text_tool_summary">Show your own scrolling text on the Glyph Matrix, with live dynamic words.</string>
+
+    <string name="text_kicker_text">Text</string>
+    <string name="text_field_hint">Your text</string>
+    <string name="text_dynamic_helper">Dynamic words update live on the Matrix.</string>
+
+    <string name="text_kicker_font">Font</string>
+    <string name="text_font_pixel">Pixel</string>
+    <string name="text_font_dot">Dot</string>
+    <string name="text_font_helper">Pixel 3×5 · Dot 5×7 dot-matrix.</string>
+
+    <string name="text_kicker_direction">Direction</string>
+    <string name="text_dir_lr">L → R</string>
+    <string name="text_dir_rl">R → L</string>
+    <string name="text_dir_tb">T → B</string>
+    <string name="text_dir_bt">B → T</string>
+
+    <string name="text_kicker_speed">Speed</string>
+    <string name="text_speed_slow">SLOW</string>
+    <string name="text_speed_fast">FAST</string>
+
+    <string name="text_kicker_preview">Live preview</string>
+    <string name="text_status_marquee">MARQUEE · %1$d FPS</string>
+    <string name="text_status_scroll">SCROLL · %1$d FPS</string>
+
+    <string name="text_tool_enabled">Tool enabled</string>
+    <string name="text_tool_enabled_sub">Show this text on the Glyph Matrix</string>
+    <!-- /wp:b6m2-text -->
+</resources>

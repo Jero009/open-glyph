@@ -8,6 +8,14 @@ import android.util.Log
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import com.jero009.openglyph.status.PushDedupe
+import android.os.Handler
+import android.os.Looper
+// wp:b6m2-text (WP-B6-M2 SDK marquee imports - see the append block at the bottom)
+import android.util.Range
+import com.nothing.ketchum.GlyphMatrixFrame
+import com.nothing.ketchum.GlyphMatrixFrameWithMarquee
+import com.nothing.ketchum.GlyphMatrixObject
+// /wp:b6m2-text
 import com.nothing.ketchum.Common
 import com.nothing.ketchum.Glyph
 import com.nothing.ketchum.GlyphMatrixManager
@@ -205,4 +213,55 @@ object MatrixController {
         invalidateAppPush()   // the slot is (about to be) dark - the returning design must push, not dedupe-skip
         runCatching { gmm?.closeAppMatrix() }.onFailure { log("closeAppMatrix failed: $it") }
     }
+
+    // wp:b6m2-text (WP-B6-M2 SDK marquee push path - the ONLY lines this WP adds here)
+    //
+    // Call shape pinned from app/libs/glyph-matrix-sdk-2.0.aar by javap -c -p on
+    // GlyphMatrixFrameWithMarquee (SDK 2.0):
+    //   GlyphMatrixFrame.Builder()
+    //     .addMid(GlyphMatrixObject.Builder()
+    //       .setText(text, brightness, android.util.Range(lower, upper)).build())
+    //     .buildWithMarquee(context, Handler, durationMs, stepPx, listener)
+    //   -> GlyphMatrixFrameWithMarquee; frame.startMarquee() self-ticks on the Handler
+    //   (postDelayed(mTickRunnable, mDuration)) and calls listener.onFrameUpdate(int[])
+    //   each step; frame.stopMarquee() cancels the ticker. The listener's int[] is already
+    //   hardware-space, so it is forwarded to gmm.setMatrixFrame(int[]) (toy path) as-is.
+    // The animator scrolls a text band HORIZONTALLY in one direction only
+    // (TextMarqueeConfig.delta drives positionX; vertical only for marqueeType FORCE in
+    // setupTextMarqueeConfig) and renders with the SDK's own font, so it fits exactly the
+    // classic right-to-left marquee (ScrollDir.L, TextScreen's usesSdkMarquee decision);
+    // R/U/D and app mode fall back to the M1 Scroll compositing (TextScreen push loop).
+    // NOTE (plan D8): Museum's richer animator is not in SDK 2.0 - this path is the plain
+    // single-band text marquee only.
+    private var textMarqueeFrame: GlyphMatrixFrameWithMarquee? = null
+
+    /** Push a scrolling text via the SDK marquee frame type (toy path). */
+    fun showTextMarquee(text: String) {
+        val ctx = appCtx ?: return
+        if (device() == null) return
+        fun payload() {
+            val handler = Handler(Looper.getMainLooper())
+            val obj = GlyphMatrixObject.Builder()
+                .setText(text, 200, Range(0, 12)).build()
+            val f = GlyphMatrixFrame.Builder().addMid(obj).buildWithMarquee(ctx, handler, 150, 1,
+                GlyphMatrixFrameWithMarquee.OnDataUpdateListener { frame ->
+                    if (AppMode.holdsActive()) return@OnDataUpdateListener   // a tool/flash owns the slot
+                    runCatching { gmm?.setMatrixFrame(frame) }
+                })
+            textMarqueeFrame = f
+            runCatching {
+                gmm?.setMatrixFrame(f.render())   // first frame immediately, ticker takes over
+                f.startMarquee()
+                log("text marquee started: $text")
+            }.onFailure { log("text marquee failed: $it") }
+        }
+        arm("toy", ::payload)
+    }
+
+    /** Stop the marquee ticker (tool disabled, path switch, screen left). */
+    fun stopTextMarquee() {
+        textMarqueeFrame?.let { runCatching { it.stopMarquee() } }
+        textMarqueeFrame = null
+    }
+    // /wp:b6m2-text
 }
