@@ -130,6 +130,11 @@ class GestureEngine(private val cfg: Config = Config()) {
          *  `media:next` (a B2 action string parsed by Actions.parse). */
         fun defaultBinding(event: GestureEvent): String = "media:next"
     }
+
+    // wp:b3-rules
+    /** WP-B3: the live face-down flag for the rules snapshot (false until gravity samples flow). */
+    fun isFaceDown(): Boolean = orientation.isFaceDown()
+    // /wp:b3-rules
 }
 
 /** WP-B5 runtime wiring (started via the wp:b5core-gestures ServiceHooks hook - never edits
@@ -179,6 +184,11 @@ object GestureRuntime {
         appCtx = null
         MatrixController.log("$TAG stopped")
     }
+
+    // wp:b3-rules
+    /** WP-B3: the merged gestures tracker's face-down flag for the rules snapshot. */
+    fun faceDown(): Boolean = runCatching { engine?.isFaceDown() == true }.getOrDefault(false)
+    // /wp:b3-rules
 
     /** Register/unregister per the master switch, and refresh the engine's runtime inputs. */
     private fun updateListening(ctx: Context) {

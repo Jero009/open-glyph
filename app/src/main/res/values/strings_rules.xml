@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WP-B3 custom rules: only what the CORE needs (the rules screen ships in a later WP). -->
+<resources>
+    <!-- Tools card / tool key tool_rules -->
+    <string name="rules_tool_name">Rules</string>
+    <string name="rules_tool_desc">Custom rules: 1–6 conditions and-ed together fire actions.</string>
+</resources>

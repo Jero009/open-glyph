@@ -808,4 +808,12 @@ object Settings {
     fun setVisStepAsideScope(ctx: Context, scope: String) =
         p(ctx).edit().putString("vis_step_aside_scope", stepAsideScopeClamped(scope)).apply()
     // /wp:a5-stepaside
+
+    // wp:b3-rules
+    /** WP-B3: the rules master switch is the REAL tool key `tool_rules` (via the existing
+     *  toolEnabled/setToolEnabled, so the anyToolEnabled keep-alive holds - same pattern as
+     *  tool_gestures). Rule lines live in rules/RuleStore under the wp:b3_ keys. */
+    fun rulesEnabled(ctx: Context): Boolean = toolEnabled(ctx, "rules")
+    fun setRulesEnabled(ctx: Context, on: Boolean) = setToolEnabled(ctx, "rules", on)
+    // /wp:b3-rules
 }

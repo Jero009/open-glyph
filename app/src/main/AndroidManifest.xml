@@ -32,6 +32,14 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- /wp:b2-actions -->
 
+    <!-- wp:b3-rules -->
+    <!-- WP-B3 usage conditions: a SPECIAL appops permission (user grants in Settings, no
+         install-time prompt); without the grant the usage conditions simply read false.
+         No INTERNET, no location - any-Wi-Fi only via TRANSPORT_WIFI. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- /wp:b3-rules -->
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
