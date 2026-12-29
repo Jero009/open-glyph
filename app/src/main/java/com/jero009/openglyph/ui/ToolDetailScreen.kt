@@ -169,6 +169,13 @@ private fun triggerName(tid: String): String = when (tid) {
     "data" -> stringResource(R.string.trigger_data)
     "battery_low" -> stringResource(R.string.trigger_battery_low)
     "alarm" -> stringResource(R.string.trigger_alarm)
+    // wp:a3-triggers
+    "unlock" -> stringResource(R.string.trigger_unlock)
+    "lock" -> stringResource(R.string.trigger_lock)
+    "camera" -> stringResource(R.string.trigger_camera)
+    "incall" -> stringResource(R.string.trigger_incall)
+    "shake" -> stringResource(R.string.trigger_shake)
+    // /wp:a3-triggers
     else -> stringResource(R.string.trigger_charging)
 }
 

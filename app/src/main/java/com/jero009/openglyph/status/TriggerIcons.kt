@@ -10,7 +10,11 @@ import kotlin.math.sqrt
 
 /** Built-in 13x13 icons for the status triggers plus the dim/invert filters (pure Kotlin). */
 object TriggerIcons {
-    val ids = listOf("torch", "dnd", "ringer", "wifi", "bluetooth", "hotspot", "airplane", "data", "battery_low", "alarm", "charging")
+    val ids = listOf("torch", "dnd", "ringer", "wifi", "bluetooth", "hotspot", "airplane", "data", "battery_low", "alarm", "charging",
+        // wp:a3-triggers
+        "unlock", "lock", "camera", "incall", "shake"
+        // /wp:a3-triggers
+    )
 
     /** Settings value meaning "use the built-in icon" (also the reset value). */
     const val AUTO = "auto"
@@ -101,6 +105,39 @@ object TriggerIcons {
                 line(g, 5, 7, 7, 7)
                 line(g, 7, 7, 5, 10)
             }
+            // wp:a3-triggers
+            "unlock" -> {   // open shackle: the right leg lifts clear of the body
+                line(g, 4, 4, 4, 6)
+                line(g, 4, 4, 6, 2); line(g, 6, 2, 8, 4); line(g, 8, 4, 8, 5)
+                row(g, 4, 8, 7); row(g, 4, 8, 10)
+                for (y in 8..9) { g.set(4, y); g.set(8, y) }
+                g.set(6, 8)
+            }
+            "lock" -> {     // closed padlock: both shackle legs meet the body
+                line(g, 4, 4, 4, 6)
+                line(g, 4, 4, 6, 2); line(g, 6, 2, 8, 4); line(g, 8, 4, 8, 6)
+                row(g, 4, 8, 7); row(g, 4, 8, 10)
+                for (y in 8..9) { g.set(4, y); g.set(8, y) }
+                g.set(6, 8); g.set(6, 9)
+            }
+            "camera" -> {   // body + viewfinder bump + lens ring and dot
+                row(g, 3, 9, 5); row(g, 3, 9, 9)
+                for (y in 6..8) { g.set(3, y); g.set(9, y) }
+                row(g, 5, 7, 4)
+                ring(g, 6.0, 7.0, 1.6); g.set(6, 7)
+            }
+            "incall" -> {   // handset: earpiece and mouthpiece with a diagonal band
+                line(g, 3, 2, 2, 5)
+                line(g, 10, 7, 9, 10)
+                line(g, 4, 3, 9, 8)
+                line(g, 3, 4, 8, 9)
+            }
+            "shake" -> {    // dot with motion arcs above
+                g.set(6, 8)
+                arc(g, 6.0, 8.0, 2.4)
+                arc(g, 6.0, 8.0, 4.4)
+            }
+            // /wp:a3-triggers
         }
         return g.frame()
     }

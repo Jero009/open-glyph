@@ -90,6 +90,47 @@ fun chargingRingFrame(design: Frame, fraction: Double, n: Int): Frame {
 }
 // /wp:a2-charging
 
+// wp:a3-triggers
+/** What Triggers.set() should do for the A3 STATE triggers (unlock, camera, incall; WP-A3).
+ *  Same semantics as the generic tail of set(): a rising edge fires per the stored mode,
+ *  a first sample (was == null) seeds - an already-on state SHOWS (holds its icon) without
+ *  flashing - a falling edge clears a hold, and steady states do nothing. */
+enum class StateAction { FLASH, HOLD_ON, SEED_HOLD, CLEAR, NONE }
+
+internal fun stateDispatch(mode: TriggerMode, was: Boolean?, now: Boolean): StateAction = when {
+    !now -> if (was == true) StateAction.CLEAR else StateAction.NONE
+    was == true -> StateAction.NONE
+    was == null -> StateAction.SEED_HOLD
+    else -> if (mode == TriggerMode.HOLD) StateAction.HOLD_ON else StateAction.FLASH
+}
+
+/** What Triggers.set() should do for the A3 MOMENTARY triggers (lock, shake; WP-A3): the
+ *  glyph plays ONCE per event and is then released (lock yields to the AOD design), never
+ *  held persistently and never resurrected by the tick re-arm loop (C2-6). A first sample
+ *  seeds - shows the icon without flashing - and a still-on steady state does nothing. */
+enum class MomentaryAction { PLAY_FLASH, PLAY_HOLD, SEED, RELEASE, NONE }
+
+internal fun momentaryDispatch(mode: TriggerMode, was: Boolean?, now: Boolean): MomentaryAction = when {
+    !now -> if (was == true) MomentaryAction.RELEASE else MomentaryAction.NONE
+    was == true -> MomentaryAction.NONE
+    was == null -> MomentaryAction.SEED
+    else -> if (mode == TriggerMode.HOLD) MomentaryAction.PLAY_HOLD else MomentaryAction.PLAY_FLASH
+}
+
+/** Momentary trigger ids excluded from the tick re-arm loop (C2-6). */
+internal val MomentaryIds = setOf("lock", "shake")
+
+/** Pure in-call mapping (JVM tested): a telephony call state OR the VoIP approximation
+ *  (AudioManager.mode == MODE_IN_CALL) counts as in-call. */
+internal fun inCallNow(telInCall: Boolean, audioMode: Int, modeInCall: Int): Boolean =
+    telInCall || audioMode == modeInCall
+
+/** Pure shake-listener gating (JVM tested): the accelerometer listener only runs while the
+ *  triggers tool is enabled AND the device is not charging (ChargeShake owns charging). */
+internal fun shakeShouldListen(toolEnabled: Boolean, charging: Boolean): Boolean =
+    toolEnabled && !charging
+// /wp:a3-triggers
+
 /** Trigger engine: system state changes become glyph flashes or dimmed holds, per the per-trigger settings. */
 object Triggers {
     private val state = HashMap<String, Boolean>()
@@ -98,6 +139,19 @@ object Triggers {
     private var cameraManager: CameraManager? = null
     private var torchCallback: CameraManager.TorchCallback? = null
     private var dataObserver: ContentObserver? = null
+    // wp:a3-triggers
+    private val unavailableCameras = mutableSetOf<String>()
+    private var cameraAvailCallback: CameraManager.AvailabilityCallback? = null
+    private var incallTel = false                      // telephony says a call is up (PHONE_STATE broadcast)
+    private var sensorManager: android.hardware.SensorManager? = null
+    private var shakeListener: android.hardware.SensorEventListener? = null
+
+    /** A3 outbound trigger ids (Automation ACTION_TRIGGER events, uppercase). */
+    val A3_TRIGGER_IDS = setOf("unlock", "lock", "camera", "incall", "shake")
+
+    /** Outbound event id: uppercase trigger id (JVM tested). */
+    internal fun triggerEventId(id: String): String = id.uppercase()
+// /wp:a3-triggers
 
     fun start(ctx: Context, handler: Handler) {
         val exec = Executor { r -> handler.post(r) }
@@ -149,6 +203,49 @@ object Triggers {
             override fun onReceive(context: Context, intent: Intent) { alarmChanged(context) }
         }, IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED))
 
+        // wp:a3-triggers: unlock on USER_PRESENT (released on the next SCREEN_OFF),
+        // lock on SCREEN_OFF (momentary, yields to the AOD design), reset on SCREEN_ON
+        reg(ctx, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                when (intent.action) {
+                    Intent.ACTION_USER_PRESENT -> set(context, "unlock", true)
+                    Intent.ACTION_SCREEN_OFF -> { set(context, "unlock", false); set(context, "lock", true) }
+                    Intent.ACTION_SCREEN_ON -> { set(context, "unlock", false); set(context, "lock", false) }
+                }
+            }
+        }, IntentFilter().apply {
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        })
+
+        // incall: instant reaction from the phone-state broadcast (no permission needed);
+        // the MODE_IN_CALL VoIP half is polled in tick()
+        reg(ctx, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                incallTel = intent.getStringExtra(TelephonyManager.EXTRA_STATE) != TelephonyManager.EXTRA_STATE_IDLE
+                val mode = context.getSystemService(AudioManager::class.java)?.mode ?: 0
+                set(context, "incall", inCallNow(incallTel, mode, AudioManager.MODE_IN_CALL))
+            }
+        }, IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED))
+
+        // camera: hold while any camera is in use (availability callback needs no permission;
+        // the initial callback deliveries seed the state at registration)
+        cameraAvailCallback = object : CameraManager.AvailabilityCallback() {
+            override fun onCameraAvailable(id: String) {
+                unavailableCameras.remove(id)
+                set(ctx, "camera", unavailableCameras.isNotEmpty())
+            }
+
+            override fun onCameraUnavailable(id: String) {
+                unavailableCameras.add(id)
+                set(ctx, "camera", unavailableCameras.isNotEmpty())
+            }
+        }
+        runCatching { cameraManager?.registerAvailabilityCallback(exec, cameraAvailCallback!!) }
+        sensorManager = ctx.getSystemService(android.hardware.SensorManager::class.java)
+// /wp:a3-triggers
+
         cameraManager = ctx.getSystemService(CameraManager::class.java)
         torchCallback = object : CameraManager.TorchCallback() {
             override fun onTorchModeChanged(id: String, enabled: Boolean) { set(ctx, "torch", enabled) }
@@ -192,12 +289,17 @@ object Triggers {
         // v2.0.1: the airplane broadcast path is unreliable - the poll is authoritative and converges within a second.
         // The broadcast receiver stays registered (it makes reactions instant).
         set(ctx, "airplane", airplaneOn(Settings.Global.getInt(ctx.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0)))
+        // wp:a3-triggers: incall polls the VoIP half (AudioManager MODE_IN_CALL) once a second;
+        // the telephony half arrives by broadcast
+        set(ctx, "incall", inCallNow(incallTel, ctx.getSystemService(AudioManager::class.java)?.mode ?: 0, AudioManager.MODE_IN_CALL))
+        shakeUpdate(ctx)
         for ((id, now) in state)
             // torch holds while the flashlight is on regardless of its stored mode; charging
-            // re-arms in HOLD/UNTIL_UNPLUG; other holds re-arm in HOLD mode only
+            // re-arms in HOLD/UNTIL_UNPLUG; other holds re-arm in HOLD mode only - EXCEPT the
+            // momentary lock/shake (C2-6): they play once per event and are never resurrected
             if (now && !AppMode.hasHold("trigger:$id") &&
                 (id == "torch" || (id == "charging" && Prefs.chargingModeRaw(ctx) != "FLASH") ||
-                    Prefs.triggerMode(ctx, id) == TriggerMode.HOLD))
+                    (id !in MomentaryIds && Prefs.triggerMode(ctx, id) == TriggerMode.HOLD)))
                 AppMode.hold("trigger:$id") { dim(animIcon(ctx, id)) }
     }
 
@@ -205,6 +307,14 @@ object Triggers {
         receivers.forEach { runCatching { ctx.unregisterReceiver(it) } }
         receivers.clear()
         torchCallback?.let { runCatching { cameraManager?.unregisterTorchCallback(it) } }
+        // wp:a3-triggers
+        cameraAvailCallback?.let { runCatching { cameraManager?.unregisterAvailabilityCallback(it) } }
+        cameraAvailCallback = null
+        unavailableCameras.clear()
+        incallTel = false
+        shakeListener?.let { l -> runCatching { sensorManager?.unregisterListener(l) } }
+        shakeListener = null; sensorManager = null
+// /wp:a3-triggers
         torchCallback = null; cameraManager = null
         dataObserver?.let { ctx.contentResolver.unregisterContentObserver(it) }
         dataObserver = null
@@ -221,6 +331,18 @@ object Triggers {
     private fun set(ctx: Context, id: String, now: Boolean, flashAlways: Boolean = false) {
         val was = state.put(id, now)
         if (!Prefs.toolEnabled(ctx, StatusTools.TRIGGERS)) { AppMode.hold("trigger:$id", null); return }
+        // wp:a3-triggers: momentary lock/shake - play once per event, never a persistent hold
+        if (id in MomentaryIds) {
+            when (momentaryDispatch(Prefs.triggerMode(ctx, id), was, now)) {
+                MomentaryAction.PLAY_FLASH -> { flashIcon(ctx, id); outbound(ctx, id) }
+                MomentaryAction.PLAY_HOLD -> { holdThenRelease(ctx, id); outbound(ctx, id) }
+                MomentaryAction.SEED -> holdThenRelease(ctx, id)   // seed shows without flashing
+                MomentaryAction.RELEASE -> AppMode.hold("trigger:$id", null)
+                MomentaryAction.NONE -> {}
+            }
+            return
+        }
+// /wp:a3-triggers
         if (id == "torch") {
             // v2.0.1 HOLD semantics: the icon holds while the flashlight is on and clears when it goes
             // off, regardless of the stored per-trigger FLASH/HOLD mode (the UI hides the picker).
@@ -250,8 +372,11 @@ object Triggers {
         val changed = !first && was != now
         if (now && (changed || first)) {
             when (Prefs.triggerMode(ctx, id)) {
-                TriggerMode.FLASH -> if (changed) flashIcon(ctx, id)
-                TriggerMode.HOLD -> AppMode.hold("trigger:$id") { dim(animIcon(ctx, id)) }
+                TriggerMode.FLASH -> if (changed) { flashIcon(ctx, id); if (id in A3_TRIGGER_IDS) outbound(ctx, id) }
+                TriggerMode.HOLD -> {
+                    AppMode.hold("trigger:$id") { dim(animIcon(ctx, id)) }
+                    if (id in A3_TRIGGER_IDS && changed) outbound(ctx, id)
+                }
             }
         }
         if (changed && !now && flashAlways) AppMode.flash(icon(ctx, id), 1500)
@@ -269,6 +394,71 @@ object Triggers {
             else { AppMode.hold("flash:$id", null); null }
         }
     }
+
+    // wp:a3-triggers
+    /** MOMENTARY HOLD (lock/shake): like the FLASH window, but per the stored HOLD mode -
+     *  the icon holds (animated glyphs animate) for the 1500 ms window, then the hold is
+     *  RELEASED via AppMode.hold(id, null) - never a persistent hold, never a dark frame. */
+    private fun holdThenRelease(ctx: Context, id: String) {
+        val deadline = System.currentTimeMillis() + 1500
+        AppMode.hold("trigger:$id") {
+            if (System.currentTimeMillis() < deadline) dim(animIcon(ctx, id))
+            else { AppMode.hold("trigger:$id", null); null }
+        }
+    }
+
+    /** Outbound automation event (Automation ACTION_TRIGGER, uppercase id) behind its switch. */
+    private fun outbound(ctx: Context, id: String) {
+        runCatching { com.jero009.openglyph.automation.AutomationRuntime.notifyTriggerFired(ctx, triggerEventId(id)) }
+    }
+
+    /** Shake listener lifecycle, managed on tick: registered ONLY while the triggers tool is
+     *  enabled and the device is NOT charging (ChargeShake owns charging), feeding A1's
+     *  ShakePipeline at SENSOR_DELAY_GAME. On fire: optional vibration, then the glyph plays
+     *  via the same flash/hold path as every event trigger. */
+    private fun shakeUpdate(ctx: Context) {
+        val want = shakeShouldListen(Prefs.toolEnabled(ctx, StatusTools.TRIGGERS), state["charging"] == true)
+        if (want && shakeListener == null) {
+            val sm = sensorManager ?: ctx.getSystemService(android.hardware.SensorManager::class.java) ?: return
+            sensorManager = sm
+            val pipeline = com.jero009.openglyph.gestures.ShakePipeline(
+                com.jero009.openglyph.gestures.Sensitivity.of(Prefs.shakeSensitivityRaw(ctx)))
+            val l = object : android.hardware.SensorEventListener {
+                override fun onSensorChanged(e: android.hardware.SensorEvent) {
+                    val nowMs = runCatching { android.os.SystemClock.elapsedRealtime() }.getOrDefault(System.currentTimeMillis())
+                    if (pipeline.onSample(e.values[0].toDouble(), e.values[1].toDouble(), e.values[2].toDouble(),
+                            nowMs, com.jero009.openglyph.status.VolumeIndicator.lastVolumeEventMs)) {
+                        if (Prefs.shakeVibrate(ctx)) runCatching {
+                            val v = ctx.getSystemService(android.os.Vibrator::class.java)
+                            if (android.os.Build.VERSION.SDK_INT >= 29)
+                                v?.vibrate(android.os.VibrationEffect.createOneShot(120, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+                            else @Suppress("DEPRECATION") v?.vibrate(120)
+                        }
+                        shakeFire(ctx)
+                    }
+                }
+
+                override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
+            }
+            runCatching {
+                sm.registerListener(l, sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER),
+                    android.hardware.SensorManager.SENSOR_DELAY_GAME)
+                shakeListener = l
+            }
+        } else if (!want && shakeListener != null) {
+            shakeListener?.let { l -> runCatching { sensorManager?.unregisterListener(l) } }
+            shakeListener = null
+        }
+    }
+
+    /** The shake fired: play the glyph per its stored mode like every event trigger. */
+    private fun shakeFire(ctx: Context) {
+        if (!Prefs.toolEnabled(ctx, StatusTools.TRIGGERS)) return
+        if (Prefs.triggerMode(ctx, "shake") == TriggerMode.HOLD) holdThenRelease(ctx, "shake")
+        else flashIcon(ctx, "shake")
+        outbound(ctx, "shake")
+    }
+// /wp:a3-triggers
 
     private fun flash(ctx: Context, id: String) {
         if (!Prefs.toolEnabled(ctx, StatusTools.TRIGGERS)) return

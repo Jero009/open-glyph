@@ -20,6 +20,19 @@ class TriggerIconsTest {
             assertFalse("icons ${ids[i]} and ${ids[j]} identical", frames[i].contentEquals(frames[j]))
     }
 
+    @Test fun a3Icons_presentAndLegible() {
+        for (id in listOf("unlock", "lock", "camera", "incall", "shake")) {
+            assertTrue("a3 icon $id missing from TriggerIcons.ids", TriggerIcons.ids.contains(id))
+            val f = TriggerIcons.frame(id)
+            assertEquals(169, f.size)
+            val lit = f.count { it > 0 }
+            assertTrue("a3 icon $id too sparse: $lit lit pixels", lit >= 4)
+            for (p in 0 until 169) if (f[p] > 0) assertTrue("a3 icon $id lit outside circle at ${p % 13},${p / 13}", inCircle(13, p % 13, p / 13))
+        }
+        // unlock vs lock must differ (open vs closed shackle)
+        assertFalse(TriggerIcons.frame("unlock").contentEquals(TriggerIcons.frame("lock")))
+    }
+
     @Test fun ringerSilent_differsFromNormal() {
         assertFalse(TriggerIcons.frame("ringer").contentEquals(TriggerIcons.frame("ringer", silent = true)))
     }

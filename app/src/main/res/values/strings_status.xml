@@ -20,4 +20,16 @@
     <string name="shake_vibrate">Vibrate on shake</string>
     <string name="shake_settings_hint">A shake fires only after the phone has been still for half a second, ignores pocket and cable wobble, and stays quiet for 2 seconds after a volume-key press.</string>
     <!-- /wp:a1-shake -->
+    <!-- wp:a3-triggers -->
+    <string name="trigger_unlock">Unlock</string>
+    <string name="trigger_unlock_hint">Plays once when the device is unlocked, per its FLASH/HOLD mode; cleared at the next screen-off.</string>
+    <string name="trigger_lock">Lock</string>
+    <string name="trigger_lock_hint">Plays once when the screen turns off, then yields to the AOD design - never a persistent hold.</string>
+    <string name="trigger_camera">Camera</string>
+    <string name="trigger_camera_hint">Holds while any camera is in use, releases when the last camera closes.</string>
+    <string name="trigger_incall">In call</string>
+    <string name="trigger_incall_hint">Holds during a phone call; VoIP apps that switch the audio mode count too.</string>
+    <string name="trigger_shake">Shake</string>
+    <string name="trigger_shake_hint">A shake plays the glyph (outside charging), using the shake sensitivity and optional vibration.</string>
+    <!-- /wp:a3-triggers -->
 </resources>
