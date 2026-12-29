@@ -24,4 +24,8 @@
     <string name="media_pomodoro_pause">Pause</string>
     <string name="media_pomodoro_resume">Resume</string>
     <string name="media_pomodoro_reset">Reset</string>
+    <!-- wp:b9-beat -->
+    <string name="media_visualizer_beat">Beat themes</string>
+    <string name="media_visualizer_beat_sub">Theme the visualizer by app, artist or album</string>
+    <!-- /wp:b9-beat -->
 </resources>
