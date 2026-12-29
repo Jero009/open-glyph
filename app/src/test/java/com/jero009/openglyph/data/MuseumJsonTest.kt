@@ -94,8 +94,8 @@ class MuseumJsonTest {
             is GlyphParseResult.Ok -> r.doc
             else -> throw AssertionError("clamp parse failed: $r")
         }
-        assertEquals(255, doc.frames[0][0])
-        assertEquals(0, doc.frames[0][1])
+        assertEquals(255, doc.frames[0][visibleCoords(13)[0].let { (x, y) -> y * 13 + x }])
+        assertEquals(0, doc.frames[0][visibleCoords(13)[1].let { (x, y) -> y * 13 + x }])
         assertEquals(20, doc.frameDurMsList?.first())
         assertEquals(2000, doc.frameDurMsList?.last())
     }
