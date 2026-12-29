@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dial_hours">Hours</string>
+    <string name="dial_minutes">Minutes</string>
+    <string name="dial_set">Set time</string>
+    <string name="dial_helper">Drag the dot · snaps to 5 min</string>
+</resources>
