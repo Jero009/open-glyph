@@ -112,7 +112,9 @@ fun AlertsScreen(ctx: Context, onClose: () -> Unit) {
     var creating by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(Black)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        // NO own verticalScroll: the hosting ToolDetailScreen Column already scrolls and a
+        // nested scroll container crashes with infinite-height constraints (2.11.1 fix class).
+        Column(Modifier.fillMaxSize().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
@@ -236,7 +238,9 @@ fun AlertRuleEditor(ctx: Context, existing: AlertRuleDef?, onCloseEditor: () -> 
     }
 
     Box(Modifier.fillMaxSize().background(Black)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        // NO own verticalScroll: nested scroll inside the hosting ToolDetailScreen Column
+        // crashes with infinite-height constraints (2.11.1 fix class).
+        Column(Modifier.fillMaxSize().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
