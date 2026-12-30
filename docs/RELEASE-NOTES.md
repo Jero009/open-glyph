@@ -1,3 +1,9 @@
+# Open Glyph v2.12.2 (versionCode 107) - release notes
+
+Crash fix: tapping "Alert rules" on the Alerts tool page crashed the app (the same nested-scroll bug class already fixed for the rules and gestures screens in 2.11.1, missed in the alerts overlays). The Alert rules list and the rule editor no longer carry their own vertical scroll, so they scroll with the tool page instead of crashing. Nothing else changed.
+
+---
+
 # Open Glyph v2.12.1 (versionCode 106) - release notes
 
 One UI change: the LIVE DESIGNS presets card is gone. Calendar and Battery now sit in a small LIVE DESIGNS category at the end of the AOD design list (one-tap set as always-on kept, search matches them like every row); the clock faces were already ordinary list rows. The presets section keeps only the 12 slots. Nothing else changed; data, keys and always-on behaviour are untouched.
