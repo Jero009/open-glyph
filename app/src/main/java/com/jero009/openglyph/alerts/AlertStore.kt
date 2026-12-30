@@ -16,9 +16,13 @@ object AlertStore {
 
     private fun p(ctx: Context) = ctx.getSharedPreferences("open_glyph", Context.MODE_PRIVATE)
 
-    /** Match rules store ([AlertRules.encode] format), edited by the B4b UI. */
+    /** Match rules store ([AlertRules.encode] format), read by the legacy B4a path. Audit
+     *  Task 13a FALLBACK: the legacy blob has no mechanical B4b conversion when
+     *  `alert_glyph_ref` is blank (the default) - the legacy path renders the built-in default
+     *  pulse, while an imported B4b GLYPH rule with a blank ref would post nothing and
+     *  silently swallow every matching notification. Per the plan's decision rule the read
+     *  path STAYS and only the dead writer was removed (zero call sites). */
     fun rules(ctx: Context): AlertRules = AlertMatcher.decodeRules(p(ctx).getString("alert_rules", null))
-    fun setRules(ctx: Context, rules: AlertRules) = p(ctx).edit().putString("alert_rules", rules.encode()).apply()
 
     /** Glyph source: "custom:<glyphId>" reference into the shared custom store; "" = default pulse. */
     fun glyphRef(ctx: Context): String = p(ctx).getString("alert_glyph_ref", "") ?: ""

@@ -102,9 +102,35 @@ import java.time.LocalDateTime
     }
 // /wp:b11-widgets-model
 
+/** Pure (JVM tested): the looks a legacy-key instance rendered before the 13b migration
+ *  (the exact translation the deleted fallback arm used; dark default = true). The
+ *  background stores the opaque-alpha form (the OptionsStore decode convention); the
+ *  renderer masks it off and re-applies [WidgetLooks.bgAlpha], so the render is identical. */
+fun legacyLooks(invert: Boolean, dark: Boolean): WidgetLooks = WidgetLooks(
+    ledMode = if (dark) LedColorMode.WHITE else LedColorMode.BLACK,
+    offStyle = OffDotStyle.DIM,
+    background = 0xFF000000.toInt() or (if (dark) 0x000000 else 0xFFFFFF),
+    bgAlpha = 0xFF,
+    invert = invert,
+)
+
+/** Pure migration decision (JVM tested, audit Task 13b): the Options a legacy-key instance
+ *  migrates into (null = no legacy key present: nothing to write). Missing keys reproduce
+ *  the legacy read defaults (invert=false, dark=true); the migrated render is identical. */
+fun migratedOptions(design: String?, invert: Boolean?, dark: Boolean?): Options? {
+    if (design == null && invert == null && dark == null) return null
+    return Options(
+        designId = design,
+        looks = legacyLooks(invert ?: false, dark ?: true),
+        anim = AnimMode.ALWAYS,
+        action = TapAction.NONE,
+    )
+}
+
 /**
- * 2x2 home widget: one design (or custom glyph) as a round dot bitmap.
- * Per-instance options live in the "glyph_widget" prefs: <id>_design, <id>_invert, <id>_dark.
+ * 2x2 home widget: one design (or custom glyph) as a round dot bitmap. Per-instance options
+ * live in the "glyph_widget" prefs as one wp:b11 options JSON per id; pre-B11 instances
+ * migrate their legacy <id>_design/_invert/_dark keys on the first update (no second path).
  */
 class GlyphWidget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, gm: AppWidgetManager, ids: IntArray) = update(ctx)
@@ -139,24 +165,17 @@ class GlyphWidget : AppWidgetProvider() {
 
         fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-        fun designId(ctx: Context, id: Int): String = prefs(ctx).getString("${id}_design", null) ?: Settings.aodDesignId(ctx)
-        fun invert(ctx: Context, id: Int): Boolean = prefs(ctx).getBoolean("${id}_invert", false)
-        fun dark(ctx: Context, id: Int): Boolean = prefs(ctx).getBoolean("${id}_dark", true)
-
-        fun setOptions(ctx: Context, id: Int, design: String, invert: Boolean, dark: Boolean) =
-            prefs(ctx).edit().putString("${id}_design", design).putBoolean("${id}_invert", invert)
-                .putBoolean("${id}_dark", dark).apply()
-
         // ---- wp:b11-widgets: the art-widget option layer ----
-        // Backward compat (hard requirement): instances without a wp:b11 options JSON keep
-        // updating through the legacy keys with the default looks - the defaults reproduce
-        // today's render byte for byte (white LEDs, DIM off dots, opaque black panel).
+        // Audit Task 13b: pre-B11 instances migrate their legacy <id>_design/_invert/_dark
+        // keys into the options JSON on the first update, then the legacy keys are removed -
+        // ONE code path for widget options remains. The migrated Options reproduce the old
+        // render exactly (legacyLooks: white LEDs, DIM off dots, opaque black panel).
 
-        /** The design id the widget shows now: rotation pack position, else options, else legacy/aod. */
+        /** The design id the widget shows now: rotation pack position, else options, else the AOD design. */
         fun currentDesignId(ctx: Context, id: Int): String =
             RotationStore.currentDesignId(ctx, id)
                 ?: OptionsStore.read(ctx, id)?.designId
-                ?: designId(ctx, id)
+                ?: Settings.aodDesignId(ctx)
 
         /** Pure frame pick for the animation mode. NEVER rests on [restFrame]. */
         fun animTick(mode: AnimMode, tick: Int, restFrame: Int): Int =
@@ -165,20 +184,10 @@ class GlyphWidget : AppWidgetProvider() {
                 else -> tick
             }
 
-        /** The active looks for an instance, including the legacy-key fallback. */
-        fun looksFor(ctx: Context, id: Int): WidgetLooks {
-            val opts = OptionsStore.read(ctx, id)
-            if (opts != null) return opts.looks
-            // Legacy instance: translate the old dark/invert keys (backward compat).
-            val dark = dark(ctx, id)
-            return WidgetLooks(
-                ledMode = if (dark) LedColorMode.WHITE else LedColorMode.BLACK,
-                offStyle = OffDotStyle.DIM,
-                background = if (dark) 0x000000 else 0xFFFFFF,
-                bgAlpha = 0xFF,
-                invert = invert(ctx, id),
-            )
-        }
+        /** The active looks for an instance (post-migration: always from the options JSON;
+         *  defaults reproduce the legacy dark render byte for byte). */
+        fun looksFor(ctx: Context, id: Int): WidgetLooks =
+            OptionsStore.read(ctx, id)?.looks ?: WidgetLooks()
 
         private fun optionsFor(ctx: Context, id: Int): Options =
             OptionsStore.read(ctx, id) ?: Options(
@@ -186,6 +195,19 @@ class GlyphWidget : AppWidgetProvider() {
                 anim = AnimMode.ALWAYS,
                 action = TapAction.NONE,
             )
+
+        /** Audit Task 13b: one-time copy-forward for pre-B11 instances: legacy keys -> options
+         *  JSON (identical render), then the legacy keys are removed. Runs before any render. */
+        private fun migrateLegacyKeys(ctx: Context, id: Int) {
+            if (OptionsStore.read(ctx, id) != null) return
+            val p = prefs(ctx)
+            val design = p.getString("${id}_design", null)
+            val invert = if (p.contains("${id}_invert")) p.getBoolean("${id}_invert", false) else null
+            val dark = if (p.contains("${id}_dark")) p.getBoolean("${id}_dark", true) else null
+            val o = migratedOptions(design, invert, dark) ?: return
+            OptionsStore.write(ctx, id, o)
+            p.edit().remove("${id}_design").remove("${id}_invert").remove("${id}_dark").apply()
+        }
 
         /** Renders the widget's current design frame (for the folder cover and previews). */
         fun renderFrame(ctx: Context, id: Int): Frame {
@@ -202,6 +224,7 @@ class GlyphWidget : AppWidgetProvider() {
             val gm = AppWidgetManager.getInstance(ctx) ?: return
             val ids = gm.getAppWidgetIds(ComponentName(ctx, GlyphWidget::class.java))
             for (id in ids) {
+                migrateLegacyKeys(ctx, id)   // audit Task 13b: legacy keys -> options JSON, once
                 val frame = runCatching { renderFrame(ctx, id) }
                     .getOrDefault(Frame(169))
                 val views = RemoteViews(ctx.packageName, R.layout.widget_glyph).apply {

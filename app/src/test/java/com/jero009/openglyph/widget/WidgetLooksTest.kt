@@ -125,4 +125,36 @@ class WidgetLooksTest {
         for (i in plain.indices) if (plain[i] != inv[i]) { differed = true; break }
         assertTrue(differed)
     }
+
+    // ---- audit Task 13b: legacy <id>_design/_invert/_dark keys migrate into the options JSON ----
+
+    @Test fun legacyMigration_noKeys_noOp() {
+        assertEquals(null, migratedOptions(design = null, invert = null, dark = null))
+    }
+
+    @Test fun legacyMigration_buildsTheLegacyRenderLooks() {
+        // dark=true (the default): white LEDs, DIM off dots, opaque black bg; invert as stored
+        val dark = migratedOptions(design = "classic", invert = true, dark = true)!!
+        assertEquals("classic", dark.designId)
+        assertEquals(legacyLooks(invert = true, dark = true), dark.looks)
+        // dark=false: the light variant
+        val light = migratedOptions(design = null, invert = false, dark = false)!!
+        assertEquals(legacyLooks(invert = false, dark = false), light.looks)
+    }
+
+    @Test fun legacyMigration_onlyDesignKey_usesLegacyReadDefaults() {
+        // a missing invert/dark key read as false/true on the legacy path: same defaults here
+        val o = migratedOptions(design = "x", invert = null, dark = null)!!
+        assertEquals("x", o.designId)
+        assertEquals(legacyLooks(invert = false, dark = true), o.looks)
+    }
+
+    @Test fun legacyMigration_roundTripsThroughTheOptionsJson() {
+        // write -> read must reproduce the legacy render looks and design unchanged
+        val o = migratedOptions(design = "custom:x", invert = true, dark = true)!!
+        val back = OptionsStore.decode(OptionsStore.encode(o))
+        assertEquals(o, back)
+        assertEquals(legacyLooks(invert = true, dark = true), back.looks)
+        assertEquals("custom:x", back.designId)
+    }
 }
