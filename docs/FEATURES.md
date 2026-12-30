@@ -52,10 +52,6 @@ Glyph indicator on every stream volume change.
 
 Display behaviour: every bucket change queues and the pump walks the queue at 120 ms per glyph so no frame tears; queue cap 13 (the whole range).
 
-## Voice (tool_voice)
-
-A 5-bar animated meter holds on the matrix while any app records audio (activeRecordingConfigurations); clears when recording stops. Only the enable switch.
-
 ## Visualizer (tool_visualizer)
 
 Music visualizer: 8 Goertzel bands at 15 fps.

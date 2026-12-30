@@ -141,10 +141,6 @@ class TriggerService : Service() {
             handler.postDelayed(this, 1000)
         }
     }
-    private val voiceLoop = object : Runnable {
-        override fun run() { VoiceMeter.tick(this@TriggerService); handler.postDelayed(this, 500) }
-    }
-
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -174,7 +170,7 @@ class TriggerService : Service() {
             MatrixController.connect(this)
             Triggers.start(this, handler)
             BatteryTool.tick(this)
-            handler.post(renderLoop); handler.post(secondLoop); handler.post(voiceLoop)
+            handler.post(renderLoop); handler.post(secondLoop)
         }
         // Also on re-enables while the service is already up: both starts are guarded (no double
         // registration) and re-read the state they mirror, so a still-active state re-registers at once.

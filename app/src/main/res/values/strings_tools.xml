@@ -6,8 +6,6 @@
     <string name="tool_battery_summary">Battery percent, live wattage and current while charging</string>
     <string name="tool_volume">Volume indicator</string>
     <string name="tool_volume_summary">Your own volume indicator, styled your way</string>
-    <string name="tool_voice">Voice visualizer</string>
-    <string name="tool_voice_summary">Level meter while any app records audio</string>
     <string name="tool_visualizer">Music visualizer</string>
     <string name="tool_visualizer_summary">Bars, EQ, pulse, radial or wave, moving with any app</string>
     <string name="tool_downloads">Download progress</string>
