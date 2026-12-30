@@ -164,7 +164,7 @@ Controls:
 - Import frames slider 1..24 (default 12).
 - Onion skin panel: switch (default off), frames 1|2|3 (default 2), opacity 10/20/30 % (default 20 %).
 - Selection panel: flood-pick by connected shape (CS) or tone (ST); SELECT | MOVE | COPY segmented with D-pad shifts; dropping dots outside warns before applying.
-- Playback panel (multi-frame only): LOOP | ONCE | PING-PONG | REVERSE (default LOOP) and preview FPS slider 1..30 (default 12). Preview-only, never saved.
+- Playback panel (multi-frame only): LOOP | ONCE | PING-PONG | REVERSE (default LOOP) and preview FPS slider 1..30. The preview fps DERIVES from the doc's own frame durations (average, clamped 1..30, empty doc = 12) and re-derives when durations change; the slider is a scrub-speed control only and is labelled "Preview only" - the saved glyph always plays at each frame's own duration.
 - Autosave (switch, default off, key `editor_autosave`): writes the draft document to `editor_autosave_doc`; a restore prompt appears on a fresh editor; turning it off clears the draft.
 - STL export: mode RAISED | CUTOUT, base/pixel height/pixel size mm fields (defaults 3.0 / 2.0 / 2.5), sub-millimetre warning.
 - Save dialog: DESIGN (into the gallery) or ICON for plain edits; bucket saves go straight to their slot. Saving counts toward the designs-created achievement.

@@ -61,6 +61,14 @@ enum class SelectionMode { SELECT, MOVE, COPY }
 /** Preview playback mode (Decisions D4: preview-only, never persisted into the glyph store). */
 enum class PlaybackMode { LOOP, ONCE, PING_PONG, REVERSE }
 
+/** Preview cadence derives from the doc's own per-frame durations (audit D6): the saved
+ *  glyph ALWAYS plays at its frame times; the slider is a scrub-speed control only. */
+fun previewFpsFor(durationsMs: List<Long>): Int {
+    if (durationsMs.isEmpty()) return 12
+    val avg = durationsMs.average()
+    return (1000.0 / avg).toInt().coerceIn(1, 30)
+}
+
 /** Flood fill #1 - CONNECTED SHAPE: every dot reachable from the seed through 4-neighbours of
  *  the seed's exact brightness. A seed outside the round window selects nothing. */
 fun floodShape(f: Frame, n: Int, x: Int, y: Int): Set<Int> {

@@ -74,6 +74,7 @@ import com.jero009.openglyph.matrix.copied
 import com.jero009.openglyph.matrix.droppedOutside
 import com.jero009.openglyph.matrix.floodShape
 import com.jero009.openglyph.matrix.floodTone
+import com.jero009.openglyph.matrix.previewFpsFor
 import com.jero009.openglyph.matrix.moved
 import com.jero009.openglyph.matrix.onionComposite
 import com.jero009.openglyph.matrix.playbackOf
@@ -164,7 +165,12 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
     var selAction by remember { mutableStateOf(SelectionMode.SELECT) }
     var selection by remember { mutableStateOf(emptySet<Int>()) }
     var playbackMode by remember { mutableStateOf(PlaybackMode.LOOP) }
-    var fps by remember { mutableIntStateOf(12) }
+    // audit Task 10: the preview fps derives from the doc's own frame durations; the slider
+    // below is a scrub-speed control only (the saved glyph always plays at its frame times).
+    var fps by remember(doc, durMs, durList) {
+        mutableIntStateOf(previewFpsFor(durList?.takeIf { it.size == doc.frames.size }?.map { it.toLong() }
+            ?: List(doc.frames.size) { durMs.toLong() }))
+    }
     var autosave by remember { mutableStateOf(Settings.autosaveEnabled(ctx)) }
     var pendingShift by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var playTick by remember { mutableIntStateOf(0) }
@@ -771,6 +777,8 @@ internal fun PlaybackPanel(mode: PlaybackMode, fps: Int, onMode: (PlaybackMode) 
         SliderRow(stringResource(R.string.b12_fps), fps.toFloat(), 1f..30f, valueText = fps.toString(), steps = 29) {
             onFps(it.roundToInt())
         }
+        Text(stringResource(R.string.b12_fps_preview_only),
+            style = MaterialTheme.typography.bodySmall, color = Dim)
     }
 }
 // /wp:b12-editor

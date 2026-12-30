@@ -8,6 +8,13 @@ import java.io.File
 
 /** v2 editor core: toggle, invert, circle mask, bits round-trip (pure, JVM only). */
 class EditorLogicTest {
+
+    @Test fun previewFpsDerivesFromDurations() {
+        assertEquals(10, previewFpsFor(listOf(100, 100, 100)))      // avg 100 ms -> 10 fps
+        assertEquals(30, previewFpsFor(listOf(1, 1)))               // clamped high
+        assertEquals(1,  previewFpsFor(listOf(5000)))               // clamped low
+        assertEquals(12, previewFpsFor(emptyList()))                // legacy default
+    }
     companion object {
         // A heart inside the central 9x9 safe zone; exactly 13 rows of 13.
         private val HEART_BITS = listOf(

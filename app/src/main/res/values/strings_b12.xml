@@ -26,6 +26,7 @@
     <string name="b12_playback_pingpong">Ping-pong</string>
     <string name="b12_playback_reverse">Reverse</string>
     <string name="b12_fps">FPS</string>
+    <string name="b12_fps_preview_only">Preview only. The saved glyph always plays at each frame\'s own duration.</string>
     <string name="b12_safeguard_header">Safeguard</string>
     <string name="b12_autosave">Autosave</string>
     <string name="b12_autosave_sub">Off by default</string>
