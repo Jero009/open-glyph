@@ -834,6 +834,10 @@ internal fun GlyphIcon(name: String, tint: Color, modifier: Modifier = Modifier,
                 drawLine(tint, pt(5f, 5f), pt(15f, 15f), 2f * u)
                 drawLine(tint, pt(15f, 5f), pt(5f, 15f), 2f * u)
             }
+            "search" -> {
+                drawCircle(tint, 5.5f * u, pt(9f, 9f), style = st())
+                drawLine(tint, pt(13f, 13f), pt(17f, 17f), 2f * u)
+            }
             else -> {  // chevron
                 drawPath(Path().apply {
                     moveTo(5f * u, 8f * u); lineTo(10f * u, 13f * u); lineTo(15f * u, 8f * u)

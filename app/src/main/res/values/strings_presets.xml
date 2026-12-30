@@ -3,7 +3,6 @@
 <resources>
     <!-- gallery PRESETS section -->
     <string name="presets_header">Presets</string>
-    <string name="presets_helper">A slot = design + effects + speed. Max 12.</string>
     <string name="presets_slots">Your slots</string>
     <string name="presets_counter">%1$d/12</string>
     <string name="presets_empty">Empty</string>

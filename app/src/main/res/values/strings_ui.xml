@@ -25,8 +25,6 @@
     <string name="gallery_section_designs">Always on</string>
     <string name="gallery_section_tools">Tools</string>
     <string name="gallery_section_games">Toys</string>
-    <string name="gallery_section_widgets">Widgets</string>
-    <string name="gallery_widgets_note">Add both widgets from your launcher\'s widget picker: "Always-On gallery" (3x1) flips through designs, "Glyph" (2x2) shows one design as round dots.</string>
     <string name="gallery_section_custom">Custom glyphs</string>
     <string name="gallery_live">Live</string>
 
@@ -133,7 +131,6 @@
     <string name="home_create_draw">Draw new glyph</string>
     <string name="home_create_sub">New glyphs save into your design gallery</string>
     <string name="home_packs_sub">%1$d steps drawn</string>
-    <string name="create_note">Drawings save into your design gallery; volume steps live in the packs.</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>

@@ -24,12 +24,10 @@
     <string name="b12_safeguard_header">Safeguard</string>
     <string name="b12_autosave">Autosave</string>
     <string name="b12_autosave_sub">Off by default</string>
-    <string name="b12_sort_helper">Sorting is preview-only; nothing changes your saved order.</string>
     <string name="b12_sort_recent">Recent</string>
     <string name="b12_sort_name">Name</string>
     <string name="b12_sort_frames">Frames</string>
     <string name="b12_sort_size">Size</string>
-    <string name="b12_local_only">LOCAL ONLY — SAVES NEVER LEAVE THIS DEVICE</string>
     <string name="b12_import_video">Video import</string>
     <string name="b12_import_video_hint">Sample a video into matrix frames, on-device</string>
     <string name="editor_import_png">Import PNG</string>

@@ -21,12 +21,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -143,24 +144,25 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
                 NavRow(stringResource(R.string.tool_step_icons),
                     sub = stringResource(R.string.tool_step_icons_hint), onClick = onOpenPacks)
             }
-            Text(stringResource(R.string.create_note), style = MaterialTheme.typography.bodySmall, color = Dim)
             Spacer(Modifier.height(16.dp))
 
-            OutlinedTextField(
+            // v2.13.1: filled pill search (mockup 02 has no outline and no helper sentences)
+            TextField(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = { Text(stringResource(R.string.gallery_search), color = Dim) },
+                leadingIcon = { GlyphIcon("search", Dim, Modifier.size(18.dp)) },
                 singleLine = true,
                 shape = PillShape,
-                colors = OutlinedTextFieldDefaults.colors(
+                colors = TextFieldDefaults.colors(
                     focusedTextColor = White, unfocusedTextColor = White, cursorColor = White,
-                    focusedBorderColor = Dim, unfocusedBorderColor = Hairline,
+                    focusedContainerColor = SurfaceHigh, unfocusedContainerColor = SurfaceHigh,
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
                 ),
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            // wp:b12-editor: SORT segmented (RECENT/NAME/FRAMES/SIZE) + LOCAL-ONLY footer (mockup: saves-library)
-            Kicker(stringResource(R.string.b12_sort_helper))
+            // wp:b12-editor: SORT segmented (RECENT/NAME/FRAMES/SIZE), preview-only ordering
             Segmented(listOf(stringResource(R.string.b12_sort_recent), stringResource(R.string.b12_sort_name),
                 stringResource(R.string.b12_sort_frames), stringResource(R.string.b12_sort_size)), sortIx) { sortIx = it }
             // /wp:b12-editor
@@ -201,19 +203,6 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
                 // wp:b10-presets: the PRESETS section (12 slots + live designs card) when not searching
                 if (q.isEmpty()) item(key = "presets_section") { PresetsSection(ctx, snackbar) }
                 // /wp:b10-presets
-                if (q.isEmpty()) {
-                    item { SectionHeader(stringResource(R.string.gallery_section_widgets)) }
-                    item {
-                        NtCard { Text(stringResource(R.string.gallery_widgets_note), style = MaterialTheme.typography.bodySmall, color = Dim) }
-                    }
-                }
-                // wp:b12-editor: LOCAL-ONLY footer - the Museum cloud saves are NOT ported (spec)
-                item(key = "b12_local_only_footer") {
-                    Text(stringResource(R.string.b12_local_only),
-                        style = MaterialTheme.typography.labelSmall, color = Dim,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
-                }
-                // /wp:b12-editor
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -302,7 +291,6 @@ private fun PresetsSection(ctx: android.content.Context, snackbar: SnackbarHostS
 
     Column(Modifier.fillMaxWidth()) {
         SectionHeader(stringResource(R.string.presets_header))
-        Text(stringResource(R.string.presets_helper), style = MaterialTheme.typography.bodySmall, color = Dim)
 
         NtCard(Modifier.padding(top = 8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
