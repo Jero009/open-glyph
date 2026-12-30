@@ -171,6 +171,10 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
             // /wp:b12-editor
 
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // Jernej: the presets LIVE DESIGNS card duplicated the list rows - the live
+                // designs are a small category at the end of the list now, keeping the one-tap
+                // set-as-always-on; the search query filters them like every other row.
+                val liveDesigns = Designs.all.filter { it.kind == DesignKind.LIVE && matches(nameOf(it, ctx), q) }
                 if (q.isEmpty() && customs.isEmpty()) item(key = "gallery_empty") { GalleryEmptyState(onOpenEditor) }
                 if (designs.isNotEmpty() || customsShown.isNotEmpty()) {
                     items(designs, key = { "d" + it.id }) { d -> DesignRow(d, ctx) { onOpenDesign(d.id) } }
@@ -178,13 +182,10 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
                         DesignRow(d, ctx, onExport = { exportCustom(ctx, d) },
                             onExportMuseum = { exportMuseum(ctx, d) }) { onOpenDesign(d.id) }
                     }
-                } else {
+                } else if (liveDesigns.isEmpty()) {
+                    // "no matches" only when the live category found nothing either
                     item { SectionHeader(stringResource(R.string.gallery_no_matches)) }
                 }
-                // Jernej: the presets LIVE DESIGNS card duplicated the list rows - the live
-                // designs are a small category at the end of the list now, keeping the one-tap
-                // set-as-always-on; the search query filters them like every other row.
-                val liveDesigns = Designs.all.filter { it.kind == DesignKind.LIVE && matches(nameOf(it, ctx), q) }
                 if (liveDesigns.isNotEmpty()) {
                     item(key = "live_kicker") {
                         Column(Modifier.fillMaxWidth()) {
