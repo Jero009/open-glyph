@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,7 +57,9 @@ fun GestureControls(ctx: Context) {
     // bump to re-read the six bindings after a pick
     var refresh by remember { mutableStateOf(0) }
 
-    Box(Modifier.fillMaxSize().background(Black).verticalScroll(rememberScrollState())) {
+    // NO own verticalScroll here: the hosting ToolDetailScreen Column already scrolls and a
+    // nested scroll container crashes with infinite-height constraints (2.11.1 fix).
+    Box(Modifier.fillMaxSize().background(Black)) {
         Column(Modifier.fillMaxSize().padding(vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
 

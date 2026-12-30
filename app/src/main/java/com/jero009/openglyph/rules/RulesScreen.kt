@@ -101,7 +101,9 @@ fun RulesControls(ctx: Context) {
         actions = listOf(RuleAction.KeepAlertsQuiet)) }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        // NO own verticalScroll: the hosting ToolDetailScreen Column already scrolls and a
+        // nested scroll container crashes with infinite-height constraints (2.11.1 fix).
+        Column(Modifier.fillMaxSize()) {
             // Master switch: the real tool_rules keep-alive key.
             SwitchRow(stringResource(R.string.rules_master),
                 stringResource(R.string.rules_master_sub),
