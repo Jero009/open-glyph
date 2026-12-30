@@ -160,7 +160,7 @@ Controls:
 - Undo / redo (64-deep snapshots), clear frame, invert frame.
 - Frame strip: select, add, delete frames; frame time chip cycles 100/200/500/1000 ms (default 200 ms).
 - GIF import (system picker; frames land with the GIF's per-frame durations clamped 20..2000 ms; frame-count cap applies).
-- Import panel: video import (frames, threshold slider 1..100 %, default 50, dither on/off segmented, default threshold tone), emoji import (paste an emoji, rendered and thresholded, with a warning), raw import paste (Museum JSON | pixel array | frame list).
+- Import panel: video import (frames, threshold slider 1..100 %, default 50, dither on/off segmented, default threshold tone), raw import paste (Museum JSON | pixel array | frame list).
 - Import frames slider 1..24 (default 12).
 - Onion skin panel: switch (default off), frames 1|2|3 (default 2), opacity 10/20/30 % (default 20 %).
 - Selection panel: flood-pick by connected shape (CS) or tone (ST); SELECT | MOVE | COPY segmented with D-pad shifts; dropping dots outside warns before applying.

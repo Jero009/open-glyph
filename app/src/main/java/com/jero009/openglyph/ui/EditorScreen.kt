@@ -77,7 +77,6 @@ import com.jero009.openglyph.matrix.floodTone
 import com.jero009.openglyph.matrix.moved
 import com.jero009.openglyph.matrix.onionComposite
 import com.jero009.openglyph.matrix.playbackOf
-import com.jero009.openglyph.import.EmojiImport
 import com.jero009.openglyph.import.RawImport
 import com.jero009.openglyph.tools.ExportStl
 import com.jero009.openglyph.tools.ExportStl.StlGeometry
@@ -173,8 +172,6 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
     var importFrames by remember { mutableIntStateOf(12) }
     var importThreshold by remember { mutableIntStateOf(50) }
     var importDither by remember { mutableStateOf(false) }
-    var emojiOpen by remember { mutableStateOf(false) }
-    var emojiText by remember { mutableStateOf("") }
     var rawOpen by remember { mutableStateOf(false) }
     var rawFormat by remember { mutableIntStateOf(0) }   // 0 Museum JSON, 1 pixel array, 2 frame list
     var rawText by remember { mutableStateOf("") }
@@ -388,8 +385,6 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
             SectionHeader(stringResource(R.string.b12_import_header))
             NavRow(stringResource(R.string.b12_import_video), sub = stringResource(R.string.b12_import_video_hint),
                 onClick = { videoPicker.launch(arrayOf("video/*")) })
-            NavRow(stringResource(R.string.b12_import_emoji), sub = stringResource(R.string.b12_import_emoji_hint),
-                onClick = { emojiOpen = true })
             NavRow(stringResource(R.string.b12_import_raw), sub = stringResource(R.string.b12_import_raw_hint),
                 onClick = { rawOpen = true })
             SliderRow(stringResource(R.string.b12_import_frames), importFrames.toFloat(), 1f..24f,
@@ -588,31 +583,6 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
             }) { Text(stringResource(R.string.b12_import_apply).uppercase(), color = White) }
         },
         dismissButton = { TextButton(onClick = { rawOpen = false }) { Text(stringResource(R.string.settings_cancel).uppercase(), color = Dim) } },
-        containerColor = Surface,
-    )
-
-    // wp:b12-editor wiring: EMOJI IMPORT paste dialog (rendered to bitmap, thresholded)
-    if (emojiOpen) AlertDialog(
-        onDismissRequest = { emojiOpen = false },
-        title = { Text(stringResource(R.string.b12_import_emoji), color = White) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.b12_emoji_warning), style = MaterialTheme.typography.bodySmall, color = SignalRed)
-                OutlinedTextField(value = emojiText, onValueChange = { emojiText = it }, singleLine = true,
-                    placeholder = { Text(stringResource(R.string.b12_emoji_paste), color = Dim) },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = White, unfocusedTextColor = White, cursorColor = White,
-                        focusedBorderColor = Dim, unfocusedBorderColor = Hairline))
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val frames = EmojiImport.decodeFrame(emojiText, importThreshold, importDither)
-                if (frames.isEmpty()) scope.launch { snackbar.showSnackbar(ctx.getString(R.string.b12_import_failed)) }
-                else { emojiOpen = false; push(EditorDoc(frames, 0)); durMs = 200; durList = null }
-            }) { Text(stringResource(R.string.b12_import_apply).uppercase(), color = White) }
-        },
-        dismissButton = { TextButton(onClick = { emojiOpen = false }) { Text(stringResource(R.string.settings_cancel).uppercase(), color = Dim) } },
         containerColor = Surface,
     )
 

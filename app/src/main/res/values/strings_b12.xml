@@ -38,8 +38,6 @@
     <string name="b12_import_header">Import</string>
     <string name="b12_import_video">Video import</string>
     <string name="b12_import_video_hint">Sample a video into matrix frames, on-device</string>
-    <string name="b12_import_emoji">Emoji import</string>
-    <string name="b12_import_emoji_hint">Paste an emoji, threshold it to the grid</string>
     <string name="b12_import_raw">Raw import</string>
     <string name="b12_import_raw_hint">Paste Museum JSON v1 / pixel array / frame list - A6 codecs parse it locally</string>
     <string name="b12_import_frames">Frame count</string>
@@ -54,8 +52,6 @@
     <string name="b12_raw_frames">Frames</string>
     <string name="b12_raw_paste">Paste the payload here…</string>
     <string name="b12_raw_failed">Could not parse the pasted data</string>
-    <string name="b12_emoji_paste">Paste an emoji…</string>
-    <string name="b12_emoji_warning">Very simple emojis can collapse to noise at 13x13. Check the preview.</string>
     <string name="b12_stl_title">Export STL</string>
     <string name="b12_stl_mode_hint">Raised pushes dots out of the base, cutout carves them in. All sizes in mm.</string>
     <string name="b12_stl_raised">Raised</string>
