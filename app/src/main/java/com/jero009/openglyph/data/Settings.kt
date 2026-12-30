@@ -768,7 +768,9 @@ object Settings {
         p(ctx).edit().putString("wp:b1_events", store).apply()
     // /wp:b1-automation
     // wp:a1-shake
-    /** Shake sensitivity: "firm" | "medium" | "gentle" (hit thresholds 30/25/20 m/s^2). */
+    /** One sensitivity for all three consumers: the WP-A1 pipeline maps it to per-sample delta
+     *  thresholds (15/10/7, ShakeDetector), the game player to absolute magnitudes (30/25/20,
+     *  Games.gameShakeThreshold). */
     fun shakeSensitivityRaw(ctx: Context): String = p(ctx).getString("shake_sensitivity", "medium") ?: "medium"
     fun setShakeSensitivityRaw(ctx: Context, raw: String) = p(ctx).edit().putString("shake_sensitivity", raw).apply()
 

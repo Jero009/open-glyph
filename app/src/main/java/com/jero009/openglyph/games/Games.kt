@@ -1,6 +1,7 @@
 package com.jero009.openglyph.games
 
 import com.jero009.openglyph.R
+import com.jero009.openglyph.gestures.Sensitivity
 import com.jero009.openglyph.matrix.Frame
 
 /** Static description of a game for the gallery; the gameplay lives in the matching class in this package. */
@@ -40,6 +41,13 @@ object Games {
         "reaction" -> Reaction()
         else -> Coin()
     }
+}
+
+/** Absolute-magnitude (m/s^2) shake threshold for the game player, derived from the ONE
+ *  stored sensitivity (`shake_sensitivity`). The gesture pipeline uses per-sample DELTA
+ *  thresholds (15/10/7, ShakeDetector) - never pass those here (gravity ~9.8). */
+fun gameShakeThreshold(s: Sensitivity): Float = when (s) {
+    Sensitivity.FIRM -> 30f; Sensitivity.MEDIUM -> 25f; Sensitivity.GENTLE -> 20f
 }
 
 /** Shake = accelerometer magnitude above [threshold] m/s^2, at most one per [debounceMs]. */

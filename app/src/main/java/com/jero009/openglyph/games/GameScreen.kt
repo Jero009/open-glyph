@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.jero009.openglyph.R
 import com.jero009.openglyph.data.CustomGlyph
 import com.jero009.openglyph.data.Settings
+import com.jero009.openglyph.gestures.Sensitivity
 import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.MatrixController
@@ -162,6 +163,8 @@ fun GameScreen(id: String, onExit: () -> Unit) {
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
             ?: return@DisposableEffect onDispose { }
+        // audit Task 3: the game shake threshold derives from the ONE stored sensitivity
+        val shakeThreshold = gameShakeThreshold(Sensitivity.of(Settings.shakeSensitivityRaw(context)))
         var lastShake = 0L
         val listener = object : SensorEventListener {
             override fun onSensorChanged(e: SensorEvent) {
@@ -169,7 +172,7 @@ fun GameScreen(id: String, onExit: () -> Unit) {
                 tiltX.floatValue = (sx / 10f).coerceIn(-1f, 1f)
                 tiltY.floatValue = (sy / 10f).coerceIn(-1f, 1f)
                 val now = SystemClock.elapsedRealtime()
-                if (isShake(sqrt(sx * sx + sy * sy + sz * sz), lastShake, now)) {
+                if (isShake(sqrt(sx * sx + sy * sy + sz * sz), lastShake, now, shakeThreshold)) {
                     lastShake = now
                     game.onShake()
                 }

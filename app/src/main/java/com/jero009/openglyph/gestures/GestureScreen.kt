@@ -50,6 +50,7 @@ import com.jero009.openglyph.ui.SwitchRow
 // wp:b5ui-gestures
 @Composable
 fun GestureControls(ctx: Context) {
+    GestureStore.migrateSensitivity(ctx)   // audit Task 3: legacy wp:b5_sensitivity -> shake_sensitivity
     var master by remember { mutableStateOf(Settings.gesturesEnabled(ctx)) }
     var sensitivity by remember { mutableStateOf(GestureStore.sensitivityRaw(ctx)) }
     var vibrate by remember { mutableStateOf(GestureStore.vibrate(ctx)) }

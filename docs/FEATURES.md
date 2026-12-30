@@ -37,7 +37,7 @@ Charging pack playback and shake-to-show battery glyph.
 - Wattage readout (switch, default on, `battery_wattage`): live watts/mA hold while charging.
 - Plug-in flash (switch, default on, `battery_plug_flash`): on plug-in the charging pack plays (or the plain percent flashes); off means the pack answers the shake only. One owner renders the cable-in moment (pure `plugInOwner`): when the Triggers tool is on, the Triggers › charging row owns it (mode + icon + invert) and this flash stays silent; this flash fires only when Triggers is off.
 - Charging packs link row: opens the CHARGING PACKS page.
-- Shake to show: while the Battery tool is enabled, a shake (face-down only, gravity z below -6 and |gx|,|gy| below 4) flashes the active pack's glyph for the current battery percent bucket. Sensitivity (firm/medium/gentle = 30/25/20 m/s^2 thresholds, `shake_sensitivity`, default medium) and vibrate (switch, default off, `shake_vibrate`) live on the CHARGING PACKS page. Animated glyphs play one cycle (at least 4 s, capped at 15 s); static glyphs flash 4 s; an empty bucket falls back to the nearest drawn bucket at or below; a completely empty pack shows the plain percent number. Shakes within 2 s of a volume-key press are rejected (Museum pocket rule); 1500 ms refractory between shakes.
+- Shake to show: while the Battery tool is enabled, a shake (face-down only, gravity z below -6 and |gx|,|gy| below 4) flashes the active pack's glyph for the current battery percent bucket. Sensitivity (firm/medium/gentle = per-sample delta thresholds 15/10/7 m/s^2, `shake_sensitivity`, default medium) and vibrate (switch, default off, `shake_vibrate`) live on the CHARGING PACKS page. Animated glyphs play one cycle (at least 4 s, capped at 15 s); static glyphs flash 4 s; an empty bucket falls back to the nearest drawn bucket at or below; a completely empty pack shows the plain percent number. Shakes within 2 s of a volume-key press are rejected (Museum pocket rule); 1500 ms refractory between shakes.
 
 ## Calls (tool_calls)
 
@@ -100,7 +100,7 @@ Notification alerts on the matrix.
 Knock/tilt gestures drive actions while the matrix shows a design (toy active) and the screen is off or the phone face down.
 
 - Master switch `tool_gestures`.
-- Sensitivity (segmented firm | medium | gentle, `wp:b5_sensitivity`, default medium).
+- Sensitivity (segmented firm | medium | gentle, `shake_sensitivity`, default medium; the ONE stored sensitivity, shared with the charging-pack picker and the games player: the gesture pipeline maps it to per-sample delta thresholds 15/10/7, the games player to absolute magnitudes 30/25/20; a legacy `wp:b5_sensitivity` value migrates into it on the first gestures-page visit).
 - Vibrate on fire (switch, default off, `wp:b5_vibrate`).
 - Arm with screen on (switch, default off, `wp:b5_screen_on`, Museum parity relaxation).
 - Debug CSV (switch, default off, `wp:b5_debug_csv`): writes a gesture debug CSV to cacheDir.
@@ -275,7 +275,7 @@ All keys are in the `open_glyph` prefs unless the "Where" column says `glyph_wid
 | battery_wattage | bool | true | Tool detail > Battery |
 | battery_plug_flash | bool | true | Tool detail > Battery |
 | pin_charging_meter | bool | false | Settings > Shizuku card |
-| shake_sensitivity | string firm/medium/gentle | "medium" | Charging packs > Shake settings |
+| shake_sensitivity | string firm/medium/gentle | "medium" | Charging packs > Shake settings (ONE key: charging shake, gestures page, games player; legacy `wp:b5_sensitivity` migrates in) |
 | shake_vibrate | bool | false | Charging packs > Shake settings |
 | coin_idle / coin_heads / coin_tails | string ("custom:<id>") | "" | Coin game customization |
 | brick_level | hex frame string | "" | Brick game customization |
@@ -311,7 +311,7 @@ All keys are in the `open_glyph` prefs unless the "Where" column says `glyph_wid
 | alert_saver_loops | int (1..30) | 3 | Alerts tool |
 | alert_saver_frame | int (0..48) | 0 | Alerts tool |
 | alert_rule_list | string ("|"-separated rule lines) | "" | Alerts tool rule editor |
-| wp:b5_sensitivity | string firm/medium/gentle | "medium" | Gestures tool screen |
+| wp:b5_sensitivity | string firm/medium/gentle | (legacy) | REMOVED: one-time migration into `shake_sensitivity` at the first gestures-page visit |
 | wp:b5_vibrate | bool | false | Gestures tool screen |
 | wp:b5_screen_on | bool | false | Gestures tool screen |
 | wp:b5_debug_csv | bool | false | Gestures tool screen |

@@ -9,11 +9,28 @@ import android.content.Context
 object GestureStore {
     private fun p(ctx: Context) = ctx.getSharedPreferences("open_glyph", Context.MODE_PRIVATE)
 
-    /** Sensitivity: "firm" | "medium" | "gentle" (Sensitivity.of falls back to MEDIUM). */
+    /** Sensitivity: "firm" | "medium" | "gentle" (Sensitivity.of falls back to MEDIUM).
+     *  Audit Task 3: this is the ONE stored sensitivity (`shake_sensitivity`, shared with
+     *  the charging pack picker and the games player via Games.gameShakeThreshold); the old
+     *  gestures-only `wp:b5_sensitivity` key migrates forward (migrateSensitivity). */
     fun sensitivityRaw(ctx: Context): String =
-        p(ctx).getString("wp:b5_sensitivity", "medium") ?: "medium"
+        p(ctx).getString("shake_sensitivity", "medium") ?: "medium"
     fun setSensitivityRaw(ctx: Context, raw: String) =
-        p(ctx).edit().putString("wp:b5_sensitivity", raw).apply()
+        p(ctx).edit().putString("shake_sensitivity", raw).apply()
+
+    /** One-time migration (audit Task 3): the gestures page used to store `wp:b5_sensitivity`;
+     *  `shake_sensitivity` is canonical. Runs at GestureControls composition start (the only
+     *  gestures-page writer path). b5 present + shake absent -> copy forward; both present ->
+     *  the shared key wins; b5 is removed whenever it existed. */
+    fun migrateSensitivity(ctx: Context) {
+        val prefs = p(ctx)
+        val b5 = prefs.getString("wp:b5_sensitivity", null) ?: return
+        val target = migratedSensitivity(b5, prefs.getString("shake_sensitivity", null))
+        val e = prefs.edit()
+        if (target != null) e.putString("shake_sensitivity", target)
+        e.remove("wp:b5_sensitivity")
+        e.apply()
+    }
 
     /** Optional short vibration when a gesture fires. */
     fun vibrate(ctx: Context): Boolean = p(ctx).getBoolean("wp:b5_vibrate", false)
@@ -36,4 +53,13 @@ object GestureStore {
         if (action == null) e.remove("wp:b5_bind_${event.key}") else e.putString("wp:b5_bind_${event.key}", action)
         e.apply()
     }
+}
+
+/** Pure migration decision (JVM tested): null = keep the current `shake_sensitivity`;
+ *  otherwise the value to copy forward. b5 present + shake absent -> copy; both present ->
+ *  the shared key wins. Deterministic in both directions, no silent drop. */
+fun migratedSensitivity(b5: String?, shake: String?): String? = when {
+    b5 == null -> null
+    shake == null -> b5
+    else -> null
 }
