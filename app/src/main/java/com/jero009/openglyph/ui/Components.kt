@@ -1,27 +1,34 @@
 package com.jero009.openglyph.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,16 +36,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Uppercase kicker label: 12 sp, 2 sp tracking, dim ink — the signature Nothing move. */
+/** Uppercase kicker label: Geist Mono 12 sp, 0.16 em tracking, dim ink - kickers and numerals only. */
 @Composable
 fun Kicker(text: String, modifier: Modifier = Modifier, color: Color = Dim) =
-    Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, color = color, modifier = modifier)
+    Text(text.uppercase(), style = MaterialTheme.typography.labelLarge.copy(fontFamily = GeistMono),
+        color = color, modifier = modifier)
 
+/** Page title: Geist sentence case, medium weight (v2.13: never uppercase, never mono). */
 @Composable
 fun PageTitle(text: String, modifier: Modifier = Modifier) =
-    Text(text.uppercase(), style = MaterialTheme.typography.headlineMedium, modifier = modifier)
+    Text(text, style = MaterialTheme.typography.headlineMedium, modifier = modifier)
 
-/** Grouped card: surface #1A1A1A on black, 16 dp radius, borderless. */
+/** Grouped card: surface #1A1A1A on black, 8 dp radius, borderless. */
 @Composable
 fun NtCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
     Column(modifier.fillMaxWidth().background(Surface, CardShape).padding(16.dp),
@@ -52,12 +61,12 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
         Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 
-/** Ghost button: transparent + 1 px hairline, dim ink, pill. */
+/** Ghost button: flat SurfaceHigh pill, dim ink (v2.13: no borders anywhere). */
 @Composable
 fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
-    OutlinedButton(onClick, modifier.heightIn(min = 46.dp), enabled = enabled, shape = PillShape,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = White, disabledContentColor = Dim),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)) {
+    Button(onClick, modifier.heightIn(min = 46.dp), enabled = enabled, shape = PillShape,
+        colors = ButtonDefaults.buttonColors(containerColor = SurfaceHigh, contentColor = White,
+            disabledContainerColor = SurfaceHigh, disabledContentColor = Dim)) {
         Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, color = Dim, textAlign = TextAlign.Center)
     }
 
@@ -88,12 +97,13 @@ fun RowScope.MainLabel(label: String, sub: String? = null) = Column(Modifier.wei
     if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = Dim)
 }
 
-/** Switch in the Nothing inversion: white track, black knob when on. */
+/** Switch in the Nothing inversion: white track, black knob when on; borderless when off. */
 @Composable
 fun NtSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) =
     Switch(checked, onCheckedChange, colors = SwitchDefaults.colors(
         checkedTrackColor = White, checkedThumbColor = Black, checkedBorderColor = White,
-        uncheckedTrackColor = SurfaceHigh, uncheckedThumbColor = Dim, uncheckedBorderColor = Hairline))
+        uncheckedTrackColor = SurfaceHigh, uncheckedThumbColor = Dim,
+        uncheckedBorderColor = androidx.compose.ui.graphics.Color.Transparent))
 
 /** Row with a switch; row click toggles too. */
 @Composable
@@ -112,22 +122,30 @@ fun NavRow(label: String, value: String? = null, sub: String? = null, onClick: (
         Text(">", style = MaterialTheme.typography.labelLarge, color = Dim)
     }
 
-/** Nothing segmented control: container = surface, selected pill inverts (white fill, black ink). */
+/** Nothing segmented control: one dark track holds all slots; the selected slot is a solid
+ *  white thumb pill that SLIDES to the new slot on selection (280 ms, FastOutSlowIn); the
+ *  labels only recolor (v2.13 redesign, mockup: sliding segment). */
 @Composable
-fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) =
-    Row(modifier.fillMaxWidth().background(Black, RoundedCornerShape(50)).padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        options.forEachIndexed { i, o ->
-            val on = i == selected
-            Text(o.uppercase(), style = MaterialTheme.typography.labelSmall,
-                color = if (on) Black else Dim,
-                modifier = Modifier.weight(1f)
-                    .background(if (on) White else SurfaceHigh, RoundedCornerShape(50))
-                    .clickable { onSelect(i) }
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                textAlign = TextAlign.Center)
+fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+    BoxWithConstraints(modifier.fillMaxWidth().background(Surface, RoundedCornerShape(50)).padding(4.dp)) {
+        val gap = 4.dp
+        val slot = (maxWidth - gap * (options.size - 1)) / options.size
+        val thumbX by animateDpAsState((slot + gap) * selected,
+            tween(280, easing = FastOutSlowInEasing), label = "segment-thumb")
+        Box(Modifier.offset(x = thumbX).width(slot).height(36.dp).background(White, RoundedCornerShape(50)))
+        Row(Modifier.height(36.dp), verticalAlignment = Alignment.CenterVertically) {
+            options.forEachIndexed { i, o ->
+                Box(Modifier.width(slot), contentAlignment = Alignment.Center) {
+                    Text(o.uppercase(), style = MaterialTheme.typography.labelSmall,
+                        color = if (i == selected) Black else Dim,
+                        modifier = Modifier.clickable { onSelect(i) }
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        textAlign = TextAlign.Center, maxLines = 1)
+                }
+            }
         }
     }
+}
 
 /** Value chip: Geist Mono digits in a SurfaceHigh pill (slider values, frame durations). */
 @Composable

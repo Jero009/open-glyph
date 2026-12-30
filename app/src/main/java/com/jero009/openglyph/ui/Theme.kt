@@ -26,12 +26,14 @@ val SurfaceHigh = Color(0xFF242424)
 val Dim = Color(0x80FFFFFF)       // ink 50%
 val Hairline = Color(0x14FFFFFF)  // ink 8%
 val Tile = Color(0x0EFFFFFF)      // ink 5.5%
+val MatrixWindow = Color(0xFF0B0B0B)  // glyph preview pane, a step darker than the canvas
 
 val Geist = FontFamily(Font(R.font.geist_variable))
 val GeistMono = FontFamily(Font(R.font.geist_mono_variable))
 val Doto = FontFamily(Font(R.font.doto_variable))
 
-val CardShape = RoundedCornerShape(16.dp)
+/** Content cards, rows and grid tiles: exactly 8 dp (v2.13 redesign). */
+val CardShape = RoundedCornerShape(8.dp)
 
 /** Home cards (v2.1-alpha2): the bigger, softer Glyph-Toy-style corners. */
 val BigCardShape = RoundedCornerShape(24.dp)
@@ -43,7 +45,7 @@ const val MotionMs = 140
 private val Type = Typography(
     displayLarge = TextStyle(fontFamily = Doto, fontWeight = FontWeight(500), fontSize = 44.sp),
     displayMedium = TextStyle(fontFamily = Doto, fontWeight = FontWeight(500), fontSize = 32.sp),
-    headlineMedium = TextStyle(fontFamily = Geist, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, letterSpacing = 1.5.sp),
+    headlineMedium = TextStyle(fontFamily = Geist, fontWeight = FontWeight.Medium, fontSize = 28.sp),
     titleLarge = TextStyle(fontFamily = Geist, fontWeight = FontWeight.SemiBold, fontSize = 20.sp),
     titleMedium = TextStyle(fontFamily = Geist, fontWeight = FontWeight.Medium, fontSize = 16.sp),
     bodyLarge = TextStyle(fontFamily = Geist, fontSize = 16.sp, lineHeight = 22.sp),
