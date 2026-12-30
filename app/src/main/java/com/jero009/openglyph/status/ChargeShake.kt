@@ -202,11 +202,6 @@ object ChargeShake {
      *  v2.7: shakes on battery read the UNPLUGGED pack, plug-in and shakes while charging the
      *  active (charging) pack. */
     private fun onShake(ctx: Context, nowMs: Long) {
-        // wp:b15-achievements: a genuine shake fired (pose gate passed) - count it even when
-        // the tool/level gates below skip the flash, the counter tracks shakes FIRED
-        com.jero009.openglyph.achievements.AchievementStore.record(ctx,
-            com.jero009.openglyph.achievements.Counter.SHAKES)
-        // /wp:b15-achievements
         if (!Settings.toolEnabled(ctx, StatusTools.BATTERY)) return
         if (AppMode.flashBusy()) return   // same ownership rule as the plug-in percent flash
         val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager

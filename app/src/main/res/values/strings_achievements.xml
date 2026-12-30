@@ -10,9 +10,7 @@
     <string name="ach_progress_helper">Everything counts locally. Nothing is purchased, nothing is gated that shipped free.</string>
     <string name="ach_counter_show_min">Matrix show minutes</string>
     <string name="ach_counter_alert_fires">Alert fires</string>
-    <string name="ach_counter_shakes">Shakes fired</string>
     <string name="ach_counter_designs">Designs created</string>
-    <string name="ach_counter_presets">Presets switched</string>
     <string name="ach_bonus_kicker">Bonus designs</string>
     <string name="ach_bonus_helper">Three bundled seasonal designs unlock as counters cross their thresholds. They ship inside the app — nothing to buy or download.</string>
     <string name="ach_tag_unlocked">Unlocked</string>

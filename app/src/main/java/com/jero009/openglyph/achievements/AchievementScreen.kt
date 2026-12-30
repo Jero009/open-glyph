@@ -124,9 +124,7 @@ private fun AchievementRow(c: Counter, value: Long) {
 private fun counterLabel(c: Counter): Int = when (c) {
     Counter.SHOW_MINUTES -> R.string.ach_counter_show_min
     Counter.ALERT_FIRES -> R.string.ach_counter_alert_fires
-    Counter.SHAKES -> R.string.ach_counter_shakes
     Counter.DESIGNS_CREATED -> R.string.ach_counter_designs
-    Counter.PRESETS_SWITCHED -> R.string.ach_counter_presets
 }
 
 /** One bonus design row: 5x5 dot thumbnail (the design's first frame, or all-dim when locked). */

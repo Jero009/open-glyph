@@ -9,7 +9,9 @@ import org.junit.Test
  * WP-B15 local achievements (JVM-pure): exact threshold crossings, clamped progress
  * fractions, the tolerant counter reader on corrupt input, and counter round-trips.
  * No android.* here: everything under test lives in the pure [Achievements] +
- * [AchievementStore] map-level ops.
+ * [AchievementStore] map-level ops. Audit Task 8 (D1): the SHAKES and PRESETS_SWITCHED
+ * counters are deleted (they unlocked nothing); stored `wp:b15_shakes` / `wp:b15_presets_switched`
+ * keys become invisible orphans the backup codec tolerates.
  */
 class AchievementsTest {
 
@@ -19,9 +21,7 @@ class AchievementsTest {
     fun thresholds_matchSpec() {
         assertEquals(300L, Counter.SHOW_MINUTES.threshold)
         assertEquals(100L, Counter.ALERT_FIRES.threshold)
-        assertEquals(50L, Counter.SHAKES.threshold)
         assertEquals(10L, Counter.DESIGNS_CREATED.threshold)
-        assertEquals(25L, Counter.PRESETS_SWITCHED.threshold)
     }
 
     @Test
@@ -49,22 +49,22 @@ class AchievementsTest {
         val garbage = mapOf(
             AchievementStore.key(Counter.SHOW_MINUTES) to "not-a-number",
             AchievementStore.key(Counter.ALERT_FIRES) to null,
-            AchievementStore.key(Counter.SHAKES) to listOf(1, 2),
+            AchievementStore.key(Counter.DESIGNS_CREATED) to listOf(1, 2),
         )
         assertEquals(0L, AchievementStore.readCounter(garbage, Counter.SHOW_MINUTES))
         assertEquals(0L, AchievementStore.readCounter(garbage, Counter.ALERT_FIRES))
-        assertEquals(0L, AchievementStore.readCounter(garbage, Counter.SHAKES))
+        assertEquals(0L, AchievementStore.readCounter(garbage, Counter.DESIGNS_CREATED))
         assertEquals(0L, AchievementStore.readCounter(emptyMap(), Counter.DESIGNS_CREATED))
     }
 
     @Test
     fun reader_negativeClampsToZero_numericReads() {
         assertEquals(0L, AchievementStore.readCounter(
-            mapOf(AchievementStore.key(Counter.SHAKES) to -5), Counter.SHAKES))
+            mapOf(AchievementStore.key(Counter.SHOW_MINUTES) to -5), Counter.SHOW_MINUTES))
         assertEquals(7L, AchievementStore.readCounter(
-            mapOf(AchievementStore.key(Counter.SHAKES) to 7), Counter.SHAKES))
+            mapOf(AchievementStore.key(Counter.SHOW_MINUTES) to 7), Counter.SHOW_MINUTES))
         assertEquals(7L, AchievementStore.readCounter(
-            mapOf(AchievementStore.key(Counter.SHAKES) to 7L), Counter.SHAKES))
+            mapOf(AchievementStore.key(Counter.SHOW_MINUTES) to 7L), Counter.SHOW_MINUTES))
     }
 
     // ---- pure bump ops round-trip ----
@@ -81,20 +81,20 @@ class AchievementsTest {
         counters = AchievementStore.bumpOp(counters, Counter.ALERT_FIRES, 1)
         assertEquals(mapOf(
             Counter.SHOW_MINUTES to 300L, Counter.ALERT_FIRES to 1L,
-            Counter.SHAKES to 0L, Counter.DESIGNS_CREATED to 0L, Counter.PRESETS_SWITCHED to 0L,
+            Counter.DESIGNS_CREATED to 0L,
         ), counters)
     }
 
     @Test
     fun bumpOp_ignoresNonPositiveAndSaturates() {
         val counters = AchievementStore.readCounters(emptyMap())
-        assertEquals(0L, AchievementStore.bumpOp(counters, Counter.SHAKES, 0)[Counter.SHAKES])
-        assertEquals(0L, AchievementStore.bumpOp(counters, Counter.SHAKES, -3)[Counter.SHAKES])
+        assertEquals(0L, AchievementStore.bumpOp(counters, Counter.DESIGNS_CREATED, 0)[Counter.DESIGNS_CREATED])
+        assertEquals(0L, AchievementStore.bumpOp(counters, Counter.DESIGNS_CREATED, -3)[Counter.DESIGNS_CREATED])
         assertEquals(Long.MAX_VALUE, AchievementStore.bumpOp(
-            mapOf(Counter.SHAKES to Long.MAX_VALUE), Counter.SHAKES, 10)[Counter.SHAKES])
+            mapOf(Counter.DESIGNS_CREATED to Long.MAX_VALUE), Counter.DESIGNS_CREATED, 10)[Counter.DESIGNS_CREATED])
     }
 
-    // ---- bonus design unlock mapping (shakes + presets unlock nothing yet) ----
+    // ---- bonus design unlock mapping ----
 
     @Test
     fun bonusDesigns_unlockFromTheirCountersAtExactCounts() {

@@ -11,9 +11,7 @@ package com.jero009.openglyph.achievements
 enum class Counter(val threshold: Long) {
     SHOW_MINUTES(300),        // visualizer run minutes
     ALERT_FIRES(100),         // B4 alert jobs posted
-    SHAKES(50),               // ChargeShake fires (tracked; unlocks nothing yet)
     DESIGNS_CREATED(10),      // editor saves
-    PRESETS_SWITCHED(25),     // Presets.applyAlwaysOn (tracked; unlocks nothing yet)
 }
 
 object Achievements {
@@ -24,7 +22,7 @@ object Achievements {
     fun progressFraction(value: Long, threshold: Long): Double =
         if (threshold <= 0) 1.0 else (value.toDouble() / threshold).coerceIn(0.0, 1.0)
 
-    // ---- the three bundled bonus designs, one per counter (shakes/presets unlock nothing yet) ----
+    // ---- the three bundled bonus designs, one per counter ----
     const val FROSTFALL_ID = "frostfall"   // <- 300 show minutes
     const val EMBERLINE_ID = "emberline"   // <- 100 alert fires
     const val BLOOMWAVE_ID = "bloomwave"   // <- 10 designs created

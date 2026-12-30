@@ -161,10 +161,6 @@ object Presets {
      *  picks it up - no second service anywhere. */
     fun applyAlwaysOn(ctx: Context, slot: PresetSlot): String {
         Settings.setAodDesignId(ctx, slot.designId)
-        // wp:b15-achievements: count one preset switch (always-on write)
-        com.jero009.openglyph.achievements.AchievementStore.record(ctx,
-            com.jero009.openglyph.achievements.Counter.PRESETS_SWITCHED)
-        // /wp:b15-achievements
         runCatching {
             ctx.startService(Intent(ctx, AodGalleryToyService::class.java).setAction(AodGalleryToyService.ACTION_REFRESH))
         }

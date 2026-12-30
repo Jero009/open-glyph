@@ -21,7 +21,7 @@ object AchievementStore {
     fun readCounter(all: Map<String, Any?>, c: Counter): Long =
         (all[key(c)] as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L
 
-    /** Pure (JVM tested): all five counters from a prefs snapshot (corrupt entries read as 0). */
+    /** Pure (JVM tested): all three counters from a prefs snapshot (corrupt entries read as 0). */
     fun readCounters(all: Map<String, Any?>): Map<Counter, Long> =
         Counter.entries.associateWith { readCounter(all, it) }
 
