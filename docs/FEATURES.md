@@ -244,7 +244,7 @@ All keys are in the `open_glyph` prefs unless the "Where" column says `glyph_wid
 | night_design | string | "" | Settings > Night schedule |
 | night_start | int (0..1439) | 1320 | Settings > Night schedule (dial, 5-min steps) |
 | night_end | int (0..1439) | 360 | Settings > Night schedule (dial, 5-min steps) |
-| aod_battery_floor | int (0..100) | 0 | Beat screen (AOD floor row) |
+| aod_battery_floor | int (0..100) | 0 | Settings (AOD battery floor card, moved from the design detail page) |
 | tool_<id> (12 ids) | bool | false | Each tool detail ENABLED switch; automation card (tool_automation) |
 | trigger_mode_<id> | string FLASH/HOLD | FLASH | Tool detail > Triggers per row |
 | trigger_mode_charging | string FLASH/HOLD/UNTIL_UNPLUG | FLASH | Tool detail > Triggers > charging |

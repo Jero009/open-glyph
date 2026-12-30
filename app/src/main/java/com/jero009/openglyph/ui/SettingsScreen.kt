@@ -92,6 +92,22 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
         NavRow(stringResource(R.string.settings_aod_glyph),
             value = if (aod.nameRes != 0) stringResource(aod.nameRes) else aod.id.removePrefix("custom:"),
             onClick = { onOpenDesign(Settings.aodDesignId(ctx)) })
+        // wp:a8-floor: the battery floor card moved here from DesignDetailScreen (audit Task 12:
+        // a global control belongs on the global page). Same Segmented OFF/10/20/30 and the same
+        // `aod_battery_floor` key the AodGalleryToyService reads. The selection lives in
+        // mutableIntStateOf and updates inside the callback - reading the saved Settings value
+        // into a plain val compiles but the pills never move.
+        NtCard {
+            Kicker(stringResource(R.string.design_floor_title), color = White)
+            Text(stringResource(R.string.design_floor_sub), style = MaterialTheme.typography.bodySmall, color = Dim)
+            val floorChoices = listOf(0, 10, 20, 30)
+            val floorOptions = listOf(stringResource(R.string.design_floor_off), "10", "20", "30")
+            var floor by remember { mutableIntStateOf(Settings.aodBatteryFloor(ctx)) }
+            Segmented(floorOptions, floorChoices.indexOf(floor)) { i ->
+                floor = floorChoices[i]
+                Settings.setAodBatteryFloor(ctx, floor)
+            }
+        }
         NavRow(stringResource(R.string.settings_volume), onClick = { onOpenTool("volume") })
         NavRow(stringResource(R.string.settings_pomodoro), onClick = { onOpenTool("pomodoro") })
         // wp:b15-achievements: the achievements entry row (local counters + bonus designs)
