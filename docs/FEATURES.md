@@ -1,18 +1,18 @@
 # Open Glyph Feature Specification
 
-Open Glyph v2.11.1 (main, e84e105) is a Glyph Matrix tool and toy app for the Nothing Phone (4a) Pro, package `com.jero009.openglyph`. It renders 13x13 frames on the rear Glyph Matrix through Nothing's Glyph SDK, either as a system AOD toy (when no tools run) or from one foreground service (app mode) when any tool is enabled.
+Open Glyph v2.12.0 (main, unreleased - stamp the HEAD sha at release) is a Glyph Matrix tool and toy app for the Nothing Phone (4a) Pro, package `com.jero009.openglyph`. It renders 13x13 frames on the rear Glyph Matrix through Nothing's Glyph SDK, either as a system AOD toy (when no tools run) or from one foreground service (app mode) when any tool is enabled.
 
 All user settings live in the `open_glyph` SharedPreferences file unless noted otherwise. Widget instances keep their options in a separate `glyph_widget` prefs file.
 
 # Navigation structure
 
-- Home: header with settings pill, a phone hero rendering the current AOD design, and three panels: AOD, Tools (subtitle shows enabled tools out of 12), Toys (7 games).
+- Home: header with settings pill, a phone hero rendering the current AOD design, and three panels: AOD, Tools (subtitle shows enabled tools out of 10), Toys (7 games).
 - AOD page (GalleryScreen): draw new, import glyph, volume step packs link, design gallery with search and sort, presets section, widgets note, local-only footer.
-- Tools page (ToolsScreen): 2-column grid of the 12 tool tiles plus VOLUME PACKS and CHARGING PACKS banners. A tile opens the tool detail page where the enable switch lives.
+- Tools page (ToolsScreen): 2-column grid of the 10 tool tiles plus VOLUME PACKS and CHARGING PACKS banners. A tile opens the tool detail page where the enable switch lives.
 - Toys page: 7 game tiles.
-- Settings page: AOD glyph, volume tool link, pomodoro tool link, achievements, night schedule, automation, restart reliability card, custom glyphs, Shizuku card, backup, diagnostics, about.
+- Settings page: AOD glyph, AOD battery floor, volume tool link, pomodoro tool link, achievements, night schedule, automation, restart reliability card, custom glyphs, Shizuku card, backup, diagnostics, about.
 
-# Tools (the 12 registry entries)
+# Tools (the 10 registry entries)
 
 Order of `Tools.all` = `StatusTools` then `MediaTools`. Each tool detail page has an ENABLED switch stored under `tool_<id>` (default off). Enabling any tool keeps the shared TriggerService foreground service alive (`anyToolEnabled`). Tools with permissions request them on first enable: triggers needs READ_PHONE_STATE (the in-call trigger row).
 
@@ -34,8 +34,10 @@ Trigger semantics: first sample after a restart seeds (an already-on trigger hol
 
 Charging pack playback and shake-to-show battery glyph.
 
+Three battery thresholds exist by design: (1) Triggers › battery-low, a 1.5 s flash when crossing a 5 % bucket at or below 15 % while charging (BatteryTool); (2) the Beat rule `wp:b9_low_battery`, a user-configured Beat rule trigger; (3) `aod_battery_floor`, the global AOD render floor (Settings). They are independent.
+
 - Wattage readout (switch, default on, `battery_wattage`): live watts/mA hold while charging.
-- Plug-in flash (switch, default on, `battery_plug_flash`): on plug-in the charging pack plays (or the plain percent flashes); off means the pack answers the shake only. One owner renders the cable-in moment (pure `plugInOwner`): when the Triggers tool is on, the Triggers › charging row owns it (mode + icon + invert) and this flash stays silent; this flash fires only when Triggers is off.
+- Plug-in flash (switch, default on, `battery_plug_flash`): on plug-in the charging pack plays (or the plain percent flashes); off means the pack answers the shake only. One owner renders the cable-in moment (pure `plugInOwner`): when the Triggers tool is on, the Triggers › charging row owns it (mode + icon + invert) and this flash stays silent; this flash fires only when Triggers is off. That precedence is printed on the switch itself: "Fires when the Triggers tool is off; the Triggers › charging row owns the plug-in moment otherwise."
 - Charging packs link row: opens the CHARGING PACKS page.
 - Shake to show: while the Battery tool is enabled, a shake (face-down only, gravity z below -6 and |gx|,|gy| below 4) flashes the active pack's glyph for the current battery percent bucket. Sensitivity (firm/medium/gentle = per-sample delta thresholds 15/10/7 m/s^2, `shake_sensitivity`, default medium) and vibrate (switch, default off, `shake_vibrate`) live on the CHARGING PACKS page. Animated glyphs play one cycle (at least 4 s, capped at 15 s); static glyphs flash 4 s; an empty bucket falls back to the nearest drawn bucket at or below; a completely empty pack shows the plain percent number. Shakes within 2 s of a volume-key press are rejected (Museum pocket rule); 1500 ms refractory between shakes.
 
@@ -179,7 +181,7 @@ Controls:
 
 # Charging packs page (Tools > CHARGING PACKS)
 
-- PLUGGED IN | ON BATTERY segmented: the ON BATTERY view aims at a separate unplugged pack ("" = same as plugged, key `charge_unplugged_pack`); plug-in flashes and shakes while charging always read the charging pack.
+- PLUGGED IN | ON BATTERY segmented: the ON BATTERY view aims at a separate unplugged pack ("" = same as plugged, key `charge_unplugged_pack`); plug-in flashes and shakes while charging always read the charging pack. The unplugged pack renders ONLY on a shake while on battery; plug-in and shakes-while-charging read the charging pack; a pack is never always-on.
 - Pack chips (registry `charge_packs`, active `charge_active_pack`, default "Default"; + creates, x deletes).
 - Granularity segmented: 10 % steps (11 rows) or every 1 % (101 rows), key `charge_fine`, default off.
 - One row per percent bucket: tap opens the editor (template from the nearest assigned bucket), PICK assigns an existing gallery glyph, reset clears. Keys `chargeicon_<pack>_<bucket>` holding "custom:<glyphId>" references. Charge-pack glyphs are hidden from the gallery and other pickers and managed here (the picker's long-press is the only other delete path).
@@ -202,9 +204,9 @@ Pack chips (create/switch/delete with confirm) plus the step icon rows 0..160 st
 
 # Settings page
 
-- AOD glyph (row opens the current design's detail; the design picker itself is the AOD page). Key `aod_design`, default "classic".
+- AOD glyph (row opens the current design's detail; the design picker itself is the AOD page). Key `aod_design`, default "classic". Directly below it: the AOD battery floor card (segmented OFF | 10 | 20 | 30, key `aod_battery_floor`, default 0; below the floor percentage the AOD toy renders nothing) - moved here from the design detail page in v2.12.0 because a global control belongs on the global page.
 - Volume row: shortcut to the volume tool. Pomodoro row: shortcut to the pomodoro tool.
-- Achievements row: local counters with progress and three bonus designs. Counters (keys `wp:b15_<counter>` as longs): SHOW_MINUTES (visualizer minutes, unlocks frostfall at 300), ALERT_FIRES (unlocks emberline at 100), SHAKES (50, tracked, unlocks nothing yet), DESIGNS_CREATED (editor saves, unlocks bloomwave at 10), PRESETS_SWITCHED (25, tracked, unlocks nothing yet). Exact crossing unlocks; locked bonus designs are excluded from the gallery and preset pickers.
+- Achievements row: local counters with progress and the THREE bonus designs (frostfall, emberline, bloomwave - they remain). Counters (keys `wp:b15_<counter>` as longs): SHOW_MINUTES (visualizer minutes, unlocks frostfall at 300), ALERT_FIRES (unlocks emberline at 100), DESIGNS_CREATED (editor saves, unlocks bloomwave at 10). The old SHAKES and PRESETS_SWITCHED counters are removed (audit D1: they tracked toward nothing); their stored values become invisible orphans the backup tolerates. Exact crossing unlocks; locked bonus designs are excluded from the gallery and preset pickers.
 - Night schedule card: switch (`night_schedule`, default off), night design picker (all built-ins plus customs; key `night_design`, default ""), start and end times via a clock dial at 5-minute granularity (keys `night_start` default 22:00, `night_end` default 06:00, both clamped 0..1439). Inside the window the AOD toy renders the night design; start > end wraps over midnight, start == end never matches. Inert until the toggle is on and a night design is picked.
 - Automation card: master switch stored as `tool_automation` (default off); tell other apps switch (`wp:b1_tell_apps`, default off; enables outbound ACTION_TRIGGER broadcasts); API key display (`wp:b1_key`, generated once; tap to copy, button or long-press to regenerate); wrong-key attempts counter over a rolling 7-day window (`wp:b1_wrong_keys`); named events list (`wp:b1_events`, lines `name|glyphRef|W|O`, W = while-it-lasts hold, O = one-shot) with an add form (name, glyph dropdown, WHILE | ONCE).
 - Restart reliability card: battery-optimization exemption request (re-read on every resume) and a shortcut to the system app page for Nothing's autostart switch.
@@ -221,7 +223,7 @@ Optional (switch `pin_charging_meter`, default off; explicit user choice). When 
 # Background plumbing users experience indirectly
 
 - Boot auto-start: a BootReceiver (BOOT_COMPLETED, LOCKED_BOOT_COMPLETED, QUICKBOOT_POWERON) restarts the TriggerService when any tool is enabled; first-sample seeding means already-on states hold their icons without flashing after a reboot.
-- One foreground service: TriggerService owns the Glyph session in app mode while any of the 12 tools is enabled; the render loop composes flash > holds > AOD design. With all tools off the service stops and the AOD toy takes the matrix.
+- One foreground service: TriggerService owns the Glyph session in app mode while any of the 10 tools is enabled; the render loop composes flash > holds > AOD design. With all tools off the service stops and the AOD toy takes the matrix.
 - AOD toy: AodGalleryToyService renders the selected design (re-read per tick, so cadence changes apply live; animated customs at their own per-frame durations, built-ins at 1 fps), honours the night schedule and the battery floor, and yields to the status service.
 - Step-aside priority in the visualizer: step-aside > lyrics > beat. A call (or an alert, per scope) suppresses the visualizer hold for the window; lyrics take over only where step-aside passes; beat themes only where both yielded.
 - Volume display: every bucket change queues and displays in order at 120 ms dwell (no tearing), 1 s dedupe on extended-scale duplicates; the indicator honours the show-for window and the optional 2 s hold.
@@ -245,7 +247,7 @@ All keys are in the `open_glyph` prefs unless the "Where" column says `glyph_wid
 | night_start | int (0..1439) | 1320 | Settings > Night schedule (dial, 5-min steps) |
 | night_end | int (0..1439) | 360 | Settings > Night schedule (dial, 5-min steps) |
 | aod_battery_floor | int (0..100) | 0 | Settings (AOD battery floor card, moved from the design detail page) |
-| tool_<id> (12 ids) | bool | false | Each tool detail ENABLED switch; automation card (tool_automation) |
+| tool_<id> (10 ids: triggers, battery, volume, visualizer, downloads, pomodoro, alerts, gestures, rules, text) | bool | false | Each tool detail ENABLED switch; automation card (tool_automation) |
 | trigger_mode_<id> | string FLASH/HOLD | FLASH | Tool detail > Triggers per row |
 | trigger_mode_charging | string FLASH/HOLD/UNTIL_UNPLUG | FLASH | Tool detail > Triggers > charging |
 | charging_ring | bool | false | Tool detail > Triggers > charging |

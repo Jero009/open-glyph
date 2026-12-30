@@ -1,3 +1,30 @@
+# Open Glyph v2.12.0 (unreleased; owner stamps versionCode 105 at release) - release notes
+
+## Removed (with migration notes)
+
+- **Calls tool** removed. The Triggers `incall` row is the one in-call surface (strictly more capable: mode + icon + invert). Migration: none; the row works as before, and the old `tool_calls` switch simply reads false.
+- **Voice tool** removed. It duplicated the OS mic-in-use privacy indicator. Migration: none.
+- **AOD gallery widget** removed (home-screen instances of the old widget vanish on update). Design switching keeps three surfaces: presets slots, the Matrix shelf widget, and the art-widget tap. Migration: re-add the Matrix shelf widget if you used the gallery widget for switching.
+- **Emoji import** removed (it produced mush at 13x13). Media import stays in the editor: Video, PNG, Raw paste. Migration: none.
+- **SHAKES and PRESETS_SWITCHED achievement counters** removed (they unlocked nothing). The three bonus designs (FROSTFALL, EMBERLINE, BLOOMWAVE) remain. Migration: none; stored values become invisible orphans the backup tolerates.
+
+## Behaviour changes
+
+- **Gesture bindings default to unset** on fresh installs (was media:next on all six events; a pocket pickup could skip tracks). Museum parity (media:next everywhere) is now an explicit choice: bind media:next per event in the gestures picker; a "Not bound" entry unbinds. Existing installs that never touched a binding move to unset.
+- **Plug-in moment has one owner** (pure `plugInOwner`): when the Triggers tool is on, the Triggers charging row owns the cable-in moment and the Battery plug-in flash (pack/percent) stays silent; the pack flash fires only when Triggers is off. The precedence is printed on the battery plug-flash switch.
+- **One shake sensitivity** (`shake_sensitivity`) for all three consumers: charging-pack shake and the gestures page map it to per-sample delta thresholds (15/10/7), the games player to absolute magnitudes (30/25/20). The old gestures-only `wp:b5_sensitivity` value migrates into `shake_sensitivity` on the first gestures-page visit (the shared key wins if both were set).
+- **Editor preview FPS derives from the frame durations** (average, clamped 1..30; empty doc = 12) and re-derives when durations change; the slider is a scrub-speed control only and is labelled "Preview only. The saved glyph always plays at each frame's own duration."
+- **Import consolidation**: media (video, PNG, raw paste) lives only in the editor import panel (PNG is new there: single frame, fixed 50 % threshold); `.glyph`/JSON design files import on the AOD gallery page; the Settings custom-glyphs card is manage-only (draw-new, EDIT, DELETE).
+- **AOD battery floor moved to Settings** (was buried on the design detail page). Same key (`aod_battery_floor`), same OFF/10/20/30 values.
+- **Alerts quiet precedence**: one decision ORs the user switch (`alert_keep_quiet`) with the Rules engine's transient quiet action (`wp:b3_alerts_quiet`); the two keys are never merged.
+- **Alerts legacy rules**: the dead legacy writer was removed; the legacy `alert_rules` read path remains (no automatic conversion; see the spec's Task 13a note).
+- **Widget instances** without an options JSON migrate their legacy `<id>_design`/`_invert`/`_dark` keys into the options JSON on the first update (identical render), then the legacy keys are removed.
+- **EULA text removed from About** (the OFL font attribution stays).
+
+Volume queue cap: unchanged (13); the owner's on-device stream-max check decides whether the cap sentence changes in a follow-up.
+
+---
+
 # Open Glyph v1.0.0 (versionCode 2) — release notes (draft)
 
 First full release for the Nothing Phone (4a) Pro (Glyph Matrix 13x13, round window).
