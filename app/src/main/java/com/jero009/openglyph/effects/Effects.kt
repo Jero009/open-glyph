@@ -63,6 +63,12 @@ fun mirror(frame: Frame): Frame {
     return Frame(frame.size) { i -> frame[i - i % n + minOf(i % n, n - 1 - i % n)] }
 }
 
+/** Flip top-to-bottom: symmetric about the horizontal axis (editor ACTIONS tab). */
+fun flipV(frame: Frame): Frame {
+    val n = sideOf(frame)
+    return Frame(frame.size) { i -> frame[(n - 1 - i / n) * n + i % n] }
+}
+
 /** Keep lit dots that have at least one unlit in-circle 4-neighbour; everything else off.
  *  Edge extraction: a solid shape's interior has no such neighbour and disappears, so the
  *  outline of a fully lit disc is legitimately all dark. */

@@ -18,7 +18,6 @@
     <string name="shake_sens_medium">Medium</string>
     <string name="shake_sens_gentle">Gentle</string>
     <string name="shake_vibrate">Vibrate on shake</string>
-    <string name="shake_settings_hint">A shake fires only after the phone has been still for half a second, ignores pocket and cable wobble, and stays quiet for 2 seconds after a volume-key press.</string>
     <!-- /wp:a1-shake -->
     <!-- wp:a3-triggers -->
     <string name="trigger_unlock">Unlock</string>

@@ -155,13 +155,10 @@ fun PackManagerScreen(onOpenEditor: (String) -> Unit, onBack: () -> Unit) {
         NtCard {
             Kicker(stringResource(R.string.pack_kicker))
             PackChipsRow(ctx) { refresh++ }
-            Text(stringResource(R.string.pack_note), style = MaterialTheme.typography.bodySmall, color = Dim)
         }
 
         SectionHeader(stringResource(R.string.tool_step_icons))
         NtCard {
-            Text(stringResource(R.string.tool_step_icons_hint),
-                style = MaterialTheme.typography.bodySmall, color = Dim)
             (0..160 step 10).forEach { bucket ->
                 StepIconRow(ctx, bucket, refresh, onOpenEditor,
                     onReset = { Settings.clearStepIcon(ctx, bucket); refresh++ })

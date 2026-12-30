@@ -22,9 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,16 +56,19 @@ import com.jero009.openglyph.matrix.WHITE
 import com.jero009.openglyph.matrix.hexOf
 import com.jero009.openglyph.matrix.inCircle
 import com.jero009.openglyph.ui.Black
+import com.jero009.openglyph.ui.CardShape
 import com.jero009.openglyph.ui.Dim
 import com.jero009.openglyph.ui.EditorGrid
 import com.jero009.openglyph.ui.GhostButton
+import com.jero009.openglyph.ui.GeistMono
+import com.jero009.openglyph.ui.Kicker
 import com.jero009.openglyph.ui.MainLabel
 import com.jero009.openglyph.ui.MatrixView
 import com.jero009.openglyph.ui.NtRow
 import com.jero009.openglyph.ui.OpenGlyphTheme
+import com.jero009.openglyph.ui.PrimaryButton
 import com.jero009.openglyph.ui.Surface
 import com.jero009.openglyph.ui.White as UiWhite
-import com.jero009.openglyph.ui.WindowGrey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.sqrt
@@ -96,31 +97,35 @@ fun GameScreen(id: String, onExit: () -> Unit) {
             Modifier.fillMaxSize().background(Black).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("GAME", color = WindowGrey, fontSize = 12.sp, letterSpacing = 2.sp)
-            Text(stringResource(info.nameRes), color = UiWhite, fontSize = 28.sp)
+            Kicker("GAME")
+            Text(stringResource(info.nameRes), style = MaterialTheme.typography.headlineMedium, color = UiWhite)
 
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                MatrixView(frame.value, 13, Modifier.size(260.dp).pointerInput(game) {
+                MatrixView(frame.value, 13, Modifier.size(280.dp).pointerInput(game) {
                     detectTapGestures { hit -> game.onTap(hit.x / size.width) }
                 })
             }
 
-            Text(status, color = UiWhite, fontSize = 20.sp)
-            Spacer(Modifier.height(4.dp))
-            Text(stringResource(info.controlsRes), color = WindowGrey, fontSize = 12.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(12.dp))
-            if (id == "coin" || id == "brick") {
-                GhostButton(
-                    stringResource(if (id == "coin") R.string.game_customize else R.string.game_brick_level),
-                    { customizeOpen = true }, Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+            // v2.13 (mockup 10): the score readout in one container, the actions in another.
+            Box(Modifier.fillMaxWidth().background(Surface, CardShape).padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center) {
+                Text(status, color = UiWhite, fontSize = 22.sp, fontFamily = GeistMono)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { paused = !paused }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(if (paused) R.string.game_resume else R.string.game_pause))
-                }
-                Button(onClick = onExit, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.game_exit))
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(info.controlsRes), color = Dim, fontSize = 12.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.fillMaxWidth().background(Surface, CardShape).padding(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (id == "coin" || id == "brick") {
+                        GhostButton(
+                            stringResource(if (id == "coin") R.string.game_customize else R.string.game_brick_level),
+                            { customizeOpen = true }, Modifier.fillMaxWidth())
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GhostButton(stringResource(if (paused) R.string.game_resume else R.string.game_pause),
+                            { paused = !paused }, Modifier.weight(1f))
+                        PrimaryButton(stringResource(R.string.game_exit), onExit, Modifier.weight(1f))
+                    }
                 }
             }
         }

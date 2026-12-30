@@ -69,7 +69,6 @@
     <!-- v2 matrix editor -->
     <string name="gallery_draw">Draw</string>
     <string name="editor_kicker">Editor</string>
-    <string name="editor_hint">Brush paints the brightness, eraser clears. Tap or drag on the grid — outside the round window stays dark.</string>
     <string name="editor_clear">Clear</string>
     <string name="editor_undo">Undo</string>
     <string name="editor_redo">Redo</string>
@@ -79,11 +78,6 @@
     <string name="editor_save_design">Design</string>
     <string name="editor_save_icon">Icon</string>
     <string name="editor_save_step">Saves as volume step %1$d</string>
-    <string name="editor_frames">Frames</string>
-    <string name="editor_frames_hint">Tap a frame to edit it, X deletes it, + duplicates the current frame.</string>
-    <string name="editor_play">Play</string>
-    <string name="editor_stop">Stop</string>
-    <string name="editor_frame_time">Frame time</string>
 
     <!-- v2.3.2 GIF import -->
     <string name="editor_import_gif">Import GIF</string>
@@ -106,7 +100,6 @@
         <item quantity="other">Imported %1$d glyphs</item>
     </plurals>
     <string name="settings_backup">Backup</string>
-    <string name="settings_backup_hint">Everything in one file: custom glyphs, volume packs with step icons, settings. Export all shares a .glyphbackup; importing one merges glyphs and packs and replaces the backed-up settings.</string>
     <string name="settings_backup_export">Export all</string>
     <string name="settings_backup_import">Import all</string>
     <string name="backup_import_title">Import backup?</string>
@@ -128,7 +121,6 @@
     <string name="pack_name_hint">Pack name</string>
     <string name="pack_delete">Delete pack</string>
     <string name="pack_delete_confirm">Delete "%1$s"? Its drawn step glyphs are removed. The active pack cannot be deleted.</string>
-    <string name="pack_note">Each pack holds its own step glyphs. Switching packs changes what the STEPS volume style draws.</string>
 
     <!-- v2.1 home -->
     <!-- v2.2 home: three big panels, one page each -->
@@ -147,11 +139,20 @@
     <string name="settings_title">Settings</string>
     <string name="settings_brightness">Brush brightness</string>
     <string name="editor_normalize_full">Normalize to full brightness</string>
+    <string name="editor_tab_actions">Actions</string>
+    <string name="editor_tab_media">Media</string>
+    <string name="editor_animation">Animation</string>
+    <string name="editor_action_fill">Fill</string>
+    <string name="editor_action_mirror">Mirror</string>
+    <string name="editor_action_flip">Flip</string>
+    <string name="editor_action_rotate">Rotate</string>
+    <string name="cd_brightness_pick">Pick brightness from the grid</string>
+    <string name="cd_play_preview">Play preview</string>
+    <string name="cd_stop_preview">Stop preview</string>
     <string name="settings_aod_glyph">Always-on glyph</string>
     <string name="settings_volume">Volume indicator</string>
     <string name="settings_pomodoro">Pomodoro</string>
     <string name="settings_night_schedule">Night schedule</string>
-    <string name="settings_night_hint">After the start time the always-on toy shows a separate night design; the rest of the day it shows the always-on glyph.</string>
     <string name="settings_night_design">Night design</string>
     <string name="settings_night_design_none">Pick a design</string>
     <string name="settings_night_design_current">Current</string>
@@ -159,7 +160,6 @@
     <string name="settings_night_until">Night until</string>
     <string name="charge_packs_title">Charging packs</string>
     <string name="home_charge_packs_sub">%1$d glyphs drawn</string>
-    <string name="charge_pack_hint">While the phone charges, shaking it shows the glyph for the current battery percent for at least 4 s (animated glyphs play their full loop, shorter ones repeat). Empty rows show the plain percent number. Requires the Battery tool.</string>
     <string name="charge_row_default">Number</string>
     <string name="charge_row_pick">Pick</string>
     <string name="charge_mode_coarse">10% steps</string>
@@ -169,9 +169,7 @@
     <string name="charge_unplugged_same">Same as plugged</string>
     <string name="charge_unplugged_hint">Shakes on battery can play a different pack than plug-in and shakes while charging. Pick an unplugged pack above to give it its own percent rows.</string>
     <string name="tool_battery_wattage">Wattage at plug-in</string>
-    <string name="tool_battery_wattage_sub">Watts and milliamps on the matrix for a few seconds when the cable goes in, then the AOD design resumes. Off = the design never pauses.</string>
     <string name="tool_battery_plugflash">Animation at plug-in</string>
-    <string name="tool_battery_plugflash_sub">Play your pack glyph when the cable goes in. Off = the pack answers the shake only. Fires when the Triggers tool is off; the Triggers › charging row owns the plug-in moment otherwise.</string>
     <string name="shizuku_kicker">SHIZUKU</string>
     <string name="shizuku_not_running">Not running - start Shevery or Shizuku first</string>
     <string name="shizuku_needs_permission">Running - permission needed</string>
@@ -211,7 +209,6 @@
     <!-- v2.4.9 quality-of-life -->
     <string name="ui_running">Running</string>
     <string name="settings_restart_title">Keep the background service alive</string>
-    <string name="settings_restart_hint">Nothing OS stops background apps it considers idle and can block the service from restarting itself: that is why the volume and music glyphs only came back after opening Open Glyph. Remove the battery restriction below, then allow Open Glyph in the app startup manager (autostart) on the app page.</string>
     <string name="settings_restart_battery">Remove battery restriction</string>
     <string name="settings_restart_battery_unrestricted">Battery: unrestricted</string>
     <string name="settings_restart_battery_optimized">Battery: optimized (Android may stop the service)</string>

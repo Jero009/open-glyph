@@ -69,28 +69,28 @@ fun ChargePackScreen(onOpenChargeEditor: (bucket: Int, packId: String?) -> Unit,
         val unpluggedId = Settings.chargeUnpluggedPackId(ctx)
         val activeId = if (unplugged) unpluggedId else Settings.chargeActivePackId(ctx)
 
+        // v2.13 (mockup 09): the pack chips in one container, the two segment pairs as standalone
+        // sliding tracks, the bucket rows in one container.
         NtCard {
             Kicker(stringResource(R.string.pack_kicker))
-            Segmented(listOf(stringResource(R.string.charge_mode_plugged), stringResource(R.string.charge_mode_unplugged)),
-                if (unplugged) 1 else 0) { i ->
-                unplugged = i == 1
-                refresh++
-            }
             ChargePackChipsRow(ctx, activeId, sameAsChargingChip = unplugged,
                 onSelect = { id ->
                     if (unplugged) Settings.setChargeUnpluggedPack(ctx, id)
                     else Settings.setChargeActivePack(ctx, id)
                 },
                 onChanged = { refresh++ })
-            // granularity: 10% steps (11 rows) or EVERY 1% (101 rows) - stored per app, keys per pack
-            Segmented(listOf(stringResource(R.string.charge_mode_coarse), stringResource(R.string.charge_mode_fine)),
-                if (fine) 1 else 0) { i ->
-                fine = i == 1
-                Settings.setChargeFine(ctx, fine)
-                refresh++
-            }
-            Text(stringResource(R.string.charge_pack_hint),
-                style = MaterialTheme.typography.bodySmall, color = Dim)
+        }
+        Segmented(listOf(stringResource(R.string.charge_mode_plugged), stringResource(R.string.charge_mode_unplugged)),
+            if (unplugged) 1 else 0) { i ->
+            unplugged = i == 1
+            refresh++
+        }
+        // granularity: 10% steps (11 rows) or EVERY 1% (101 rows) - stored per app, keys per pack
+        Segmented(listOf(stringResource(R.string.charge_mode_coarse), stringResource(R.string.charge_mode_fine)),
+            if (fine) 1 else 0) { i ->
+            fine = i == 1
+            Settings.setChargeFine(ctx, fine)
+            refresh++
         }
 
         NtCard {
@@ -131,8 +131,6 @@ fun ChargePackScreen(onOpenChargeEditor: (bucket: Int, packId: String?) -> Unit,
                     Settings.setShakeVibrate(ctx, it)
                     vibrate = it
                 })
-            Text(stringResource(R.string.shake_settings_hint),
-                style = MaterialTheme.typography.bodySmall, color = Dim)
         }
         // /wp:a1-shake
         Spacer(Modifier.height(16.dp))

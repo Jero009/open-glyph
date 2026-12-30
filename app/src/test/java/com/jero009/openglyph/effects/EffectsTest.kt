@@ -36,6 +36,20 @@ class EffectsTest {
         assertTrue(rotate90(f, -1).contentEquals(rotate90(f, 3)))
     }
 
+    // ---- flipV ----
+
+    @Test fun `flipV mirrors rows and twice restores`() {
+        val f = dot(4, 2)
+        val f1 = flipV(f)
+        assertEquals(200, at(f1, 4, n - 1 - 2))
+        assertEquals(0, at(f1, 4, 2))
+        assertTrue(flipV(flipV(f)).contentEquals(f))
+        val g = Frame(n * n) { i -> if (inCircle(n, i % n, i / n)) 90 + (i % 60) else 0 }
+        for (y in 0 until n) for (x in 0 until n) {
+            if (inCircle(n, x, y)) assertEquals(at(g, x, y), at(flipV(g), x, n - 1 - y))
+        }
+    }
+
     // ---- invert ----
 
     @Test fun `invert flips inside the circle and keeps the mask dark`() {

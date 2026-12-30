@@ -267,8 +267,8 @@ private fun IconPicker(ctx: Context, tid: String, customs: List<com.jero009.open
 
 // ---- volume ----
 
-/** Charging pack pointer + wattage toggle inside the BATTERY tool: the pack editor lives on the
- *  Tools page; the wattage readout has its own switch (v2.6). */
+/** Charging pack pointer + wattage toggle inside the BATTERY tool: one unified container
+ *  (v2.13, mockup 08); the pack editor lives on the Tools page. */
 @Composable
 private fun BatteryControls(ctx: Context, onOpenChargePacks: () -> Unit) {
     NtCard {
@@ -276,17 +276,11 @@ private fun BatteryControls(ctx: Context, onOpenChargePacks: () -> Unit) {
         SwitchRow(stringResource(R.string.tool_battery_wattage),
             checked = wattage,
             onChecked = { on -> wattage = on; Settings.setWattageEnabled(ctx, on) })
-        Text(stringResource(R.string.tool_battery_wattage_sub),
-            style = MaterialTheme.typography.bodySmall, color = Dim)
         // v2.6.1: the plug-in moment belongs to the pack by default, but it is switchable
         var plugFlash by remember { mutableStateOf(Settings.plugFlashEnabled(ctx)) }
         SwitchRow(stringResource(R.string.tool_battery_plugflash),
             checked = plugFlash,
             onChecked = { on -> plugFlash = on; Settings.setPlugFlashEnabled(ctx, on) })
-        Text(stringResource(R.string.tool_battery_plugflash_sub),
-            style = MaterialTheme.typography.bodySmall, color = Dim)
-    }
-    NtCard {
         NtRow(onClick = onOpenChargePacks) {
             MainLabel(stringResource(R.string.charge_packs_title),
                 stringResource(R.string.charge_pack_link_sub))
