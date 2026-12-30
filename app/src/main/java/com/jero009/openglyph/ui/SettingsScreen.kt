@@ -59,7 +59,6 @@ import com.jero009.openglyph.data.parseBackupJson
 import com.jero009.openglyph.data.sanitizeFileName
 import com.jero009.openglyph.designs.Design
 import com.jero009.openglyph.designs.Designs
-import com.jero009.openglyph.import.PngImport
 import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.Frame
 import com.jero009.openglyph.matrix.MatrixController
@@ -78,8 +77,6 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
                   onOpenEditor: (String) -> Unit, onOpenAchievements: () -> Unit = {}) {
     val ctx = LocalContext.current
     var customs by remember { mutableStateOf(Settings.visibleCustomGlyphs(ctx)) }
-    var pending by remember { mutableStateOf<Frame?>(null) }
-    var name by remember { mutableStateOf("") }
     var backup by remember { mutableStateOf<BackupData?>(null) }
 
     Column(Modifier.fillMaxSize().background(Black).verticalScroll(rememberScrollState()).padding(20.dp),
@@ -142,15 +139,9 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
         }
 
         SectionHeader(stringResource(R.string.settings_custom_glyphs))
+        // audit Task 11 (D4): manage-only card (draw-new, EDIT, DELETE). Media import lives in
+        // the editor import panel; .glyph/JSON design files import on the AOD gallery page.
         NtCard {
-            val import = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-                if (uri != null) {
-                    val f = PngImport.fromUri(ctx, uri)
-                    if (f == null) Toast.makeText(ctx, R.string.ui_import_failed, Toast.LENGTH_SHORT).show()
-                    else { name = ""; pending = f }
-                }
-            }
-            PrimaryButton(stringResource(R.string.settings_import_png), { import.launch("image/*") }, Modifier.fillMaxWidth())
             GhostButton(stringResource(R.string.settings_draw_new), { onOpenEditor("new") }, Modifier.fillMaxWidth())
             if (customs.isEmpty())
                 Text(stringResource(R.string.settings_no_custom), style = MaterialTheme.typography.bodySmall, color = Dim)
@@ -233,33 +224,6 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
         Spacer(Modifier.height(16.dp))
     }
 
-    pending?.let { frame ->
-        AlertDialog(
-            onDismissRequest = { pending = null },
-            title = { Text(stringResource(R.string.settings_name_hint), color = White) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MatrixView(frame, 13, Modifier.height(80.dp).fillMaxWidth())
-                    OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true,
-                        placeholder = { Text(stringResource(R.string.settings_name_hint), color = Dim) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = White, unfocusedTextColor = White, cursorColor = White,
-                            focusedBorderColor = Dim, unfocusedBorderColor = Hairline))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    Settings.addCustomGlyph(ctx, name.trim().ifEmpty { "glyph" }, frame)
-                    customs = Settings.visibleCustomGlyphs(ctx)
-                    pending = null
-                }) { Text(stringResource(R.string.settings_save).uppercase(), color = White) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pending = null }) { Text(stringResource(R.string.settings_cancel).uppercase(), color = Dim) }
-            },
-            containerColor = Surface,
-        )
-    }
     backup?.let { b ->
         AlertDialog(
             onDismissRequest = { backup = null },

@@ -39,6 +39,8 @@
     <string name="b12_import_header">Import</string>
     <string name="b12_import_video">Video import</string>
     <string name="b12_import_video_hint">Sample a video into matrix frames, on-device</string>
+    <string name="editor_import_png">Import PNG</string>
+    <string name="editor_import_png_hint">One frame, centre-cropped and thresholded</string>
     <string name="b12_import_raw">Raw import</string>
     <string name="b12_import_raw_hint">Paste Museum JSON v1 / pixel array / frame list - A6 codecs parse it locally</string>
     <string name="b12_import_frames">Frame count</string>

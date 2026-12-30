@@ -190,7 +190,6 @@
     <string name="charge_pack_link_sub">Pick the glyph each percent shows when you shake while charging</string>
     <string name="charge_picker_none">None</string>
     <string name="settings_custom_glyphs">Custom glyphs</string>
-    <string name="settings_import_png">Import PNG</string>
     <string name="settings_name_hint">Name</string>
     <string name="settings_save">Save</string>
     <string name="settings_cancel">Cancel</string>

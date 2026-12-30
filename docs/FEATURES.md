@@ -160,7 +160,7 @@ Controls:
 - Undo / redo (64-deep snapshots), clear frame, invert frame.
 - Frame strip: select, add, delete frames; frame time chip cycles 100/200/500/1000 ms (default 200 ms).
 - GIF import (system picker; frames land with the GIF's per-frame durations clamped 20..2000 ms; frame-count cap applies).
-- Import panel: video import (frames, threshold slider 1..100 %, default 50, dither on/off segmented, default threshold tone), raw import paste (Museum JSON | pixel array | frame list).
+- Import panel: video import (frames, threshold slider 1..100 %, default 50, dither on/off segmented, default threshold tone), PNG import (SINGLE frame, centre-cropped with a FIXED 50% threshold - the card's sliders do not apply; the frame is appended and selected), raw import paste (Museum JSON | pixel array | frame list).
 - Import frames slider 1..24 (default 12).
 - Onion skin panel: switch (default off), frames 1|2|3 (default 2), opacity 10/20/30 % (default 20 %).
 - Selection panel: flood-pick by connected shape (CS) or tone (ST); SELECT | MOVE | COPY segmented with D-pad shifts; dropping dots outside warns before applying.
@@ -208,7 +208,7 @@ Pack chips (create/switch/delete with confirm) plus the step icon rows 0..160 st
 - Night schedule card: switch (`night_schedule`, default off), night design picker (all built-ins plus customs; key `night_design`, default ""), start and end times via a clock dial at 5-minute granularity (keys `night_start` default 22:00, `night_end` default 06:00, both clamped 0..1439). Inside the window the AOD toy renders the night design; start > end wraps over midnight, start == end never matches. Inert until the toggle is on and a night design is picked.
 - Automation card: master switch stored as `tool_automation` (default off); tell other apps switch (`wp:b1_tell_apps`, default off; enables outbound ACTION_TRIGGER broadcasts); API key display (`wp:b1_key`, generated once; tap to copy, button or long-press to regenerate); wrong-key attempts counter over a rolling 7-day window (`wp:b1_wrong_keys`); named events list (`wp:b1_events`, lines `name|glyphRef|W|O`, W = while-it-lasts hold, O = one-shot) with an add form (name, glyph dropdown, WHILE | ONCE).
 - Restart reliability card: battery-optimization exemption request (re-read on every resume) and a shortcut to the system app page for Nothing's autostart switch.
-- Custom glyphs card: Import PNG (any image, thresholded to a frame, name prompt), Draw new, and a list of all visible custom glyphs with EDIT and DELETE.
+- Custom glyphs card: MANAGE-ONLY (audit D4): Draw new, and a list of all visible custom glyphs with EDIT and DELETE. Media import lives in the editor import panel; `.glyph`/JSON design files import on the AOD gallery page.
 - Shizuku card: connection/permission state, request permission, and the charging-meter pin (see below).
 - Backup card: export shares `open-glyph-backup.glyphbackup` (JSON: version 1, glyphs, volume packs with their step hexes and the active flag, allowlisted scalar settings); import parses, previews counts and merges glyphs (collision rename), merges packs by id (fresh installs adopt drawn glyphs), restores the file's active pack when it survives, and overwrites allowlisted settings.
 - Diagnostics card: version, service running state, battery restriction state, holds count, the last 30 controller log lines in a selectable container, and a copy-log button.

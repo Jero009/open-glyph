@@ -66,6 +66,7 @@ import com.jero009.openglyph.designs.animationDelayMs
 import com.jero009.openglyph.designs.copyName
 import com.jero009.openglyph.designs.designSnapshotFrames
 import com.jero009.openglyph.import.GifImport
+import com.jero009.openglyph.import.PngImport
 import com.jero009.openglyph.matrix.Frame
 // wp:b12-editor
 import com.jero009.openglyph.matrix.PlaybackMode
@@ -282,6 +283,21 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
             }
         }
     }
+
+    // audit Task 11 (D4): PNG import lives in the editor panel (media hub). SINGLE-frame with a
+    // FIXED 50% threshold - PngImport.fromUri takes no threshold/dither, so the card's sliders
+    // do not apply. A decoded frame is appended to the doc and selected.
+    val pngPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && stepBucket == null) scope.launch(Dispatchers.IO) {
+            val f = PngImport.fromUri(ctx, uri)
+            if (f == null) snackbar.showSnackbar(ctx.getString(R.string.b12_import_failed))
+            else {
+                durList = null
+                push(EditorDoc(doc.frames + f, doc.frames.size))
+                snackbar.showSnackbar(ctx.getString(R.string.b12_import_done, 1))
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         if (glyphId == null && stepBucket == null && chargeBucket == null && copyFromDesignId == null &&
             prefill == null && Settings.autosaveEnabled(ctx) && Settings.editorDraft(ctx) != null)
@@ -391,6 +407,8 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
             SectionHeader(stringResource(R.string.b12_import_header))
             NavRow(stringResource(R.string.b12_import_video), sub = stringResource(R.string.b12_import_video_hint),
                 onClick = { videoPicker.launch(arrayOf("video/*")) })
+            NavRow(stringResource(R.string.editor_import_png), sub = stringResource(R.string.editor_import_png_hint),
+                onClick = { pngPicker.launch(arrayOf("image/*")) })
             NavRow(stringResource(R.string.b12_import_raw), sub = stringResource(R.string.b12_import_raw_hint),
                 onClick = { rawOpen = true })
             SliderRow(stringResource(R.string.b12_import_frames), importFrames.toFloat(), 1f..24f,
