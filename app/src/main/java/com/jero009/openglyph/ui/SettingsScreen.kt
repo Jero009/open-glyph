@@ -235,7 +235,7 @@ fun SettingsScreen(onOpenDesign: (String) -> Unit, onOpenTool: (String) -> Unit,
         SectionHeader(stringResource(R.string.settings_about))
         NtCard {
             Text(stringResource(R.string.settings_about_body, version(ctx)), style = MaterialTheme.typography.bodySmall, color = White)
-            Text(stringResource(R.string.settings_about_eula), style = MaterialTheme.typography.bodySmall, color = Dim)
+            Text(stringResource(R.string.settings_about_fonts), style = MaterialTheme.typography.bodySmall, color = Dim)
         }
         Spacer(Modifier.height(16.dp))
     }

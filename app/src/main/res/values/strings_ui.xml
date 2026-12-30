@@ -197,7 +197,7 @@
     <string name="settings_no_custom">No custom glyphs yet. Import a PNG and it becomes a design and a trigger icon.</string>
     <string name="settings_about">About</string>
     <string name="settings_about_body">Open Glyph %1$s for Nothing Phone (4a) Pro. MIT licence, free and open source. Not affiliated with or endorsed by Nothing Technology Ltd. The Glyph Matrix is driven through Nothing\'s public Glyph SDK.</string>
-    <string name="settings_about_eula">Provided "as is", without warranty of any kind. Use at your own risk; non-commercial use. Fonts (Geist, Geist Mono, Doto) are bundled under the SIL Open Font License 1.1 — see THIRD_PARTY_FONTS.md.</string>
+    <string name="settings_about_fonts">Fonts (Geist, Geist Mono, Doto) are bundled under the SIL Open Font License 1.1 — see THIRD_PARTY_FONTS.md.</string>
 
     <!-- Glyph widget -->
     <string name="glyph_widget_label">Glyph</string>
