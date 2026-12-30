@@ -7,24 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CallVoiceFramesTest {
-    @Test fun ringing_hasFourDistinctFrames_insideTheCircle() {
-        val frames = (0..3).map { ringing(it) }
-        frames.forEach { f ->
-            assertEquals(169, f.size)
-            for (p in 0 until 169) if (f[p] > 0) assertTrue(inCircle(13, p % 13, p / 13))
-        }
-        for (i in frames.indices) for (j in i + 1 until frames.size)
-            assertFalse("ringing($i) == ringing($j)", frames[i].contentEquals(frames[j]))
-        frames.forEachIndexed { i, f -> dump("calls_ringing_$i", f) }
-    }
-
-    @Test fun inCallPulse_hasThreeDistinctFrames() {
-        val frames = (0..2).map { pulse(it) }
-        for (i in frames.indices) for (j in i + 1 until frames.size)
-            assertFalse("pulse($i) == pulse($j)", frames[i].contentEquals(frames[j]))
-        frames.forEachIndexed { i, f -> dump("calls_pulse_$i", f) }
-    }
-
     @Test fun voiceMeter_hasFiveBars_andChangesWithTicks() {
         val frames = (0..4).map { meter(it) }
         for (i in frames.indices) for (j in i + 1 until frames.size)

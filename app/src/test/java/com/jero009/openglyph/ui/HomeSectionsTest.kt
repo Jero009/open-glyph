@@ -19,8 +19,9 @@ class HomeSectionsTest {
         // wp:b5ui-gestures: the gestures tool is the 10th entry in the registry
         // wp:b3ui-rules: the rules tool is the 11th entry in the registry
         // wp:b6m2-text: the text tool is the 12th entry in the registry
-        assertEquals(12, HomeSections.toolCount)
-        assertEquals(12, Tools.all.size)
+        // audit Task 5: the Calls tool is removed (the Triggers incall row is the one surface)
+        assertEquals(11, HomeSections.toolCount)
+        assertEquals(11, Tools.all.size)
         assertEquals(HomeSections.toolCount, Tools.all.size)
         assertEquals(7, HomeSections.gameCount)
         assertEquals(7, Games.all.size)

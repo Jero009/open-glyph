@@ -14,7 +14,7 @@ All user settings live in the `open_glyph` SharedPreferences file unless noted o
 
 # Tools (the 12 registry entries)
 
-Order of `Tools.all` = `StatusTools` then `MediaTools`. Each tool detail page has an ENABLED switch stored under `tool_<id>` (default off). Enabling any tool keeps the shared TriggerService foreground service alive (`anyToolEnabled`). Tools with permissions request them on first enable: triggers and calls need READ_PHONE_STATE.
+Order of `Tools.all` = `StatusTools` then `MediaTools`. Each tool detail page has an ENABLED switch stored under `tool_<id>` (default off). Enabling any tool keeps the shared TriggerService foreground service alive (`anyToolEnabled`). Tools with permissions request them on first enable: triggers needs READ_PHONE_STATE (the in-call trigger row).
 
 ## Triggers (tool_triggers)
 
@@ -38,10 +38,6 @@ Charging pack playback and shake-to-show battery glyph.
 - Plug-in flash (switch, default on, `battery_plug_flash`): on plug-in the charging pack plays (or the plain percent flashes); off means the pack answers the shake only. One owner renders the cable-in moment (pure `plugInOwner`): when the Triggers tool is on, the Triggers › charging row owns it (mode + icon + invert) and this flash stays silent; this flash fires only when Triggers is off.
 - Charging packs link row: opens the CHARGING PACKS page.
 - Shake to show: while the Battery tool is enabled, a shake (face-down only, gravity z below -6 and |gx|,|gy| below 4) flashes the active pack's glyph for the current battery percent bucket. Sensitivity (firm/medium/gentle = per-sample delta thresholds 15/10/7 m/s^2, `shake_sensitivity`, default medium) and vibrate (switch, default off, `shake_vibrate`) live on the CHARGING PACKS page. Animated glyphs play one cycle (at least 4 s, capped at 15 s); static glyphs flash 4 s; an empty bucket falls back to the nearest drawn bucket at or below; a completely empty pack shows the plain percent number. Shakes within 2 s of a volume-key press are rejected (Museum pocket rule); 1500 ms refractory between shakes.
-
-## Calls (tool_calls)
-
-Holds an in-call icon while a telephony call or a VoIP call (AudioManager MODE_IN_CALL) is active. No user-facing controls beyond the enable switch.
 
 ## Volume (tool_volume)
 

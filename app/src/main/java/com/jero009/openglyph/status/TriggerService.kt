@@ -138,7 +138,6 @@ class TriggerService : Service() {
         override fun run() {
             Triggers.tick(this@TriggerService)
             BatteryTool.tick(this@TriggerService)
-            CallStatus.tick(this@TriggerService)
             handler.postDelayed(this, 1000)
         }
     }
@@ -179,7 +178,6 @@ class TriggerService : Service() {
         }
         // Also on re-enables while the service is already up: both starts are guarded (no double
         // registration) and re-read the state they mirror, so a still-active state re-registers at once.
-        CallStatus.start(this)
         VolumeIndicator.start(this)
         // Nothing needs the matrix (e.g. START_STICKY restart after all tools were disabled): do not idle forever.
         if (!Settings.anyToolEnabled(this) && !AppMode.holdsActive()) {
@@ -197,7 +195,6 @@ class TriggerService : Service() {
         ServiceHooks.stop(this)
         handler.removeCallbacksAndMessages(null)
         Triggers.stop(this)
-        CallStatus.stop(this)
         VolumeIndicator.stop(this)
         ChargeShake.stop(this)   // kills the wake lock and sensor listener with the service
         AppMode.clear()
