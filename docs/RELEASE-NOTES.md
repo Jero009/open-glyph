@@ -1,3 +1,9 @@
+# Open Glyph v2.12.3 (versionCode 108) - release notes
+
+The achievements system is removed: the Achievements screen, the Settings entry, all counters and the unlock gating are gone. The three seasonal bonus designs (Frostfall, Emberline, Bloomwave) stay in the app and are now regular ungated gallery designs. Migration: none; stored counter values become invisible orphans the backup tolerates. Nothing else changed.
+
+---
+
 # Open Glyph v2.12.2 (versionCode 107) - release notes
 
 Crash fix: tapping "Alert rules" on the Alerts tool page crashed the app (the same nested-scroll bug class already fixed for the rules and gestures screens in 2.11.1, missed in the alerts overlays). The Alert rules list and the rule editor no longer carry their own vertical scroll, so they scroll with the tool page instead of crashing. Nothing else changed.
