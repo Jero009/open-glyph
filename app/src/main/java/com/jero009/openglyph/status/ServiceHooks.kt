@@ -88,10 +88,6 @@ object ServiceHooks {
         // wp:b3-rules
         hooks.add(Hook("b3-rules", { a -> RuleRuntime.start(a.ctx) }, { c -> RuleRuntime.stop(c) }))
         // /wp:b3-rules
-        // wp:b15-achievements
-        hooks.add(Hook("b15-achievements", { a -> com.jero009.openglyph.achievements.AchievementStore.onServiceStart(a.ctx) },
-            { c -> com.jero009.openglyph.achievements.AchievementStore.onServiceStop(c) }))
-        // /wp:b15-achievements
         return hooks
     }
 

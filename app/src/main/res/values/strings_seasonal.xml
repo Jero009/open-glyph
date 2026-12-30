@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Seasonal bundled designs (original dot art). Formerly part of the b15 achievements
+     feature; the achievements system is removed, the designs stay as regular gallery items. -->
+<resources>
+    <string name="design_frostfall">Frostfall</string>
+    <string name="design_frostfall_s">Winter pattern</string>
+    <string name="design_emberline">Emberline</string>
+    <string name="design_emberline_s">Ember pattern</string>
+    <string name="design_bloomwave">Bloomwave</string>
+    <string name="design_bloomwave_s">Bloom pattern</string>
+</resources>

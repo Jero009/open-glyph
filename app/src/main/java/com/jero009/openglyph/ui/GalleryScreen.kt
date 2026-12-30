@@ -117,11 +117,6 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
     // wp:b10-presets: DesignKind.LIVE designs (calendar/battery) render in the list's LIVE
     // category below (Jernej: the presets card duplicated the list rows) - not in presets.
     val designs = Designs.all.filter { it.kind != DesignKind.LIVE &&
-        // wp:b15-achievements: locked bonus designs are excluded until unlocked (exact
-        // threshold crossing); the achievements screen is the reveal surface with dim placeholders
-        it.id !in com.jero009.openglyph.achievements.Achievements
-            .lockedBonusIds(Settings.achievementCounters(ctx)) &&
-        // /wp:b15-achievements
         matches(nameOf(it, ctx), q) }
     // /wp:b10-presets
     // charge-pack glyphs are managed on the TOOLS page and hidden here (2.6.1, like volume steps)
@@ -457,14 +452,7 @@ private fun LiveDesignRow(d: Design?, ctx: android.content.Context, sub: String,
 /** Design assignment: every built-in + custom design, into the tapped slot. */
 @Composable
 private fun AssignDesignDialog(ctx: android.content.Context, slotIndex: Int, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    // wp:b15-achievements: the slot picker hides locked bonus designs too (same rule as the
-    // gallery browse list); they appear here only once their counter crossed the threshold
-    val designs = remember {
-        val locked = com.jero009.openglyph.achievements.Achievements
-            .lockedBonusIds(com.jero009.openglyph.data.Settings.achievementCounters(ctx))
-        (Designs.all + Designs.customDesigns(ctx)).filter { it.id !in locked }
-    }
-    // /wp:b15-achievements
+    val designs = remember { Designs.all + Designs.customDesigns(ctx) }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {},

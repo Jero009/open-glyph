@@ -10,7 +10,7 @@ All user settings live in the `open_glyph` SharedPreferences file unless noted o
 - AOD page (GalleryScreen): draw new, import glyph, volume step packs link, design gallery with search and sort, LIVE DESIGNS category, presets section, widgets note, local-only footer.
 - Tools page (ToolsScreen): 2-column grid of the 10 tool tiles plus VOLUME PACKS and CHARGING PACKS banners. A tile opens the tool detail page where the enable switch lives.
 - Toys page: 7 game tiles.
-- Settings page: AOD glyph, AOD battery floor, volume tool link, pomodoro tool link, achievements, night schedule, automation, restart reliability card, custom glyphs, Shizuku card, backup, diagnostics, about.
+- Settings page: AOD glyph, AOD battery floor, volume tool link, pomodoro tool link, night schedule, automation, restart reliability card, custom glyphs, Shizuku card, backup, diagnostics, about.
 
 # Tools (the 10 registry entries)
 
@@ -169,12 +169,12 @@ Controls:
 - Playback panel (multi-frame only): LOOP | ONCE | PING-PONG | REVERSE (default LOOP) and preview FPS slider 1..30. The preview fps DERIVES from the doc's own frame durations (average, clamped 1..30, empty doc = 12) and re-derives when durations change; the slider is a scrub-speed control only and is labelled "Preview only" - the saved glyph always plays at each frame's own duration.
 - Autosave (switch, default off, key `editor_autosave`): writes the draft document to `editor_autosave_doc`; a restore prompt appears on a fresh editor; turning it off clears the draft.
 - STL export: mode RAISED | CUTOUT, base/pixel height/pixel size mm fields (defaults 3.0 / 2.0 / 2.5), sub-millimetre warning.
-- Save dialog: DESIGN (into the gallery) or ICON for plain edits; bucket saves go straight to their slot. Saving counts toward the designs-created achievement.
+- Save dialog: DESIGN (into the gallery) or ICON for plain edits; bucket saves go straight to their slot.
 
 # AOD page and gallery
 
 - Draw new (opens the editor), Import glyph (.glyph files and Glyph Museum JSON sniffed by format; merge with collision rename), Step packs link, search field, sort segmented RECENT | NAME | FRAMES | SIZE (preview-only; the store order is untouched).
-- Design rows: every built-in design plus saved customs; locked achievement bonus designs are hidden until unlocked. Custom rows carry an EXPORT pill with two entries: Glyph file (.glyph JSON) and Museum JSON.
+- Design rows: every built-in design plus saved customs, including the three seasonal designs (frostfall, emberline, bloomwave) which ship ungated since v2.12.3. Custom rows carry an EXPORT pill with two entries: Glyph file (.glyph JSON) and Museum JSON.
 - Presets section: 12 local slots (4x3 tile grid), each holding a design plus named effects (B7 effect stack: rotate, invert, tone remap (min/max brightness), mirror, outline, breathe) and speed 1..5. Empty tile assigns, filled tile opens set as always-on / re-assign / clear. The active slot is ring-marked with an ALWAYS-ON tag. Store keys `wp:b10_slots` (sparse JSON, always 12 entries) and `wp:b10_active` (index, -1 = none).
 - Live designs: a small LIVE DESIGNS category at the end of the design list (CALENDAR, BATTERY, one row each with a one-tap set-as-always-on and a status line; searching matches them like every row). The clock faces (Classic, Bold, Retro LCD) are ordinary rows in the main list; live designs never take a preset slot. The old separate presets card is gone.
 - Local-only footer: Museum cloud saves are not ported.
@@ -206,7 +206,7 @@ Pack chips (create/switch/delete with confirm) plus the step icon rows 0..160 st
 
 - AOD glyph (row opens the current design's detail; the design picker itself is the AOD page). Key `aod_design`, default "classic". Directly below it: the AOD battery floor card (segmented OFF | 10 | 20 | 30, key `aod_battery_floor`, default 0; below the floor percentage the AOD toy renders nothing) - moved here from the design detail page in v2.12.0 because a global control belongs on the global page.
 - Volume row: shortcut to the volume tool. Pomodoro row: shortcut to the pomodoro tool.
-- Achievements row: local counters with progress and the THREE bonus designs (frostfall, emberline, bloomwave - they remain). Counters (keys `wp:b15_<counter>` as longs): SHOW_MINUTES (visualizer minutes, unlocks frostfall at 300), ALERT_FIRES (unlocks emberline at 100), DESIGNS_CREATED (editor saves, unlocks bloomwave at 10). The old SHAKES and PRESETS_SWITCHED counters are removed (audit D1: they tracked toward nothing); their stored values become invisible orphans the backup tolerates. Exact crossing unlocks; locked bonus designs are excluded from the gallery and preset pickers.
+- Achievements: removed in v2.12.3 (screen, settings entry, counters and unlock gating). The THREE bonus designs (frostfall, emberline, bloomwave) remain as regular ungated gallery designs. Stored counter keys `wp:b15_<counter>` become invisible orphans the backup tolerates; the `wp:b15_` keys are no longer read or written.
 - Night schedule card: switch (`night_schedule`, default off), night design picker (all built-ins plus customs; key `night_design`, default ""), start and end times via a clock dial at 5-minute granularity (keys `night_start` default 22:00, `night_end` default 06:00, both clamped 0..1439). Inside the window the AOD toy renders the night design; start > end wraps over midnight, start == end never matches. Inert until the toggle is on and a night design is picked.
 - Automation card: master switch stored as `tool_automation` (default off); tell other apps switch (`wp:b1_tell_apps`, default off; enables outbound ACTION_TRIGGER broadcasts); API key display (`wp:b1_key`, generated once; tap to copy, button or long-press to regenerate); wrong-key attempts counter over a rolling 7-day window (`wp:b1_wrong_keys`); named events list (`wp:b1_events`, lines `name|glyphRef|W|O`, W = while-it-lasts hold, O = one-shot) with an add form (name, glyph dropdown, WHILE | ONCE).
 - Restart reliability card: battery-optimization exemption request (re-read on every resume) and a shortcut to the system app page for Nothing's autostart switch.
@@ -323,7 +323,6 @@ All keys are in the `open_glyph` prefs unless the "Where" column says `glyph_wid
 | wp:b9_sync | bool | false | Beat screen switch |
 | wp:b10_slots | sparse JSON, 12 entries | all null | Gallery > Presets |
 | wp:b10_active | int (-1..11) | -1 | Gallery > Presets |
-| wp:b15_<counter> | long | 0 | Achievements screen (read-only) |
 | <id>_design | string | follows aod_design | Widget configure (glyph_widget prefs) |
 | <id>_invert | bool | false | Widget configure (legacy) |
 | <id>_dark | bool | true | Widget configure (legacy) |

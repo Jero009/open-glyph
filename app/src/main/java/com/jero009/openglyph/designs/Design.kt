@@ -85,13 +85,9 @@ object Designs {
         Design("calendar", R.string.design_calendar, R.string.design_calendar_s, DesignKind.LIVE) { n, _, now -> CalendarFrame.calendarFrame(n, now.toLocalDate()) },
         Design("battery", R.string.design_battery, R.string.design_battery_s, DesignKind.LIVE) { n, _, _ -> BatteryFrame.batteryFrame(n, BatteryFrame.livePercent()) },
         // /wp:b10-presets
-        // wp:b15-achievements: the three bundled seasonal BONUS designs (our own original dot
-        // patterns, DesignKind.SEASONAL). They ship bundled; unlock STATUS is communicated on
-        // the achievements screen only - nothing already bundled here becomes gated.
         Design("frostfall", R.string.design_frostfall, R.string.design_frostfall_s, DesignKind.SEASONAL) { n, _, _ -> frostfall(n) },
         Design("emberline", R.string.design_emberline, R.string.design_emberline_s, DesignKind.SEASONAL) { n, _, _ -> emberline(n) },
         Design("bloomwave", R.string.design_bloomwave, R.string.design_bloomwave_s, DesignKind.SEASONAL) { n, _, _ -> bloomwave(n) },
-        // /wp:b15-achievements
     )
 
     fun byId(id: String): Design? = all.firstOrNull { it.id == id }
@@ -305,7 +301,7 @@ private fun bell(n: Int, tick: Int): Frame = frame(n) {
     set(6, 9)   // clapper stays centred while the bell swings
 }
 
-// wp:b15-achievements: the bonus-design renderers - original dot art (no copied patterns).
+// Seasonal bonus-design renderers - original dot art (no copied patterns).
 // Frostfall: three staggered snow columns drifting down onto a ground line (winter).
 private fun frostfall(n: Int): Frame = frame(n) {
     val flakes = listOf(3 to 3, 6 to 5, 9 to 2, 4 to 8, 8 to 9, 2 to 6, 10 to 7)
@@ -335,4 +331,3 @@ private fun bloomwave(n: Int): Frame = frame(n) {
         set((c + cos(a) * 5).roundToInt(), (c + sin(a) * 5).roundToInt(), 120)
     }
 }
-// /wp:b15-achievements

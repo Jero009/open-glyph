@@ -882,15 +882,4 @@ object Settings {
     fun setEditorDraft(ctx: Context, doc: String?) =
         p(ctx).edit().putString("editor_autosave_doc", doc).apply()
     // /wp:b12-editor
-
-    // wp:b15-achievements
-    /** WP-B15 local achievements: the counters persist on the SAME 'open_glyph' prefs under
-     *  wp:b15_ keys (AchievementStore holds the tolerant reader + bump ops); these accessors
-     *  keep service/UI reads going through Settings like every other knob. */
-    fun achievementCounters(ctx: Context): Map<com.jero009.openglyph.achievements.Counter, Long> =
-        com.jero009.openglyph.achievements.AchievementStore.counters(ctx)
-
-    fun recordAchievement(ctx: Context, c: com.jero009.openglyph.achievements.Counter, n: Long = 1L) =
-        com.jero009.openglyph.achievements.AchievementStore.record(ctx, c, n)
-    // /wp:b15-achievements
 }

@@ -115,23 +115,10 @@ class VisualizerService : Service() {
     private val beatSync = BeatSync()
     private var beatBatteryAt = 0L
     // /wp:b9-beat
-    // wp:b15-achievements
-    // WP-B15 show-minute counter: whole minutes of VISUALIZER RUN time (any run kind),
-    // flushed to the achievements store once per minute boundary crossed inside the loop.
-    private var b15RecordedMinutes = 0L
-    // /wp:b15-achievements
 
     private val loop = object : Runnable {
         override fun run() {
             if (!Settings.toolEnabled(this@VisualizerService, "visualizer")) { stopSelf(); return }
-            // wp:b15-achievements: flush whole run minutes at each minute boundary
-            val b15Minutes = elapsedMs() / 60000L
-            if (b15Minutes > b15RecordedMinutes) {
-                com.jero009.openglyph.achievements.AchievementStore.record(this@VisualizerService,
-                    com.jero009.openglyph.achievements.Counter.SHOW_MINUTES, b15Minutes - b15RecordedMinutes)
-                b15RecordedMinutes = b15Minutes
-            }
-            // /wp:b15-achievements
             tick++
             val raw = Settings.visualizerStyle(this@VisualizerService)
             val glyphId = customStyleGlyphId(raw)
