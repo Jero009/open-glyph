@@ -1,7 +1,5 @@
 package com.jero009.openglyph.gestures
 
-import com.jero009.openglyph.actions.Action
-import com.jero009.openglyph.actions.Actions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -9,8 +7,8 @@ import org.junit.Test
 
 /** WP-B5 (Museum 16.5): the pure gesture engine over recorded sample arrays. Covers the
  *  arming predicate (design up AND (screen off OR face down), relaxed by gestures_with_screen_on)
- *  and the event gating/throttle. Fire mapping (B2 action parse + default shake -> media:next)
- *  is tested against [Actions]. */
+ *  and the event gating/throttle. Audit Task 4: bindings default to UNSET (""): a blank
+ *  binding never runs an action and never logs (pocket-pickup misfires stay silent). */
 class GestureEngineTest {
 
     companion object {
@@ -104,9 +102,9 @@ class GestureEngineTest {
     }
 
     @Test
-    fun `default binding is media next and parses to the B2 action`() {
+    fun `default binding is unset empty string for every event`() {
         for (ev in GestureEvent.entries)
-            assertEquals(Action.MediaNext, Actions.parse(GestureEngine.defaultBinding(ev)))
+            assertEquals("", GestureEngine.defaultBinding(ev))
     }
 
     @Test

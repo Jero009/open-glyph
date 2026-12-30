@@ -100,6 +100,7 @@ fun GestureControls(ctx: Context) {
             }
 
             // BINDINGS: one ActionPicker row per gesture event; onPick persists via GestureStore.
+            // Audit Task 4: every event defaults to UNSET; the sheet's "Not bound" entry unbinds.
             Kicker(stringResource(R.string.gestures_bindings), Modifier.padding(start = 4.dp))
             NtCard {
                 GestureEvent.entries.forEach { ev ->
@@ -107,6 +108,12 @@ fun GestureControls(ctx: Context) {
                     ActionPicker(
                         label = gestureLabel(ev),
                         action = binding,
+                        noneLabel = stringResource(R.string.gestures_unbound),
+                        onClear = {
+                            GestureStore.setBinding(ctx, ev, null)
+                            binding = GestureStore.binding(ctx, ev)
+                            refresh++
+                        },
                         onPick = { picked ->
                             GestureStore.setBinding(ctx, ev, picked)
                             binding = GestureStore.binding(ctx, ev)

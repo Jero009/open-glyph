@@ -104,7 +104,7 @@ Knock/tilt gestures drive actions while the matrix shows a design (toy active) a
 - Vibrate on fire (switch, default off, `wp:b5_vibrate`).
 - Arm with screen on (switch, default off, `wp:b5_screen_on`, Museum parity relaxation).
 - Debug CSV (switch, default off, `wp:b5_debug_csv`): writes a gesture debug CSV to cacheDir.
-- Event bindings: DOUBLE_KNOCK, TRIPLE_KNOCK, TILT, PICKUP, FACE_DOWN, FAINT_KNOCK, each bound to an action via the action picker. Keys `wp:b5_bind_<event>`; unset events use the default (media:next).
+- Event bindings: DOUBLE_KNOCK, TRIPLE_KNOCK, TILT, PICKUP, FACE_DOWN, FAINT_KNOCK, each bound to an action via the action picker. Keys `wp:b5_bind_<event>`; all six events DEFAULT TO UNSET ("Not bound": no action, no log) - a fresh install never skips tracks on a pocket pickup. Museum parity (media:next on every event) is an explicit choice: bind media:next per event in the picker; the sheet's "Not bound" entry unbinds.
 
 ## Rules (tool_rules)
 

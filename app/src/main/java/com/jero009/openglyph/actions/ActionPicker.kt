@@ -53,14 +53,15 @@ import com.jero009.openglyph.ui.White
  * No wiring into screens here (B3/B5/B10/B11 do that).
  */
 
-/** Closed row state: host label, current action value in mono dim, trailing chevron. */
+/** Closed row state: host label, current action value in mono dim, trailing chevron.
+ *  [noneLabel] overrides the "None" text for unset values (gestures uses "Not bound"). */
 @Composable
-fun ActionPickerRow(label: String, action: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun ActionPickerRow(label: String, action: String?, modifier: Modifier = Modifier, noneLabel: String? = null, onClick: () -> Unit) {
     val parsed = Actions.parse(action)
     NtRow(modifier, onClick = onClick) {
         MainLabel(label)
         Text(
-            if (parsed == null) stringResource(R.string.action_none) else actionLabel(parsed),
+            if (parsed == null) noneLabel ?: stringResource(R.string.action_none) else actionLabel(parsed),
             style = MaterialTheme.typography.labelMedium,
             fontFamily = GeistMono,
             color = Dim,
@@ -94,14 +95,16 @@ fun actionLabel(action: Action): String = when (action) {
     is Action.Design -> stringResource(R.string.action_design_value, action.name)
 }
 
-/** Self-contained picker: row + sheet; calls back with the chosen storage string. */
+/** Self-contained picker: row + sheet; calls back with the chosen storage string.
+ *  [onClear] (audit Task 4) prepends a "Not bound" variant row that unsets the binding. */
 @Composable
-fun ActionPicker(label: String, action: String?, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
+fun ActionPicker(label: String, action: String?, modifier: Modifier = Modifier, noneLabel: String? = null, onClear: (() -> Unit)? = null, onPick: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
-    ActionPickerRow(label, action, modifier) { open = true }
+    ActionPickerRow(label, action, modifier, noneLabel) { open = true }
     if (open) ActionPickerSheet(
         visible = true,
         selected = Actions.parse(action),
+        onClear = onClear?.let { clear -> { clear(); open = false } },
         onPick = { onPick(Actions.serialize(it)); open = false },
         onDismiss = { open = false },
     )
@@ -119,6 +122,7 @@ fun ActionPickerSheet(
     modifier: Modifier = Modifier,
     onPick: (Action) -> Unit = {},
     onDismiss: () -> Unit = {},
+    onClear: (() -> Unit)? = null,
 ) {
     if (!visible) return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -142,6 +146,11 @@ fun ActionPickerSheet(
                     modifier = Modifier.clickable(onClick = onDismiss))
             }
             var lastGroup: String? = null
+            // audit Task 4: the explicit "Not bound" entry unsets the binding
+            if (onClear != null) {
+                val cleared = selected == null
+                VariantRow(stringResource(R.string.gestures_unbound), cleared) { onClear() }
+            }
             ActionPickerSpec.fixedActions.forEach { (group, action) ->
                 if (group != lastGroup) {
                     GroupKicker(

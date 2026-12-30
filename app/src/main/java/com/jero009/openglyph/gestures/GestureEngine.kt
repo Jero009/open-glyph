@@ -126,9 +126,10 @@ class GestureEngine(private val cfg: Config = Config()) {
     }
 
     companion object {
-        /** Museum parity default binding for every gesture event: the shake action,
-         *  `media:next` (a B2 action string parsed by Actions.parse). */
-        fun defaultBinding(event: GestureEvent): String = "media:next"
+        /** Audit Task 4: every gesture event defaults to UNSET (blank): no action on fresh
+         *  installs (a pocket pickup must not skip tracks). Museum parity (media:next) is an
+         *  explicit bind in the gestures picker. */
+        fun defaultBinding(event: GestureEvent): String = ""
     }
 
     // wp:b3-rules
@@ -267,6 +268,9 @@ object GestureRuntime {
 
     private fun onGesture(ev: GestureEvent) {
         val ctx = appCtx ?: return
+        // audit Task 4: unset (blank) binding - no action, no log noise
+        val raw = GestureStore.binding(ctx, ev)
+        if (raw.isBlank()) return
         if (GestureStore.vibrate(ctx)) {
             runCatching {
                 val v = ctx.getSystemService(Vibrator::class.java)
@@ -275,7 +279,7 @@ object GestureRuntime {
                 else @Suppress("DEPRECATION") v?.vibrate(120)
             }
         }
-        val action = Actions.parse(GestureStore.binding(ctx, ev))
+        val action = Actions.parse(raw)
         if (action == null) {
             MatrixController.log("$TAG: unparseable binding for ${ev.key}")
             return

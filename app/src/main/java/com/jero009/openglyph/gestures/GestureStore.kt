@@ -45,7 +45,8 @@ object GestureStore {
     fun debugCsv(ctx: Context): Boolean = p(ctx).getBoolean("wp:b5_debug_csv", false)
     fun setDebugCsv(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("wp:b5_debug_csv", on).apply()
 
-    /** Per-event B2 action binding; unset events use the Museum parity default (media:next). */
+    /** Per-event B2 action binding; unset (blank) events fire nothing (audit Task 4:
+     *  defaults are UNSET; Museum parity media:next is an explicit bind). */
     fun binding(ctx: Context, event: GestureEvent): String =
         p(ctx).getString("wp:b5_bind_${event.key}", null) ?: GestureEngine.defaultBinding(event)
     fun setBinding(ctx: Context, event: GestureEvent, action: String?) {

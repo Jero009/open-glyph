@@ -21,6 +21,7 @@
     <string name="gesture_face_down">Face-down</string>
     <string name="gesture_faint_knock">Shake</string>
     <string name="gestures_helper">Armed only while a design is live and the screen is off or face down.</string>
+    <string name="gestures_unbound">Not bound</string>
     <string name="gestures_view_log">View gesture log</string>
     <string name="gestures_log_copied">Gesture log copied</string>
     <string name="gestures_log_none">No gesture log yet</string>
