@@ -198,7 +198,6 @@ Pack chips (create/switch/delete with confirm) plus the step icon rows 0..160 st
   - Tap action: NEXT DESIGN | SEND ALWAYS-ON | FOLDER | NONE | OPEN APP | OPEN LINK, with a target field for app/link and a folder editor (FolderActivity: pick shortcuts, apps from launchable intents).
   - Rotation (per widget): switch (default off = MODE_OFF), design pack (defaults to all designs when first enabled), mode HOURLY | DAILY | UNLOCK (JobScheduler one-shots at wall-clock boundaries, USER_PRESENT for unlock; rescheduled on time/timezone changes; cancelled on widget removal), next design and next boundary readout. Keys `<id>_wp:b11_pack`, `<id>_wp:b11_mode`, `<id>_wp:b11_pos` in the widget prefs; pack capped at 48 entries.
   - Legacy per-instance keys `<id>_invert`, `<id>_dark` remain for old instances.
-- AOD gallery widget: prev/next buttons cycling the AOD design (writes `aod_design` and refreshes the toy).
 - Matrix shelf widget (1x4..4x4): rows of preset chips; a chip tap applies that preset as always-on through the one-tap path; the active chip carries a drawn red ring.
 
 # Settings page
@@ -240,7 +239,7 @@ All keys are in the `open_glyph` prefs unless the "Where" column says `glyph_wid
 
 | Key | Type | Default | Where exposed |
 | --- | --- | --- | --- |
-| aod_design | string | "classic" | AOD page rows, shelf widget, AOD gallery widget |
+| aod_design | string | "classic" | AOD page rows, shelf widget, art-widget tap |
 | night_schedule | bool | false | Settings > Night schedule |
 | night_design | string | "" | Settings > Night schedule |
 | night_start | int (0..1439) | 1320 | Settings > Night schedule (dial, 5-min steps) |

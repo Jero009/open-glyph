@@ -18,7 +18,6 @@ import com.jero009.openglyph.matrix.AppMode
 import com.jero009.openglyph.matrix.MatrixController
 import com.jero009.openglyph.text.PIXEL
 import com.jero009.openglyph.text.compose
-import com.jero009.openglyph.widget.AodGalleryWidget
 
 /** Typed outcome of an action run: C2-8 forbids silent no-ops on missing DND policy access. */
 sealed interface ActionResult {
@@ -87,7 +86,6 @@ object ActionExecutor {
         is Action.Design -> {
             // mirrors DesignDetailScreen's SET AS ALWAYS-ON
             Settings.setAodDesignId(ctx, action.name)
-            AodGalleryWidget.update(ctx)
             runCatching {
                 ctx.startService(Intent(ctx, com.jero009.openglyph.aod.AodGalleryToyService::class.java)
                     .setAction(com.jero009.openglyph.aod.AodGalleryToyService.ACTION_REFRESH))

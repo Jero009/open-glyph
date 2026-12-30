@@ -105,18 +105,11 @@
             <meta-data android:name="com.nothing.glyph.toy.aod_support" android:value="1" />
         </service>
 
-        <receiver android:name=".widget.AodGalleryWidget" android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.jero009.openglyph.widget.PREV" />
-                <action android:name="com.jero009.openglyph.widget.NEXT" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/aod_gallery_widget" />
-        </receiver>
         <!-- /wp:design -->
         <!-- wp:b10-presets -->
         <!-- AOD shelf widget: preset chips, tap = set as always-on (writes aod_design + ACTION_REFRESH).
-             Same exported receiver guards as AodGalleryWidget - only our own package-targeted broadcasts apply. -->
+             Same exported receiver guards as the shelf widget's own broadcasts - only our own
+             package-targeted broadcasts apply. -->
         <receiver android:name=".widget.MatrixShelfWidget" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
