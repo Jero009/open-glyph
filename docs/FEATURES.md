@@ -181,7 +181,7 @@ Controls:
 
 - Draw new (opens the editor), Import glyph (.glyph files and Glyph Museum JSON sniffed by format; merge with collision rename), Step packs link, search field, sort segmented RECENT | NAME | FRAMES | SIZE (preview-only; the store order is untouched).
 - Design rows: every built-in design plus saved customs; locked achievement bonus designs are hidden until unlocked. Custom rows carry an EXPORT pill with two entries: Glyph file (.glyph JSON) and Museum JSON.
-- Presets section: 12 local slots (4x3 tile grid), each holding a design plus named effects (B7 effect stack: rotate, invert, mirror, outline, breathe and more) and speed 1..5. Empty tile assigns, filled tile opens set as always-on / re-assign / clear. The active slot is ring-marked with an ALWAYS-ON tag. Store keys `wp:b10_slots` (sparse JSON, always 12 entries) and `wp:b10_active` (index, -1 = none).
+- Presets section: 12 local slots (4x3 tile grid), each holding a design plus named effects (B7 effect stack: rotate, invert, tone remap (min/max brightness), mirror, outline, breathe) and speed 1..5. Empty tile assigns, filled tile opens set as always-on / re-assign / clear. The active slot is ring-marked with an ALWAYS-ON tag. Store keys `wp:b10_slots` (sparse JSON, always 12 entries) and `wp:b10_active` (index, -1 = none).
 - Live designs card: CLOCK (classic), CALENDAR, BATTERY, each with a one-tap set-as-always-on action.
 - Local-only footer: Museum cloud saves are not ported.
 
