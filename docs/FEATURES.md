@@ -7,7 +7,7 @@ All user settings live in the `open_glyph` SharedPreferences file unless noted o
 # Navigation structure
 
 - Home: header with settings pill, a phone hero rendering the current AOD design, and three panels: AOD, Tools (subtitle shows enabled tools out of 10), Toys (7 games).
-- AOD page (GalleryScreen): draw new, import glyph, volume step packs link, design gallery with search and sort, presets section, widgets note, local-only footer.
+- AOD page (GalleryScreen): draw new, import glyph, volume step packs link, design gallery with search and sort, LIVE DESIGNS category, presets section, widgets note, local-only footer.
 - Tools page (ToolsScreen): 2-column grid of the 10 tool tiles plus VOLUME PACKS and CHARGING PACKS banners. A tile opens the tool detail page where the enable switch lives.
 - Toys page: 7 game tiles.
 - Settings page: AOD glyph, AOD battery floor, volume tool link, pomodoro tool link, achievements, night schedule, automation, restart reliability card, custom glyphs, Shizuku card, backup, diagnostics, about.
@@ -176,7 +176,7 @@ Controls:
 - Draw new (opens the editor), Import glyph (.glyph files and Glyph Museum JSON sniffed by format; merge with collision rename), Step packs link, search field, sort segmented RECENT | NAME | FRAMES | SIZE (preview-only; the store order is untouched).
 - Design rows: every built-in design plus saved customs; locked achievement bonus designs are hidden until unlocked. Custom rows carry an EXPORT pill with two entries: Glyph file (.glyph JSON) and Museum JSON.
 - Presets section: 12 local slots (4x3 tile grid), each holding a design plus named effects (B7 effect stack: rotate, invert, tone remap (min/max brightness), mirror, outline, breathe) and speed 1..5. Empty tile assigns, filled tile opens set as always-on / re-assign / clear. The active slot is ring-marked with an ALWAYS-ON tag. Store keys `wp:b10_slots` (sparse JSON, always 12 entries) and `wp:b10_active` (index, -1 = none).
-- Live designs card: CLOCK (classic), CALENDAR, BATTERY, each with a one-tap set-as-always-on action.
+- Live designs: a small LIVE DESIGNS category at the end of the design list (CALENDAR, BATTERY, one row each with a one-tap set-as-always-on and a status line; searching matches them like every row). The clock faces (Classic, Bold, Retro LCD) are ordinary rows in the main list; live designs never take a preset slot. The old separate presets card is gone.
 - Local-only footer: Museum cloud saves are not ported.
 
 # Charging packs page (Tools > CHARGING PACKS)

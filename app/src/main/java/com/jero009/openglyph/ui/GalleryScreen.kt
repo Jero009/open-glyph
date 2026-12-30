@@ -114,7 +114,8 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
         }
     }
 
-    // wp:b10-presets: DesignKind.LIVE designs (calendar/battery) live ONLY in the presets LIVE DESIGNS card
+    // wp:b10-presets: DesignKind.LIVE designs (calendar/battery) render in the list's LIVE
+    // category below (Jernej: the presets card duplicated the list rows) - not in presets.
     val designs = Designs.all.filter { it.kind != DesignKind.LIVE &&
         // wp:b15-achievements: locked bonus designs are excluded until unlocked (exact
         // threshold crossing); the achievements screen is the reveal surface with dim placeholders
@@ -179,6 +180,27 @@ fun GalleryScreen(onOpenDesign: (String) -> Unit, onOpenEditor: () -> Unit,
                     }
                 } else {
                     item { SectionHeader(stringResource(R.string.gallery_no_matches)) }
+                }
+                // Jernej: the presets LIVE DESIGNS card duplicated the list rows - the live
+                // designs are a small category at the end of the list now, keeping the one-tap
+                // set-as-always-on; the search query filters them like every other row.
+                val liveDesigns = Designs.all.filter { it.kind == DesignKind.LIVE && matches(nameOf(it, ctx), q) }
+                if (liveDesigns.isNotEmpty()) {
+                    item(key = "live_kicker") {
+                        Column(Modifier.fillMaxWidth()) {
+                            SectionHeader(stringResource(R.string.presets_live_header))
+                            Text(stringResource(R.string.presets_live_footer),
+                                style = MaterialTheme.typography.bodySmall, color = Dim)
+                        }
+                    }
+                    items(liveDesigns, key = { "live" + it.id }) { d ->
+                        LiveDesignRow(d, ctx,
+                            sub = stringResource(liveSubRes(d.id)),
+                            status = stringResource(liveStatusRes(d.id)),
+                            ring = d.id == "calendar") {
+                            applyLive(ctx, d.id, scope, snackbar)
+                        }
+                    }
                 }
                 // wp:b10-presets: the PRESETS section (12 slots + live designs card) when not searching
                 if (q.isEmpty()) item(key = "presets_section") { PresetsSection(ctx, snackbar) }
@@ -271,9 +293,9 @@ private fun DesignRow(d: Design, ctx: android.content.Context, onExport: (() -> 
 // wp:b10-presets
 // The PRESETS section (per the approved mockup): kicker + helper, YOUR SLOTS card with the
 // 12-slot tile grid (filled = dot preview + name + effect/speed line; empty = dashed tile
-// with +), the ACTIVE preset ring-marked red with the ALWAYS-ON tag, one flat row per
-// filled slot with SET AS ALWAYS-ON (or ● ACTIVE), and the LIVE DESIGNS card listing
-// CLOCK / CALENDAR / BATTERY with dot previews and a set-always-on action each.
+// with +), the ACTIVE preset ring-marked red with the ALWAYS-ON tag, and one flat row per
+// filled slot with SET AS ALWAYS-ON (or ● ACTIVE). The LIVE designs moved into the gallery
+// list as a small category (Jernej: the card duplicated the list rows).
 @Composable
 private fun PresetsSection(ctx: android.content.Context, snackbar: SnackbarHostState) {
     var slots by remember { mutableStateOf(PresetsStore.slots(ctx)) }
@@ -322,28 +344,6 @@ private fun PresetsSection(ctx: android.content.Context, snackbar: SnackbarHostS
                 }
             }
         }
-
-        NtCard(Modifier.padding(top = 12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Kicker(stringResource(R.string.presets_live_header), color = White)
-                Text(stringResource(R.string.presets_live_helper), style = MaterialTheme.typography.labelSmall, color = Dim)
-            }
-            LiveDesignRow(Designs.byId("classic"), ctx,
-                sub = stringResource(R.string.presets_live_clock_sub), status = stringResource(R.string.presets_live_clock_status),
-                tag = stringResource(R.string.presets_live_clock_tag)) {
-                applyLive(ctx, "classic", scope, snackbar)
-            }
-            LiveDesignRow(Designs.byId("calendar"), ctx,
-                sub = stringResource(R.string.presets_live_calendar_sub), status = stringResource(R.string.presets_live_calendar_status),
-                ring = true) {
-                applyLive(ctx, "calendar", scope, snackbar)
-            }
-            LiveDesignRow(Designs.byId("battery"), ctx,
-                sub = stringResource(R.string.presets_live_battery_sub), status = stringResource(R.string.presets_live_battery_status)) {
-                applyLive(ctx, "battery", scope, snackbar)
-            }
-            Text(stringResource(R.string.presets_live_footer), style = MaterialTheme.typography.bodySmall, color = Dim)
-        }
     }
 
     if (assignTo >= 0) AssignDesignDialog(ctx, assignTo, onDismiss = { assignTo = -1 }) { designId ->
@@ -373,6 +373,20 @@ private fun applyLive(ctx: android.content.Context, designId: String, scope: kot
     PresetsStore.setActiveIndex(ctx, -1)
     Presets.applyAlwaysOn(ctx, PresetSlot(designId))
     scope.launch { snackbar.showSnackbar(ctx.getString(R.string.presets_set_done)) }
+}
+
+/** The live category row's description (sub) and right-side status lines - the old
+ *  presets card's per-design strings, reused verbatim for the list rows. */
+private fun liveSubRes(id: String): Int = when (id) {
+    "calendar" -> R.string.presets_live_calendar_sub
+    "battery" -> R.string.presets_live_battery_sub
+    else -> R.string.presets_live_clock_sub
+}
+
+private fun liveStatusRes(id: String): Int = when (id) {
+    "calendar" -> R.string.presets_live_calendar_status
+    "battery" -> R.string.presets_live_battery_status
+    else -> R.string.presets_live_clock_status
 }
 
 /** The slot's frame through its effect stack, as a small round preview (A9 path, never hand-placed dots). */

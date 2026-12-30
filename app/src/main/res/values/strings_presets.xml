@@ -15,13 +15,11 @@
     <string name="presets_tag_always_on">Always-on</string>
     <string name="presets_set_done">Always-on set</string>
 
-    <!-- live designs card -->
+    <!-- live designs category (in the AOD design list) -->
     <string name="presets_live_header">Live designs</string>
-    <string name="presets_live_helper">Always live on the matrix.</string>
     <string name="presets_live_footer">Live designs render real data — no slot needed.</string>
     <string name="presets_live_clock_sub">Live clock face</string>
     <string name="presets_live_clock_status">Current time</string>
-    <string name="presets_live_clock_tag">Exists</string>
     <string name="presets_live_calendar_sub">Month grid of dots, one highlighted day</string>
     <string name="presets_live_calendar_status">Month grid + day</string>
     <string name="presets_live_battery_sub">Percent ring + digit dots, updates live</string>
