@@ -91,7 +91,7 @@ Notification alerts on the matrix.
 - Master switch is `tool_alerts`.
 - Default-pulse controls (B4a, keys on `open_glyph`): glyph source `alert_glyph_ref` ("" = default pulse), duration mode `alert_duration_mode` (SECONDS | LOOPS | UNTIL_DISMISS | UNTIL_UNLOCK, default SECONDS), `alert_seconds` (1..60, default 5), `alert_loops` (1..30, default 1).
 - Stays dark while the phone is in use (switch, default on, `alert_stays_dark_in_use`); stays dark during DND (switch, default on, `alert_stays_dark_dnd`).
-- Keep alerts quiet (switch, default off, `alert_keep_quiet`): silences normal notifications; essential alerts are never silenced.
+- Keep alerts quiet (switch, default off, `alert_keep_quiet`): silences normal notifications; essential alerts are never silenced. One quiet decision combines the user switch OR the Rules engine's transient quiet action (`wp:b3_alerts_quiet`, Rules tool screen): either one silences normal alerts; the two keys are never merged because rule re-evaluation rewrites the rule flag every pass.
 - Battery saver (switch, default off, `alert_battery_saver`): play `alert_saver_loops` loops (1..30, default 3) then rest on frame `alert_saver_frame` (0..48, default 0).
 - Per-rules list (B4b, key `alert_rule_list`): each rule = name, enabled, essential, source (GLYPH | PRESET | TEXT), glyph/preset/text content, use sender name, match conditions (apps, text contains, sender, essential), duration, speed (0.5..2.0), loop direction (FORWARD | REVERSE | PINGPONG). The first enabled matching rule wins; contact matching uses the system contact picker (READ_CONTACTS on demand).
 

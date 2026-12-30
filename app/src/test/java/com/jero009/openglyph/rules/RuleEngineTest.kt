@@ -183,6 +183,13 @@ class RuleEngineTest {
         assertFalse(Rules.suppressNormal(quietActive = false, essential = false))
     }
 
+    @Test fun quietOrCombines() {
+        assertEquals(false, Rules.quietOr(false, false))
+        assertEquals(true,  Rules.quietOr(true,  false))
+        assertEquals(true,  Rules.quietOr(false, true))
+        assertEquals(true,  Rules.quietOr(true,  true))
+    }
+
     // ---- JSON lines round-trip ----
 
     @Test fun jsonRoundTrip_fullRule() {

@@ -216,6 +216,12 @@ object Rules {
      * essential-tier alerts still show.
      */
     fun suppressNormal(quietActive: Boolean, essential: Boolean): Boolean = quietActive && !essential
+
+    /** One decision point for "normal alerts are silenced": the user's standing switch
+     *  (AlertStore.keepQuiet, `alert_keep_quiet`) OR the Rules engine's transient
+     *  KeepAlertsQuiet state (`wp:b3_alerts_quiet`). Never collapse the two keys: rule
+     *  re-evaluation writes the rule flag every pass and would clobber the user's choice. */
+    fun quietOr(userQuiet: Boolean, ruleQuiet: Boolean): Boolean = userQuiet || ruleQuiet
 }
 
 // ---- JSON LINES codec (hand-rolled: no org.json in JVM tests, no new dependencies) ----

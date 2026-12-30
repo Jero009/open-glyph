@@ -90,7 +90,7 @@ object Alerts {
         val key = sbn.key ?: return
         // wp:b3-rules
         if (com.jero009.openglyph.rules.Rules.suppressNormal(
-                com.jero009.openglyph.rules.RuleStore.alertsQuiet(ctx),
+                quietNow(ctx),
                 sbn.notification.priority >= Notification.PRIORITY_HIGH)) return
         // /wp:b3-rules
         val snap = snapshot(sbn)
@@ -164,7 +164,7 @@ object Alerts {
             isInteractive = isInteractive(ctx),
             isKeyguardLocked = keyguardLocked(ctx),
             dndOn = dndOn(ctx),
-            quiet = AlertStore.keepQuiet(ctx),
+            quiet = quietNow(ctx),
             saver = saver(ctx),
         )
         val f = res.frameFor(essential)
@@ -183,7 +183,7 @@ object Alerts {
                 isInteractive = isInteractive(ctx),
                 isKeyguardLocked = keyguardLocked(ctx),
                 dndOn = dndOn(ctx),
-                quiet = AlertStore.keepQuiet(ctx),
+                quiet = quietNow(ctx),
                 saver = saver(ctx),
             )?.frameFor(essential) != null
             if (!still) {
@@ -276,6 +276,14 @@ object Alerts {
 
     private fun saver(ctx: Context): AlertSaver? =
         if (AlertStore.batterySaver(ctx)) AlertSaver(AlertStore.saverLoops(ctx), AlertStore.saverRestFrame(ctx)) else null
+
+    /** ONE quiet decision (audit Task 1): the user's standing switch (`alert_keep_quiet`)
+     *  OR the Rules engine's transient quiet state (`wp:b3_alerts_quiet`). */
+    private fun quietNow(ctx: Context) =
+        com.jero009.openglyph.rules.Rules.quietOr(
+            AlertStore.keepQuiet(ctx),
+            com.jero009.openglyph.rules.RuleStore.alertsQuiet(ctx),
+        )
 
     // ---- environment flags (pure functions of these in the queue) ----
 
