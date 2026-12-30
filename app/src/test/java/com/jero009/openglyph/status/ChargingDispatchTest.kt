@@ -36,4 +36,11 @@ class ChargingDispatchTest {
         assertEquals(ChargingAction.NONE, chargingDispatch("FLASH", was = false, now = false))
         assertEquals(ChargingAction.NONE, chargingDispatch("HOLD", was = null, now = false))
     }
+
+    @Test fun plugInOwnerPrecedence() {
+        assertEquals(PlugInOwner.TRIGGER_ICON, plugInOwner(triggersOn = true,  plugFlashOn = true))
+        assertEquals(PlugInOwner.TRIGGER_ICON, plugInOwner(triggersOn = true,  plugFlashOn = false))
+        assertEquals(PlugInOwner.PACK_OR_PERCENT, plugInOwner(triggersOn = false, plugFlashOn = true))
+        assertEquals(PlugInOwner.NONE, plugInOwner(triggersOn = false, plugFlashOn = false))
+    }
 }

@@ -46,8 +46,12 @@ object BatteryTool {
             MatrixController.resetHealBudget()   // new transition = fresh self-heal budget
             Thread { MatrixController.rebuildAppSession() }.start()   // zombie sessions need a rebuild, not a push
         }
-        // v2.6.1: plug-in playback is switchable - off = the charging pack answers the shake only
-        if (nowCharging && !charging && Settings.plugFlashEnabled(ctx) && percentFlashAllowed(AppMode.flashBusy())) {
+        // v2.6.1: plug-in playback is switchable - off = the charging pack answers the shake only.
+        // audit Task 2: the pack/percent flash fires ONLY when the Triggers charging row does
+        // not own the plug-in moment (plugInOwner == PACK_OR_PERCENT).
+        if (nowCharging && !charging &&
+            plugInOwner(Settings.toolEnabled(ctx, StatusTools.TRIGGERS), Settings.plugFlashEnabled(ctx)) == PlugInOwner.PACK_OR_PERCENT &&
+            percentFlashAllowed(AppMode.flashBusy())) {
             // v2.6.1: the charging pack owns the plug-in moment - pack glyph (or loop) for the
             // bucket, the plain percent number only when the slot is empty
             val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)

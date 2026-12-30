@@ -59,6 +59,17 @@ internal fun chargingDispatch(mode: String, was: Boolean?, now: Boolean): Chargi
     }
 }
 
+enum class PlugInOwner { TRIGGER_ICON, PACK_OR_PERCENT, NONE }
+
+/** Pure (JVM tested): who renders the cable-in moment. The Triggers charging row wins
+ *  whenever the triggers tool is on (audit D3); the battery pack/percent flash is the
+ *  fallback. There is NO per-row enable key (audit correction #5). */
+fun plugInOwner(triggersOn: Boolean, plugFlashOn: Boolean): PlugInOwner = when {
+    triggersOn -> PlugInOwner.TRIGGER_ICON
+    plugFlashOn -> PlugInOwner.PACK_OR_PERCENT
+    else -> PlugInOwner.NONE
+}
+
 /** Charging-ring cap: dots whose authored brightness is at or below this (12.5 percent)
  *  count as "dark" and may carry the ring; brighter dots keep their design value. */
 const val RING_MAX_AUTHORED = 32
@@ -352,6 +363,8 @@ object Triggers {
         // churn never re-triggers); everything else keeps the generic FLASH/HOLD path.
         if (id == "charging") {
             when (chargingDispatch(Prefs.chargingModeRaw(ctx), was, now)) {
+                // FLASH_ONCE is THE owner path for the plug-in moment (plugInOwner): with the
+                // triggers tool on, BatteryTool no longer renders, so there is no double fire.
                 ChargingAction.FLASH_ONCE -> if (was == false) flashIcon(ctx, id)
                 ChargingAction.HOLD_ON -> AppMode.hold("trigger:$id") { dim(animIcon(ctx, id)) }
                 ChargingAction.HOLD_CLEAR -> AppMode.hold("trigger:$id", null)

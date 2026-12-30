@@ -35,7 +35,7 @@ Trigger semantics: first sample after a restart seeds (an already-on trigger hol
 Charging pack playback and shake-to-show battery glyph.
 
 - Wattage readout (switch, default on, `battery_wattage`): live watts/mA hold while charging.
-- Plug-in flash (switch, default on, `battery_plug_flash`): on plug-in the charging pack plays (or the plain percent flashes); off means the pack answers the shake only.
+- Plug-in flash (switch, default on, `battery_plug_flash`): on plug-in the charging pack plays (or the plain percent flashes); off means the pack answers the shake only. One owner renders the cable-in moment (pure `plugInOwner`): when the Triggers tool is on, the Triggers › charging row owns it (mode + icon + invert) and this flash stays silent; this flash fires only when Triggers is off.
 - Charging packs link row: opens the CHARGING PACKS page.
 - Shake to show: while the Battery tool is enabled, a shake (face-down only, gravity z below -6 and |gx|,|gy| below 4) flashes the active pack's glyph for the current battery percent bucket. Sensitivity (firm/medium/gentle = 30/25/20 m/s^2 thresholds, `shake_sensitivity`, default medium) and vibrate (switch, default off, `shake_vibrate`) live on the CHARGING PACKS page. Animated glyphs play one cycle (at least 4 s, capped at 15 s); static glyphs flash 4 s; an empty bucket falls back to the nearest drawn bucket at or below; a completely empty pack shows the plain percent number. Shakes within 2 s of a volume-key press are rejected (Museum pocket rule); 1500 ms refractory between shakes.
 
