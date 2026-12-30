@@ -1,6 +1,6 @@
-# Open Glyph v2.12.3 (versionCode 108) - release notes
+# Open Glyph v2.13.0 (versionCode 109) - release notes
 
-The achievements system is removed: the Achievements screen, the Settings entry, all counters and the unlock gating are gone. The three seasonal bonus designs (Frostfall, Emberline, Bloomwave) stay in the app and are now regular ungated gallery designs. Migration: none; stored counter values become invisible orphans the backup tolerates. Nothing else changed.
+v2.13.0 is the approved Nothing OS UI redesign. Every screen moves to flat borderless surfaces: cards and rows use an exact 8 dp radius, kickers and numerals render in Geist Mono, page titles go sentence case, and glyph previews get a new contrast treatment (near black window, faint unlit cells, bright glowing lit dots). The segmented controls (gallery sort, battery floor, charging pack cable and granularity pairs) are one dark track with a sliding white thumb. Settings groups the always-on, volume and pomodoro rows into one container. The glyph editor is rebuilt around the simplified layout: an animation mode pill, a large round canvas, undo and redo flanking it, a brightness pill with a new eyedropper, one compact frame row, and BRUSH, ERASER, ACTIONS and MEDIA tabs; the actions tab adds Fill, Mirror, Flip and Rotate beside Clear and Invert. Games group the score readout and the action buttons into containers, and onboarding collapses its steps into one card. No data, protocol or service changes; stored settings keys are unchanged. Version 109.
 
 ---
 
