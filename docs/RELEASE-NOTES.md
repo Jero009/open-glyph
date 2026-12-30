@@ -1,4 +1,4 @@
-# Open Glyph v2.12.0 (unreleased; owner stamps versionCode 105 at release) - release notes
+# Open Glyph v2.12.0 (versionCode 105) - release notes
 
 ## Removed (with migration notes)
 
