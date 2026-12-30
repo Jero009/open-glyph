@@ -1,3 +1,9 @@
+# Open Glyph v2.12.1 (versionCode 106) - release notes
+
+One UI change: the LIVE DESIGNS presets card is gone. Calendar and Battery now sit in a small LIVE DESIGNS category at the end of the AOD design list (one-tap set as always-on kept, search matches them like every row); the clock faces were already ordinary list rows. The presets section keeps only the 12 slots. Nothing else changed; data, keys and always-on behaviour are untouched.
+
+---
+
 # Open Glyph v2.12.0 (versionCode 105) - release notes
 
 ## Removed (with migration notes)
