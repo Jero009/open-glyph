@@ -53,6 +53,18 @@ class AdaptiveLoopTest {
     }
 
     @Test
+    fun `volume tool keeps the fast tick even on a static idle design`() {
+        // the volume poll rides the render loop: a backgrounded press must be caught within
+        // one fast tick (the OS delays VOLUME_CHANGED_ACTION ~500 ms to backgrounded apps)
+        assertEquals(AdaptiveLoop.FAST_MS,
+            AdaptiveLoop.tickDelayMs(toolsActive = false, designUp = true, designStatic = true,
+                msSinceInvalidation = Long.MAX_VALUE, volumeTool = true))
+        assertEquals(AdaptiveLoop.FAST_MS,
+            AdaptiveLoop.tickDelayMs(toolsActive = false, designUp = false, designStatic = false,
+                msSinceInvalidation = Long.MAX_VALUE, volumeTool = true))
+    }
+
+    @Test
     fun `a recent invalidation keeps the fast tick so the next tick pushes immediately`() {
         assertEquals(AdaptiveLoop.FAST_MS,
             AdaptiveLoop.tickDelayMs(toolsActive = false, designUp = true, designStatic = true,

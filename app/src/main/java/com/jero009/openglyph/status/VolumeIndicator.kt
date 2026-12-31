@@ -40,6 +40,10 @@ object VolumeIndicator {
     private var lastCustom: Frame? = null
     private var lastValue = 0
     private var lastMax = 0
+    // wp:volpoll
+    /** Last STREAM_MUSIC bucket the poll observed; null until the first sample primes it. */
+    private var pollPrevBucket: Int? = null
+    // /wp:volpoll
 
     /** Dwell per glyph while walking the pending queue: writes spaced wider than the panel's
      *  tear threshold, so no frame rips mid-update ("intrusion" of the previous glyph). */
@@ -157,7 +161,36 @@ object VolumeIndicator {
         receiver = null
         pendingBuckets.clear()
         pumpScheduled = false
+        pollPrevBucket = null   // the next start primes on the current level without flashing it
     }
+
+    // wp:volpoll
+    /** Poll hook, called by TriggerService.renderLoop every tick while the volume tool is
+     *  enabled. The OS delivers VOLUME_CHANGED_ACTION to backgrounded apps ~500 ms late (A069P
+     *  measurement: AudioService 13:56:13.341 -> receiver 13:56:13.852), so the poll samples
+     *  STREAM_MUSIC directly: a press shows within one fast tick even with the app closed. The
+     *  delayed broadcast echo stays harmless - its bucket lands on an already-shown state, the
+     *  pump re-shows the same frame (the write is dedupe-skipped) and resets the teardown
+     *  exactly like today's multi-event presses. Unchanged buckets never re-show
+     *  (pollPrevBucket). Media volume only: ringer/alarm streams keep the broadcast path. */
+    fun poll(ctx: Context) {
+        val am = ctx.getSystemService(AudioManager::class.java) ?: return
+        val value = runCatching { am.getStreamVolume(AudioManager.STREAM_MUSIC) }.getOrDefault(-1)
+        val max = runCatching { am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }.getOrDefault(0)
+        if (value < 0 || max <= 0) return
+        val bucket = classicBucket(value)
+        if (!pollShowsChanged(pollPrevBucket, bucket)) return
+        pollPrevBucket = bucket
+        val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
+        lastVolumeEventMs = now   // wp:a1-shake: a poll-driven flash suppresses shakes like a press
+        MatrixController.log("volume poll $value/$max -> bucket $bucket")
+        val glyphs = Settings.customGlyphs(ctx)
+        val raw = Settings.volumeStyleRaw(ctx)
+        val custom = customStyleGlyphId(raw)?.let { id -> glyphs.firstOrNull { it.id == id }?.frame }
+        // hop to the main handler: the pump and the broadcast receiver mutate the queue there
+        handler.post { enqueue(bucket, ctx, raw, custom, value, max) }
+    }
+    // /wp:volpoll
 }
 
 /** Pure (JVM tested): a classic-scale event is dropped as the duplicate of an extended-scale
@@ -171,6 +204,12 @@ internal fun classicBucket(value: Int): Int =
 
 internal fun classicDuplicateDropped(extended: Boolean, nowMs: Long, lastExtendedAtMs: Long): Boolean =
     !extended && nowMs - lastExtendedAtMs < 1000
+
+/** Pure (JVM tested): the poll shows a bucket only once primed and only on a change. The first
+ *  sample after a stop primes without showing, so restarting the tool or the service never
+ *  flashes the stored volume. */
+internal fun pollShowsChanged(prevBucket: Int?, bucket: Int): Boolean =
+    prevBucket != null && prevBucket != bucket
 
 /** Pure (JVM tested): the teardown window for a volume flash. WP-A4: with a hold, the window is
  *  `volumeSeconds` + `volume_hold_ms` (each queued event re-shows and resets it, so it expires

@@ -68,6 +68,9 @@ class TriggerService : Service() {
             // paced in wall time - exact regardless of this loop's rate)
             val holds = AppMode.holdsActive()
             val owned = AppMode.owned()
+            // wp:volpoll: read once per tick; also forces the fast tick below so a press is
+            // caught within one 100 ms pass even with the app closed
+            val volumeTool = Settings.toolEnabled(this@TriggerService, StatusTools.VOLUME)
             // Holds appearing/disappearing or the toy taking the matrix invalidate the dedupe
             // cache, so nothing stale can stick (the nudge guarantees this tick runs right after).
             if (holds != holdsWereActive || owned != wasOwned) {
@@ -122,9 +125,13 @@ class TriggerService : Service() {
             // Adaptive cadence: 100 ms whenever tools (flash/holds), the toy or an animated design
             // can change the matrix frame-by-frame; 1000 ms for a static AOD design - briefly 100 ms
             // after every invalidation so the changed frame is pushed on the very next tick.
+            // wp:volpoll: sample STREAM_MUSIC on the tick; the broadcast alone arrives ~500 ms
+            // late while the app is backgrounded (A069P measurement, 13.341 -> 13.852)
+            if (volumeTool) VolumeIndicator.poll(this@TriggerService)
             designWasUp = designUp
             val delay = AdaptiveLoop.tickDelayMs(
                 toolsActive = holds || toolFrame || owned || AppMode.flashBusy(),
+                volumeTool = volumeTool,
                 designUp = designUp,
                 designStatic = designStatic,
                 msSinceInvalidation = MatrixController.msSinceAppInvalidation(

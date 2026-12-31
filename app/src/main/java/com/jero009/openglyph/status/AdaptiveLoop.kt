@@ -12,6 +12,8 @@ import java.time.LocalDateTime
  *
  * - 100 ms tick whenever tool frames (flash/holds) or an in-app toy could change the matrix, or
  *   the AOD design animates - flash-vs-hold priority and animation pacing depend on the rate.
+ * - 100 ms tick while the volume tool is enabled: its STREAM_MUSIC poll rides the loop (the OS
+ *   delivers VOLUME_CHANGED_ACTION to backgrounded apps ~500 ms late).
  * - 1000 ms tick when nothing but a static AOD design is up (same frame at t and t+1000).
  * - A content-equal frame is never re-pushed: the matrix keeps the last frame, so clock designs
  *   still update on the slow tick (new minute -> different frame -> push) while nothing changes
@@ -28,13 +30,14 @@ internal object AdaptiveLoop {
     const val SLOW_MS = 1000L
 
     /**
-     * Tick delay for the render loop: fast whenever tools are active, no design could be pushed,
-     * the design animates, or an invalidation happened less than [SLOW_MS] ago (the next tick
-     * must push the changed frame immediately, not a full slow period later).
+     * Tick delay for the render loop: fast whenever tools are active, the volume poll rides the
+     * loop, no design could be pushed, the design animates, or an invalidation happened less
+     * than [SLOW_MS] ago (the next tick must push the changed frame immediately, not a full slow
+     * period later).
      */
     fun tickDelayMs(toolsActive: Boolean, designUp: Boolean, designStatic: Boolean,
-                    msSinceInvalidation: Long): Long = when {
-        toolsActive || !designUp || !designStatic -> FAST_MS
+                    msSinceInvalidation: Long, volumeTool: Boolean = false): Long = when {
+        toolsActive || volumeTool || !designUp || !designStatic -> FAST_MS
         msSinceInvalidation < SLOW_MS -> FAST_MS
         else -> SLOW_MS
     }
