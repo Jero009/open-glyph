@@ -136,15 +136,25 @@ fun GameScreen(id: String, onExit: () -> Unit) {
         else BrickLevelDialog(context) { customizeOpen = false; configVersion++ }
     }
 
-    // Take the matrix on enter, release it on exit
-    DisposableEffect(id) {
-        MatrixController.connect(context)
-        AppMode.own("game")
-        AppMode.hold("game") { frame.value }
+    // Take the matrix while the game screen is visible. The RELEASE is imperative in the
+    // lifecycle observer below: Compose freezes effect disposal while the activity is
+    // stopped, so a hold released from onDispose would only land on the next resume and
+    // leave the frozen game frame blocking the AOD design all night (the same stale-hold
+    // class as the 2.3.1 visualizer bug). Foreground pause still shows the frame (the
+    // player chose to pause and watches the mirror).
+    DisposableEffect(id, visible) {
+        if (visible) {
+            MatrixController.connect(context)
+            AppMode.own("game")
+            AppMode.hold("game") { frame.value }
+        }
         onDispose {
-            AppMode.hold("game", null)
-            AppMode.own(null)
-            MatrixController.closeApp()
+            if (visible) {
+                AppMode.hold("game", null)
+                AppMode.own(null)
+                MatrixController.closeApp()
+                MatrixController.log("game: hold released (exited)")
+            }
         }
     }
 
@@ -188,12 +198,20 @@ fun GameScreen(id: String, onExit: () -> Unit) {
         onDispose { sm.unregisterListener(listener) }
     }
 
-    // Lifecycle pause: stop loop and sensors on ON_PAUSE/ON_STOP, resume on ON_RESUME
+    // Lifecycle pause: stop loop and sensors on ON_PAUSE/ON_STOP, resume on ON_RESUME.
+    // The matrix hold is released HERE, imperatively: effect disposal is frozen while the
+    // activity is stopped, so the release must not wait for the next recomposition.
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
         val obs = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> visible = false
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
+                    visible = false
+                    AppMode.hold("game", null)
+                    AppMode.own(null)
+                    MatrixController.closeApp()
+                    MatrixController.log("game: hold released (hidden)")
+                }
                 Lifecycle.Event.ON_RESUME -> visible = true
                 else -> {}
             }
