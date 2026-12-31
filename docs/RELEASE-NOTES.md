@@ -1,3 +1,9 @@
+# Open Glyph v2.14.0 (versionCode 111) - release notes
+
+Bug fix: leaving a game open in the background no longer freezes the glyph. The game kept its matrix hold registered after you pressed HOME or the screen turned off, and a registered hold blocks the AOD design, so the panel kept showing the frozen last game frame until you reopened and exited the game. The hold is now released the moment the game screen hides and retaken when it comes back; pausing inside the game still shows the frame as before. Diagnostics gain one line per release of the hold. Nothing else changed; stored settings keys are unchanged. Version 111.
+
+---
+
 # Open Glyph v2.13.1 (versionCode 110) - release notes
 
 Follow-up to the redesign: the AOD gallery page now matches its mockup fully. The search field is a filled dark pill with a small magnifier glyph instead of an outlined field, and the leftover helper sentences are gone: the draw-and-packs note above the search, the sorting note above the sort row, the presets intro line, the widgets note card, and the local-only footer. Nothing else changed; stored settings keys are unchanged. Version 110.
