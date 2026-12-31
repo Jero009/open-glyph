@@ -1,3 +1,9 @@
+# Open Glyph v2.15.0 (versionCode 112) - release notes
+
+Volume speed fix: with the app closed, a volume press only updated the glyph after about half a second. Measured on the phone, the cause is the system holding the volume broadcast back from backgrounded apps (AudioService 13.341, delivery 13.852), so the volume tool now samples the music volume directly on the fast render tick: with this tool enabled the render loop stays on its 100 ms cadence and a press shows within one tick no matter which app is open. The delayed broadcast still arrives and now lands on the already-shown level, where it resets the hold exactly like before, so hold timing and the walk are unchanged. Ringer and alarm volume keep using the broadcast path. Battery note: with the volume tool enabled the render loop no longer idles at one tick per second, which costs a little while a static design is up. Version 112.
+
+---
+
 # Open Glyph v2.14.0 (versionCode 111) - release notes
 
 Bug fix: leaving a game open in the background no longer freezes the glyph. The game kept its matrix hold registered after you pressed HOME or the screen turned off, and a registered hold blocks the AOD design, so the panel kept showing the frozen last game frame until you reopened and exited the game. The hold is now released the moment the game screen hides and retaken when it comes back; pausing inside the game still shows the frame as before. Diagnostics gain one line per release of the hold. Nothing else changed; stored settings keys are unchanged. Version 111.
