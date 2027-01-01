@@ -89,13 +89,6 @@ class BughuntDesignEdgesTest {
         for (p in 0 until 6) assertEquals(255 - p * 40, render("halo", p).max())
     }
 
-    @Test fun fireworkDimsAfterTheFlash() {
-        assertEquals(255, render("firework", 0).max())
-        assertEquals(255, render("firework", 3).max())
-        assertEquals(185, render("firework", 4).max())
-        assertEquals(115, render("firework", 5).max())
-    }
-
     @Test fun equalizerBarsStandOnColumns35and79and11() {
         for (t in 0 until 8) {
             val f = render("equalizer", t)
@@ -106,13 +99,6 @@ class BughuntDesignEdgesTest {
             for (x in listOf(2, 4, 6, 8, 10, 12))
                 assertEquals("no bar in column $x", 0, (0 until 13).count { y -> f[y * 13 + x] > 0 })
         }
-    }
-
-    @Test fun bellClapperStaysCentredWhileTheBellSwings() {
-        val a = render("bell", 0)
-        val b = render("bell", 1)
-        assertFalse(a.contentEquals(b))
-        assertEquals(255, a[9 * 13 + 6]); assertEquals(255, b[9 * 13 + 6])
     }
 
     @Test fun ringsStayWithinByteBrightness() {
@@ -127,7 +113,7 @@ class BughuntDesignEdgesTest {
     }
 
     @Test fun seasonalStaticsIgnoreTheTick() {
-        for (id in listOf("snowman", "tree", "gift", "candy")) {
+        for (id in listOf("frostfall", "emberline", "bloomwave")) {
             val a = render(id, 0)
             val b = render(id, 5)
             assertTrue("$id is static", a.contentEquals(b))

@@ -71,12 +71,12 @@ object Designs {
         Design("equalizer", R.string.design_equalizer, R.string.design_equalizer_s, DesignKind.AMBIENT, frames = 8) { n, t, _ -> equalizer(n, t) },
         Design("heartbeat", R.string.design_heartbeat, R.string.design_heartbeat_s, DesignKind.AMBIENT, frames = 4) { n, t, _ -> heartbeat(n, t) },
         Design("snowflake", R.string.design_snowflake, R.string.design_snowflake_s, DesignKind.AMBIENT, frames = 4) { n, t, _ -> snowflake(n, t) },
-        Design("snowman", R.string.design_snowman, R.string.design_snowman_s, DesignKind.SEASONAL) { n, _, _ -> snowman(n) },
-        Design("tree", R.string.design_tree, R.string.design_tree_s, DesignKind.SEASONAL) { n, _, _ -> tree(n) },
-        Design("gift", R.string.design_gift, R.string.design_gift_s, DesignKind.SEASONAL) { n, _, _ -> gift(n) },
-        Design("firework", R.string.design_firework, R.string.design_firework_s, DesignKind.SEASONAL, frames = 6) { n, t, _ -> firework(n, t) },
-        Design("candy", R.string.design_candy, R.string.design_candy_s, DesignKind.SEASONAL) { n, _, _ -> candy(n) },
-        Design("bell", R.string.design_bell, R.string.design_bell_s, DesignKind.SEASONAL, frames = 2) { n, t, _ -> bell(n, t) },
+        Design("binary", R.string.design_binary, R.string.design_binary_s, DesignKind.CLOCK) { n, _, now -> binary(n, now) },
+        Design("comet", R.string.design_comet, R.string.design_comet_s, DesignKind.AMBIENT, frames = 8) { n, t, _ -> comet(n, t) },
+        Design("orbit", R.string.design_orbit, R.string.design_orbit_s, DesignKind.AMBIENT, frames = 12) { n, t, _ -> orbit(n, t) },
+        Design("rain", R.string.design_rain, R.string.design_rain_s, DesignKind.AMBIENT, frames = 8) { n, t, _ -> rain(n, t) },
+        Design("fireflies", R.string.design_fireflies, R.string.design_fireflies_s, DesignKind.AMBIENT, frames = 8) { n, t, _ -> fireflies(n, t) },
+        Design("radar", R.string.design_radar, R.string.design_radar_s, DesignKind.AMBIENT, frames = 8) { n, t, _ -> radar(n, t) },
         Design("gammaramp", R.string.design_gammaramp, R.string.design_gammaramp_s, DesignKind.AMBIENT,
             frames = 11, frameDurMs = 300) { n, t, _ -> gammaRamp(n, t) },
         Design("gammacolumns", R.string.design_gammacolumns, R.string.design_gammacolumns_s, DesignKind.AMBIENT) { n, _, _ -> gammaColumns(n) },
@@ -242,63 +242,63 @@ private fun snowflake(n: Int, tick: Int): Frame = frame(n) {
 
 // ---- Seasonal ----
 
-private fun disc(g: Grid, cx: Int, cy: Int, r: Double) {
-    for (y in (cy - r.toInt() - 1)..(cy + r.toInt() + 1)) for (x in (cx - r.toInt() - 1)..(cx + r.toInt() + 1))
-        if (hypot((x - cx).toDouble(), (y - cy).toDouble()) <= r) g.set(x, y)
+// Binary: hour as 4 bits (top row), minute as 6 bits (bottom row), MSB left; a dim centre dot
+// anchors the two rows. 12 o'clock reads 0000 like any honest binary clock.
+private fun binary(n: Int, now: LocalDateTime): Frame = frame(n) {
+    set(n / 2, n / 2, 90)
+    val h = now.hour % 12
+    for (i in 0 until 4) if (h and (1 shl (3 - i)) != 0) set(3 + i * 2, 4)
+    for (i in 0 until 6) if (now.minute and (1 shl (5 - i)) != 0) set(1 + i * 2, 8)
 }
 
-private fun snowman(n: Int): Frame = frame(n) {
-    disc(this, n / 2, 4, 1.4)     // head
-    disc(this, n / 2, 8, 2.4)     // body
-    set(3, 7, 150); set(n - 4, 7, 150)   // stick arms
-}
-
-private fun tree(n: Int): Frame = frame(n) {
-    val c = n / 2
-    set(c, 2)                     // star
-    val tiers = listOf(3 to (c..c), 4 to (c - 1..c + 1), 5 to (c - 1..c + 1),
-        6 to (c - 2..c + 2), 7 to (c - 2..c + 2), 8 to (c - 3..c + 3))
-    for ((y, xs) in tiers) for (x in xs) set(x, y, if (x == xs.first || x == xs.last) WHITE else 150)
-    for (y in 9..10) for (x in c - 1..c + 1) set(x, y, 120)   // trunk
-}
-
-private fun gift(n: Int): Frame = frame(n) {
-    val c = n / 2
-    set(c - 1, 4); set(c + 1, 4); set(c, 5)   // bow
-    for (y in 6..7) for (x in 2..n - 3) set(x, y)             // lid
-    for (y in 8..10) for (x in 2..n - 3) {                    // box
-        if (x == 2 || x == n - 3 || y == 10 || x == c) set(x, y)
+// Comet: a bright head sweeping right along a gentle sine arc, a fading tail trailing behind.
+private fun comet(n: Int, tick: Int): Frame = frame(n) {
+    val p = tick % 8
+    for (k in 0..3) {
+        val x = 2 + p - k
+        val y = 6 + Math.round(2 * sin(2 * PI * (p - k) / 8.0)).toInt()
+        set(x, y, if (k == 0) WHITE else 255 - k * 70)
     }
 }
 
-private fun firework(n: Int, tick: Int): Frame = frame(n) {
-    val p = tick % 6
-    val v = if (p < 4) WHITE else 255 - (p - 3) * 70
+// Orbit: a bright lead dot with a two-step fading trail circling a dim centre core.
+private fun orbit(n: Int, tick: Int): Frame = frame(n) {
     val c = n / 2.0
-    for (k in 0 until 8) {
-        val a = Math.toRadians(k * 45.0)
-        for (len in 2..(2 + p).coerceAtMost(6))
-            set((c + cos(a) * len).roundToInt(), (c + sin(a) * len).roundToInt(), v)
+    set(n / 2, n / 2, 90)
+    for ((k, v) in listOf(0 to WHITE, 1 to 170, 2 to 100)) {
+        val a = Math.toRadians((tick % 12 - k) * 30.0)
+        set((c + cos(a) * 5).roundToInt(), (c + sin(a) * 5).roundToInt(), v)
     }
-    if (p == 0) set(n / 2, n / 2)
 }
 
-private fun candy(n: Int): Frame = frame(n) {
-    val path = listOf(4 to 4, 4 to 3, 5 to 3, 5 to 2, 6 to 2, 7 to 2, 8 to 2, 9 to 2) +
-        (3..10).flatMap { y -> listOf(8 to y, 9 to y) }
-    path.forEachIndexed { i, (x, y) -> set(x, y, if (i % 3 == 2) 90 else WHITE) }   // stripes
+// Rain: three staggered drops fall onto a faint ground line and splash on landing.
+private fun rain(n: Int, tick: Int): Frame = frame(n) {
+    val p = tick % 8
+    for ((x, off) in listOf(3 to 0, 6 to 3, 9 to 6)) {
+        val y = 2 + (p + off) % 8        // 2..9 falling
+        set(x, y)
+        set(x, y - 1, 110)               // streak
+        set(x, 10, if (y == 9) 220 else 60)
+    }
 }
 
-private fun bell(n: Int, tick: Int): Frame = frame(n) {
-    val dx = tick % 2
-    val cells = listOf(6 to 3,
-        5 to 4, 6 to 4, 7 to 4,
-        4 to 5, 5 to 5, 6 to 5, 7 to 5, 8 to 5,
-        4 to 6, 5 to 6, 6 to 6, 7 to 6, 8 to 6,
-        3 to 7, 4 to 7, 5 to 7, 6 to 7, 7 to 7, 8 to 7, 9 to 7,
-        3 to 8, 5 to 8, 7 to 8, 9 to 8)
-    for ((x, y) in cells) set(x + dx, y)
-    set(6, 9)   // clapper stays centred while the bell swings
+// Fireflies: six fixed spots glowing out of phase - a calm, dim twinkle for a nightstand AOD.
+private val FIREFLY_SPOTS = listOf(3 to 4, 9 to 3, 5 to 8, 8 to 9, 4 to 6, 10 to 7)
+private fun fireflies(n: Int, tick: Int): Frame = frame(n) {
+    FIREFLY_SPOTS.forEachIndexed { i, (x, y) ->
+        val glow = cos(2 * PI * (tick % 8) / 8.0 - i * PI / 3).coerceAtLeast(0.0)
+        set(x, y, (110 + glow * 145).roundToInt())
+    }
+}
+
+// Radar: a bright beam sweeping around a dim centre dot, with a two-step fading trail.
+private fun radar(n: Int, tick: Int): Frame = frame(n) {
+    val c = n / 2.0
+    set(n / 2, n / 2, 140)
+    for ((k, v) in listOf(0 to WHITE, 1 to 170, 2 to 100)) {
+        val a = Math.toRadians((tick % 8 - k) * 45.0)
+        for (len in 2..5) set((c + cos(a) * len).roundToInt(), (c + sin(a) * len).roundToInt(), v)
+    }
 }
 
 // Seasonal bonus-design renderers - original dot art (no copied patterns).

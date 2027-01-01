@@ -61,6 +61,28 @@ class DesignsTest {
         }
     }
 
+    @Test fun binary_showsTheBitsOfHourAndMinute() {
+        // 10:42 -> hour 1010 on the top row (x 3,5,7,9), minute 101010 on the bottom (x 1..11 odd)
+        val f = Designs.byId("binary")!!.render(13, 0, LocalDateTime.of(2026, 12, 15, 10, 42))
+        assertEquals(listOf(255, 0, 255, 0), listOf(3, 5, 7, 9).map { f[4 * 13 + it] })
+        assertEquals(listOf(255, 0, 255, 0, 255, 0), listOf(1, 3, 5, 7, 9, 11).map { f[8 * 13 + it] })
+        assertEquals(90, f[6 * 13 + 6])   // dim centre anchor
+    }
+
+    @Test fun binary_rendersEveryMinuteOfADay_insideTheCircle() {
+        val d = Designs.byId("binary")!!
+        for (h in 0 until 24) for (m in 0 until 60) {
+            val f = d.render(13, 0, LocalDateTime.of(2026, 12, 15, h, m))
+            for (i in f.indices) if (f[i] > 0) assertTrue("$h:$m pixel $i outside", inCircle(13, i % 13, i / 13))
+        }
+    }
+
+    @Test fun christmasDesignsAreGone() {
+        for (id in listOf("snowman", "tree", "gift", "firework", "candy", "bell")) {
+            assertEquals(null, Designs.byId(id))
+        }
+    }
+
     @Test fun clocks_renderDifferentTimesDifferently() {
         val a = Designs.byId("bold")!!.render(13, 0, LocalDateTime.of(2026, 12, 15, 0, 5))
         val b = Designs.byId("bold")!!.render(13, 0, now)

@@ -227,7 +227,7 @@ object Settings {
     }
 
     /** Every saved pack, in registry order (bootstrapping the "Default" pack on first read). */
-    fun volumePacks(ctx: Context): List<VolumePack> { ensurePacks(ctx); return decodePacks(p(ctx).getString(PACKS, "")!!) }
+    fun volumePacks(ctx: Context): List<VolumePack> { seedBuiltinPacks(ctx); ensurePacks(ctx); return decodePacks(p(ctx).getString(PACKS, "")!!) }
 
     /** The active pack id; falls back to the first pack when the stored id is gone (deleted store). */
     fun volumeActivePackId(ctx: Context): String {
@@ -261,6 +261,45 @@ object Settings {
             putString(PACKS, store)
             newActive?.let { putString(ACTIVE_PACK, it) } ?: remove(ACTIVE_PACK)
             p(ctx).all.keys.filter { parseStepIconKey(it)?.first == id }.forEach { remove(it) }
+        }.apply()
+    }
+
+    /** Pure (JVM tested): appends pack ids (caller filters duplicates) to a registry store. */
+    internal fun appendPacksOp(store: String, ids: List<String>): String =
+        encodePacks(decodePacks(store) + ids.map { VolumePack(it, it) })
+
+    // ---- v2.16 built-in packs: seeded ONCE into the normal stores (flag-guarded). Missing packs
+    // append to the registries, volume art lands in the normal stepicon keys, charge glyphs are
+    // created in the custom store and referenced by the normal chargeicon slots (which keeps them
+    // hidden from the gallery). One batched apply; a re-run after a partial write is harmless
+    // (id-skip + upsert + overwrite). The flag is NOT backup-allowlisted, so a restore onto a
+    // fresh install re-seeds around the file's own packs. Deleting a seeded pack deletes it for
+    // good - the flag never resets, so nothing resurrects. ----
+
+    private const val BUILTIN_SEEDED = "builtin_packs_v1"
+
+    private fun seedBuiltinPacks(ctx: Context) {
+        val prefs = p(ctx)
+        if (prefs.getBoolean(BUILTIN_SEEDED, false)) return
+        ensurePacks(ctx)
+        ensureChargePacks(ctx)
+        val volHave = decodePacks(prefs.getString(PACKS, "")!!).map { it.id }.toSet()
+        val chHave = decodePacks(prefs.getString(CHARGE_PACKS, "")!!).map { it.id }.toSet()
+        val volNew = BuiltinPacks.volumePackIds.filter { it !in volHave }
+        val chNew = BuiltinPacks.chargePackIds.filter { it !in chHave }
+        var customs = prefs.getString(CUSTOMS, "")!!
+        prefs.edit().apply {
+            if (volNew.isNotEmpty()) putString(PACKS, appendPacksOp(prefs.getString(PACKS, "")!!, volNew))
+            for (id in volNew) for (b in 0..160 step 10)
+                putString(packStepIconKey(id, b), hexOf(BuiltinPacks.volumeFrame(id, b)))
+            for (id in chNew) for (b in 0..100 step 10) {
+                val name = BuiltinPacks.chargeGlyphName(id, b)
+                customs = upsertGlyph(customs, name, BuiltinPacks.chargeFrame(id, b))
+                putString(packChargeIconKey(id, b), "custom:" + sanitizeGlyphName(name))
+            }
+            if (chNew.isNotEmpty()) putString(CHARGE_PACKS, appendPacksOp(prefs.getString(CHARGE_PACKS, "")!!, chNew))
+            putString(CUSTOMS, customs)
+            putBoolean(BUILTIN_SEEDED, true)
         }.apply()
     }
 
@@ -374,7 +413,7 @@ object Settings {
     }
 
     /** Every saved charge pack, in registry order (bootstrapping the "Default" pack on first read). */
-    fun chargePacks(ctx: Context): List<VolumePack> { ensureChargePacks(ctx); return decodePacks(p(ctx).getString(CHARGE_PACKS, "")!!) }
+    fun chargePacks(ctx: Context): List<VolumePack> { seedBuiltinPacks(ctx); ensureChargePacks(ctx); return decodePacks(p(ctx).getString(CHARGE_PACKS, "")!!) }
 
     /** The active charge pack id; falls back to the first pack when the stored id is gone. */
     fun chargeActivePackId(ctx: Context): String {

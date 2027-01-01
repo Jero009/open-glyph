@@ -16,7 +16,7 @@ class DesignCopyTest {
     private val now = LocalDateTime.of(2026, 12, 15, 10, 42)   // a Tuesday
 
     @Test fun staticDesign_returnsItsSingleFrameVerbatim() {
-        val d = Designs.byId("snowman")!!
+        val d = Designs.byId("frostfall")!!
         val snap = designSnapshotFrames(d, 13, now)
         assertEquals(1, snap.size)
         assertTrue(snap[0].contentEquals(d.render(13, 0, now)))

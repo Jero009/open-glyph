@@ -54,7 +54,7 @@ class CustomDesignPlaybackTest {
             animationDelayMs(Designs.customDesignOf(CustomGlyph("custom:s", "s", listOf(F0), 200))))
         // built-ins keep the shipped behaviour: halo animates, but at 1 fps
         assertEquals(1000L, animationDelayMs(Designs.byId("halo")!!))
-        assertEquals("single-frame built-in -> 1 fps", 1000L, animationDelayMs(Designs.byId("snowman")!!))
+        assertEquals("single-frame built-in -> 1 fps", 1000L, animationDelayMs(Designs.byId("frostfall")!!))
     }
 
     @Test fun cadence_isClampedToAPlayableRange() {
