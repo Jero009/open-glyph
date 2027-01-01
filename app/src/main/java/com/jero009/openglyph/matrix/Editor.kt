@@ -55,8 +55,9 @@ fun normalizeToFull(frames: List<Frame>): List<Frame> {
 // selection flood fills (connected shape / same-brightness tone) with move/copy, the onion-skin
 // composite and the preview-only playback modes (Decisions D4 - nothing here touches the store).
 
-/** Selection tool: SELECT (make a flood-fill selection), MOVE / COPY (drag it with the D-pad). */
-enum class SelectionMode { SELECT, MOVE, COPY }
+/** Selection tool: PAINT is the default canvas mode (a tap paints the brush/eraser stroke),
+ *  SELECT makes a flood-fill selection, MOVE / COPY shift the live selection with the D-pad. */
+enum class SelectionMode { PAINT, SELECT, MOVE, COPY }
 
 /** Preview playback mode (Decisions D4: preview-only, never persisted into the glyph store). */
 enum class PlaybackMode { LOOP, ONCE, PING_PONG, REVERSE }

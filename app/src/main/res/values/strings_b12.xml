@@ -9,6 +9,7 @@
     <string name="b12_selection_header">Selection</string>
     <string name="b12_selection_shape">Connected shape</string>
     <string name="b12_selection_tone">Same-brightness tone</string>
+    <string name="b12_sel_paint">Paint</string>
     <string name="b12_sel_select">Select</string>
     <string name="b12_sel_move">Move</string>
     <string name="b12_sel_copy">Copy</string>

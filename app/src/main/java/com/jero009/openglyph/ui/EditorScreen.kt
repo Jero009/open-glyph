@@ -177,7 +177,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
     var onionCount by remember { mutableIntStateOf(2) }
     var onionOpacity by remember { mutableIntStateOf(20) }
     var fillTone by remember { mutableStateOf(false) }          // false = CS connected shape, true = ST tone
-    var selAction by remember { mutableStateOf(SelectionMode.SELECT) }
+    var selAction by remember { mutableStateOf(SelectionMode.PAINT) }
     var selection by remember { mutableStateOf(emptySet<Int>()) }
     var playbackMode by remember { mutableStateOf(PlaybackMode.LOOP) }
     // audit Task 10: the preview fps derives from the doc's own frame durations; the slider
@@ -233,7 +233,8 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
         doc = doc.copy(frames = doc.frames.toMutableList().also { it[doc.current] = next })
     }
 
-    // wp:b12-editor: in SELECT mode a tap is a flood-fill pick, not a paint stroke
+    // wp:b12-editor: PAINT (the default) paints the stroke; in SELECT mode a tap is a flood-fill
+    // pick instead - the BRUSH/ERASER tabs always route back to PAINT
     fun gridTap(x: Int, y: Int) {
         if (!inCircle(13, x, y)) return
         // v2.13 eyedropper: one tap samples the tapped cell's brightness into the brush
@@ -518,7 +519,11 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
                     .background(if (on) White else Color.Transparent, PillShape)
                     .clickable {
                         tab = t
-                        when (t) { EditorTab.ERASER -> eraser = true; EditorTab.BRUSH -> eraser = false; else -> {} }
+                        when (t) {
+                            EditorTab.ERASER -> { eraser = true; selAction = SelectionMode.PAINT }
+                            EditorTab.BRUSH -> { eraser = false; selAction = SelectionMode.PAINT }
+                            else -> {}
+                        }
                     }
                     .padding(vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -928,10 +933,11 @@ internal fun SelectionPanel(fillTone: Boolean, action: SelectionMode, selection:
         NavRow(stringResource(R.string.b12_selection_tone), value = "ST",
             onClick = { onFillTone(true) })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Segmented(listOf(stringResource(R.string.b12_sel_select), stringResource(R.string.b12_sel_move),
-                stringResource(R.string.b12_sel_copy)), action.ordinal, Modifier.weight(1f)) { onAction(SelectionMode.entries[it]) }
+            Segmented(listOf(stringResource(R.string.b12_sel_paint), stringResource(R.string.b12_sel_select),
+                stringResource(R.string.b12_sel_move), stringResource(R.string.b12_sel_copy)),
+                action.ordinal, Modifier.weight(1f)) { onAction(SelectionMode.entries[it]) }
         }
-        if (selection.isNotEmpty() && action != SelectionMode.SELECT) {
+        if (selection.isNotEmpty() && (action == SelectionMode.MOVE || action == SelectionMode.COPY)) {
             Text("${selection.size}", style = MaterialTheme.typography.labelSmall, color = Dim)
             val arrows = listOf(0 to -1, -1 to 0, 1 to 0, 0 to 1)
             val labels = listOf("↑", "←", "→", "↓")
