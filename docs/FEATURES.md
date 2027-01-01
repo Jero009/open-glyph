@@ -1,6 +1,6 @@
 # Open Glyph Feature Specification
 
-Open Glyph v2.15.2 (main, e42acf7) is a Glyph Matrix tool and toy app for the Nothing Phone (4a) Pro, package `com.jero009.openglyph`. It renders 13x13 frames on the rear Glyph Matrix through Nothing's Glyph SDK, either as a system AOD toy (when no tools run) or from one foreground service (app mode) when any tool is enabled.
+Open Glyph v2.16.0 (main, 2e7863c) is a Glyph Matrix tool and toy app for the Nothing Phone (4a) Pro, package `com.jero009.openglyph`. It renders 13x13 frames on the rear Glyph Matrix through Nothing's Glyph SDK, either as a system AOD toy (when no tools run) or from one foreground service (app mode) when any tool is enabled.
 
 All user settings live in the `open_glyph` SharedPreferences file unless noted otherwise. Widget instances keep their options in a separate `glyph_widget` prefs file.
 
@@ -46,7 +46,7 @@ Three battery thresholds exist by design: (1) Triggers › battery-low, a 1.5 s 
 Glyph indicator on every stream volume change.
 
 - Style (segmented BAR | RING | NUM | STEPS, key `volume_style`, default BAR), plus custom styles: each saved custom glyph is a selectable style, stored as `custom:<glyphId>`.
-- Packs row: pack chips (tap switches, + creates, x deletes with confirm), registry `volume_packs`, active `volume_active_pack`, default pack "Default".
+- Packs row: pack chips (tap switches, + creates, x deletes with confirm), registry `volume_packs`, active `volume_active_pack`, default pack "Default". Since v2.16.0 three built-in packs (Hearts, Moon, Flame) seed once on first read, one growing glyph per bucket; they are ordinary editable packs and deleting one is permanent.
 - Show for (slider 1..10 s, steps of 1, `volume_seconds`, default 3).
 - Volume hold (segmented OFF | 2 s, key `volume_hold_ms`, stored 0 or 2000, default 2000): keeps the indicator 2 s after the last volume event.
 - Step icons (row opens a dialog): one row per bucket 0..160 step 10 of the active pack. A row opens the editor at `step:<bucket>`; reset clears. Keys `stepicon_<pack>_<bucket>` (169-dot hex fields).
@@ -174,22 +174,22 @@ Controls:
 # AOD page and gallery
 
 - Draw new (opens the editor), Import glyph (.glyph files and Glyph Museum JSON sniffed by format; merge with collision rename), Step packs link, search field, sort segmented RECENT | NAME | FRAMES | SIZE (preview-only; the store order is untouched).
-- Design rows: every built-in design plus saved customs, including the three seasonal designs (frostfall, emberline, bloomwave) which ship ungated since v2.12.3. Custom rows carry an EXPORT pill with two entries: Glyph file (.glyph JSON) and Museum JSON.
+- Design rows: every built-in design plus saved customs, including the three seasonal designs (frostfall, emberline, bloomwave) which ship ungated since v2.12.3. v2.16.0 removed the Christmas set (Snowman, Tree, Gift, Firework, Candy, Bell) and added Binary (clock: hour and minute as two binary dot rows), Comet, Orbit, Rain, Fireflies and Radar. Custom rows carry an EXPORT pill with two entries: Glyph file (.glyph JSON) and Museum JSON.
 - Presets section: 12 local slots (4x3 tile grid), each holding a design plus named effects (B7 effect stack: rotate, invert, tone remap (min/max brightness), mirror, outline, breathe) and speed 1..5. Empty tile assigns, filled tile opens set as always-on / re-assign / clear. The active slot is ring-marked with an ALWAYS-ON tag. Store keys `wp:b10_slots` (sparse JSON, always 12 entries) and `wp:b10_active` (index, -1 = none).
-- Live designs: a small LIVE DESIGNS category at the end of the design list (CALENDAR, BATTERY, one row each with a one-tap set-as-always-on and a status line; searching matches them like every row). The clock faces (Classic, Bold, Retro LCD) are ordinary rows in the main list; live designs never take a preset slot. The old separate presets card is gone.
+- Live designs: a small LIVE DESIGNS category at the end of the design list (CALENDAR, BATTERY, one row each with a one-tap set-as-always-on and a status line; searching matches them like every row). The clock faces (Classic, Bold, Retro LCD, Binary) are ordinary rows in the main list; live designs never take a preset slot. The old separate presets card is gone.
 - Local-only footer: Museum cloud saves are not ported.
 
 # Charging packs page (Tools > CHARGING PACKS)
 
 - PLUGGED IN | ON BATTERY segmented: the ON BATTERY view aims at a separate unplugged pack ("" = same as plugged, key `charge_unplugged_pack`); plug-in flashes and shakes while charging always read the charging pack. The unplugged pack renders ONLY on a shake while on battery; plug-in and shakes-while-charging read the charging pack; a pack is never always-on.
-- Pack chips (registry `charge_packs`, active `charge_active_pack`, default "Default"; + creates, x deletes).
+- Pack chips (registry `charge_packs`, active `charge_active_pack`, default "Default"; + creates, x deletes). Since v2.16.0 three built-in packs (Bolt, Heart, Drop) seed once on first read: one static glyph per 10 % bucket, an outline that fills bottom-up with the percent; they are ordinary editable packs and deleting one is permanent.
 - Granularity segmented: 10 % steps (11 rows) or every 1 % (101 rows), key `charge_fine`, default off.
 - One row per percent bucket: tap opens the editor (template from the nearest assigned bucket), PICK assigns an existing gallery glyph, reset clears. Keys `chargeicon_<pack>_<bucket>` holding "custom:<glyphId>" references. Charge-pack glyphs are hidden from the gallery and other pickers and managed here (the picker's long-press is the only other delete path).
 - Shake settings card: sensitivity segmented FIRM | MEDIUM | GENTLE (`shake_sensitivity`, default medium) and shake vibrate switch (`shake_vibrate`, default off).
 
 # Volume packs page (Tools > VOLUME PACKS)
 
-Pack chips (create/switch/delete with confirm) plus the step icon rows 0..160 step 10 of the active pack (tap opens the editor at `step:<bucket>`, reset clears). Same page reachable from the Volume tool via STEP ICONS.
+Pack chips (create/switch/delete with confirm) plus the step icon rows 0..160 step 10 of the active pack (tap opens the editor at `step:<bucket>`, reset clears). Same page reachable from the Volume tool via STEP ICONS. The built-in Hearts, Moon and Flame packs arrive seeded (see Volume tool).
 
 # Widgets
 
@@ -257,6 +257,7 @@ All keys are in the `open_glyph` prefs unless the "Where" column says `glyph_wid
 | volume_seconds | int (1..10) | 3 | Tool detail > Volume (slider) |
 | volume_hold_ms | int (0 or 2000) | 2000 | Tool detail > Volume (segmented) |
 | volume_packs | string registry "id|name" lines | "Default" | Volume packs page, Volume tool |
+| builtin_packs_v1 | bool | false | One-shot seed flag for the built-in volume and charge packs (never backup-allowlisted) |
 | volume_active_pack | string | "Default" | Volume packs chips |
 | stepicon_<pack>_<bucket> | hex string (338 chars) | none | Step icons dialog, packs page |
 | volume_step_<bucket> | string (legacy glyph id) | "" | Read-only legacy migration |

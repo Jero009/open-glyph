@@ -1,3 +1,11 @@
+# Open Glyph v2.16.0 (versionCode 115) - release notes
+
+New always-on designs, and the pack pages finally come with content. The gallery gains six designs: Binary shows the hour and the minute as two rows of binary dots, Comet sweeps a bright head with a fading tail across the window, Orbit circles a dim centre, Rain drops fall onto a faint ground line, Fireflies twinkle out of phase, and Radar sweeps a beam around the centre. The Christmas set (Snowman, Tree, Gift, Firework, Candy, Bell) is deleted; it was December art and it is January. If one of them was your always-on design the app fell back to Classic, pick a new one. The winter Snowflake, Frostfall, Emberline and Bloomwave stay.
+
+The VOLUME PACKS and CHARGING PACKS pages now ship with ready-made packs so you do not have to draw seventeen glyphs yourself. Volume gets Hearts, Moon and Flame: one glyph per level that grows with the volume. Charging gets Bolt, Heart and Drop: the shape draws dim and fills bottom-up with the battery percent. They appear once on first launch after the update, sit in the normal pack chips, and behave exactly like packs you drew yourself: switch, edit a slot, delete. Deleting one is permanent, it never comes back, and a backup restore onto a fresh install gets them again. Version 115.
+
+---
+
 # Open Glyph v2.15.2 (versionCode 114) - release notes
 
 Haptic feedback everywhere. Every tap now gives a short tick: buttons, list rows, switches, the segmented mode pills, chips, the home cards, gallery rows, pack pills, and the editor's tool tabs, undo and redo, play and add frame. Drawing on the canvas ticks lightly per dot as it flips under your finger, only when the dot actually changes, so a stroke feels like a ratchet and holding still is silent. The ticks go through the system touch feedback path, so they respect your vibration and haptics setting and no-ops on devices without a vibrator.
