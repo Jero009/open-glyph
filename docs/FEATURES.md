@@ -1,6 +1,6 @@
 # Open Glyph Feature Specification
 
-Open Glyph v2.15.0 (main, 54c1fc3) is a Glyph Matrix tool and toy app for the Nothing Phone (4a) Pro, package `com.jero009.openglyph`. It renders 13x13 frames on the rear Glyph Matrix through Nothing's Glyph SDK, either as a system AOD toy (when no tools run) or from one foreground service (app mode) when any tool is enabled.
+Open Glyph v2.15.1 (main, ae42c24) is a Glyph Matrix tool and toy app for the Nothing Phone (4a) Pro, package `com.jero009.openglyph`. It renders 13x13 frames on the rear Glyph Matrix through Nothing's Glyph SDK, either as a system AOD toy (when no tools run) or from one foreground service (app mode) when any tool is enabled.
 
 All user settings live in the `open_glyph` SharedPreferences file unless noted otherwise. Widget instances keep their options in a separate `glyph_widget` prefs file.
 

@@ -1,4 +1,10 @@
-# Open Glyph v2.15.0 (versionCode 112) - release notes
+# Open Glyph v2.15.1 (versionCode 113) - release notes
+
+Editor fix: drawing new glyphs works again. Since the selection upgrade, the editor silently started in SELECT mode, so every tap on the canvas flood-picked a selection instead of painting and a fresh empty canvas lit up all red with selection rings, which looked like drawing was broken. The canvas now starts in paint mode, a tap or drag paints the brush stroke again, and the eraser erases. The selection tools still live in the ACTIONS tab, where the mode row gained an explicit PAINT pill; SELECT flood-picks as before, and the move and copy arrows appear only while MOVE or COPY is armed. Switching to BRUSH or ERASER always returns to painting. Nothing stored changed, so existing glyphs keep their frames and timings.
+
+Volume follow-up: the 2.15.0 fast-tick poll had a priming bug of its own. It only remembered the last level when it actually showed a change, so on the very first press after opening nothing was remembered, the change never registered, and a press with the app closed still stayed silent. Every sample now primes the memory, show or not; verified on the emulator, the poll shows the new level on the first backgrounded press within one tick. Version 113.
+
+---
 
 Volume speed fix: with the app closed, a volume press only updated the glyph after about half a second. Measured on the phone, the cause is the system holding the volume broadcast back from backgrounded apps (AudioService 13.341, delivery 13.852), so the volume tool now samples the music volume directly on the fast render tick: with this tool enabled the render loop stays on its 100 ms cadence and a press shows within one tick no matter which app is open. The delayed broadcast still arrives and now lands on the already-shown level, where it resets the hold exactly like before, so hold timing and the walk are unchanged. Ringer and alarm volume keep using the broadcast path. Battery note: with the volume tool enabled the render loop no longer idles at one tick per second, which costs a little while a static design is up. Version 112.
 
