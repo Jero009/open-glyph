@@ -1,5 +1,7 @@
 package com.jero009.openglyph.ui
 
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -31,7 +33,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,6 +45,18 @@ import androidx.compose.ui.unit.sp
 fun Kicker(text: String, modifier: Modifier = Modifier, color: Color = Dim) =
     Text(text.uppercase(), style = MaterialTheme.typography.labelLarge.copy(fontFamily = GeistMono),
         color = color, modifier = modifier)
+
+/** Light haptic tick through the view's haptic feedback path (2.15.2). Respects the system
+ *  touch-feedback setting and needs no VIBRATE permission; no-ops where unsupported. */
+internal fun View.hapticTick(kind: Int = HapticFeedbackConstants.KEYBOARD_TAP) =
+    performHapticFeedback(kind)
+
+/** clickable + a haptic tick first: drop-in for Modifier.clickable on tap targets. */
+internal fun Modifier.tickable(enabled: Boolean = true, onClickLabel: String? = null,
+                               onClick: () -> Unit): Modifier = composed {
+    val view = LocalView.current
+    clickable(enabled = enabled, onClickLabel = onClickLabel) { view.hapticTick(); onClick() }
+}
 
 /** Page title: Geist sentence case, medium weight (v2.13: never uppercase, never mono). */
 @Composable
@@ -55,27 +71,35 @@ fun NtCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() ->
 
 /** Primary button: solid white fill, black ink, pill. */
 @Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
-    Button(onClick, modifier.heightIn(min = 46.dp), enabled = enabled, shape = PillShape,
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val view = LocalView.current
+    Button(onClick = { view.hapticTick(); onClick() }, modifier.heightIn(min = 46.dp), enabled = enabled,
+        shape = PillShape,
         colors = ButtonDefaults.buttonColors(containerColor = White, contentColor = Black, disabledContainerColor = SurfaceHigh, disabledContentColor = Dim)) {
         Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
+}
 
 /** Ghost button: flat SurfaceHigh pill, dim ink (v2.13: no borders anywhere). */
 @Composable
-fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
-    Button(onClick, modifier.heightIn(min = 46.dp), enabled = enabled, shape = PillShape,
+fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val view = LocalView.current
+    Button(onClick = { view.hapticTick(); onClick() }, modifier.heightIn(min = 46.dp), enabled = enabled,
+        shape = PillShape,
         colors = ButtonDefaults.buttonColors(containerColor = SurfaceHigh, contentColor = White,
             disabledContainerColor = SurfaceHigh, disabledContentColor = Dim)) {
         Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, color = Dim, textAlign = TextAlign.Center)
     }
+}
 
 @Composable
-fun DestructiveButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
-    Button(onClick, modifier.heightIn(min = 46.dp), shape = PillShape,
+fun DestructiveButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val view = LocalView.current
+    Button(onClick = { view.hapticTick(); onClick() }, modifier.heightIn(min = 46.dp), shape = PillShape,
         colors = ButtonDefaults.buttonColors(containerColor = SignalRed, contentColor = White)) {
         Text(text.uppercase(), style = MaterialTheme.typography.labelLarge)
     }
+}
 
 /** Uppercase section header row between groups. */
 @Composable
@@ -86,7 +110,7 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) =
 @Composable
 fun NtRow(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable RowScope.() -> Unit) =
     Row(modifier.fillMaxWidth().heightIn(min = 44.dp)
-        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+        .then(if (onClick != null) Modifier.tickable(onClick = onClick) else Modifier)
         .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         content = content)
@@ -99,11 +123,14 @@ fun RowScope.MainLabel(label: String, sub: String? = null) = Column(Modifier.wei
 
 /** Switch in the Nothing inversion: white track, black knob when on; borderless when off. */
 @Composable
-fun NtSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) =
-    Switch(checked, onCheckedChange, colors = SwitchDefaults.colors(
-        checkedTrackColor = White, checkedThumbColor = Black, checkedBorderColor = White,
-        uncheckedTrackColor = SurfaceHigh, uncheckedThumbColor = Dim,
-        uncheckedBorderColor = androidx.compose.ui.graphics.Color.Transparent))
+fun NtSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val view = LocalView.current
+    Switch(checked, { view.hapticTick(HapticFeedbackConstants.CONTEXT_CLICK); onCheckedChange(it) },
+        colors = SwitchDefaults.colors(
+            checkedTrackColor = White, checkedThumbColor = Black, checkedBorderColor = White,
+            uncheckedTrackColor = SurfaceHigh, uncheckedThumbColor = Dim,
+            uncheckedBorderColor = androidx.compose.ui.graphics.Color.Transparent))
+}
 
 /** Row with a switch; row click toggles too. */
 @Composable
@@ -138,7 +165,7 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
                 Box(Modifier.width(slot), contentAlignment = Alignment.Center) {
                     Text(o.uppercase(), style = MaterialTheme.typography.labelSmall,
                         color = if (i == selected) Black else Dim,
-                        modifier = Modifier.clickable { onSelect(i) }
+                        modifier = Modifier.tickable { onSelect(i) }
                             .padding(horizontal = 8.dp, vertical = 8.dp),
                         textAlign = TextAlign.Center, maxLines = 1)
                 }
@@ -152,7 +179,7 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
 fun Chip(text: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) =
     Text(text, style = MaterialTheme.typography.labelMedium, color = White,
         modifier = modifier.background(SurfaceHigh, PillShape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.tickable(onClick = onClick) else Modifier)
             .padding(horizontal = 10.dp, vertical = 4.dp))
 
 /** Labelled slider with the value in a chip. */

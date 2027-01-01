@@ -4,7 +4,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 // wp:b10-presets
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 // /wp:b10-presets
 import androidx.compose.foundation.background
@@ -406,7 +405,7 @@ private fun PresetSlotTile(slot: PresetSlot?, isActive: Boolean, modifier: Modif
         .heightIn(min = 72.dp)
         .then(border)
         .background(if (slot != null) SurfaceHigh else androidx.compose.ui.graphics.Color.Transparent, CardShape)
-        .clickable(onClick = onClick)
+        .tickable(onClick = onClick)
         .padding(6.dp),
         verticalArrangement = Arrangement.SpaceBetween) {
         if (slot == null) {

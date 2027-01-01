@@ -1,11 +1,11 @@
 package com.jero009.openglyph.ui
 
+import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -130,6 +131,7 @@ private fun copySource(ctx: android.content.Context, id: String): Design? =
 fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? = null,
                  chargePackId: String? = null, copyFromDesignId: String? = null, onBack: () -> Unit) {
     val ctx = LocalContext.current
+    val view = LocalView.current
     val prefill = remember(glyphId, stepBucket, chargeBucket, copyFromDesignId) {
         when {
             // step buckets: your saved drawing, or the nearest drawn step as a template to extend
@@ -229,6 +231,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
         val f = doc.frame
         if (f.getOrNull(i) == v) return
         if (!strokeOpen) { undo = (undo + doc).takeLast(64); redo = emptyList(); strokeOpen = true; dirty = true }
+        view.hapticTick(HapticFeedbackConstants.CLOCK_TICK)   // one light tick per dot that actually flips
         val next = f.copyOf().also { it[i] = v }
         doc = doc.copy(frames = doc.frames.toMutableList().also { it[doc.current] = next })
     }
@@ -244,6 +247,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
             return
         }
         if (selAction == SelectionMode.SELECT) {
+            view.hapticTick()   // the flood-pick landed
             selection = if (fillTone) floodTone(doc.frame, 13, x, y) else floodShape(doc.frame, 13, x, y)
         } else paint(x, y)
     }
@@ -402,7 +406,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
         // brightness pill, one compact frame row, then BRUSH/ERASER/ACTIONS/MEDIA tool tabs.
         val playbackLabels = listOf(stringResource(R.string.b12_playback_loop), stringResource(R.string.b12_playback_once),
             stringResource(R.string.b12_playback_pingpong), stringResource(R.string.b12_playback_reverse))
-        Row(Modifier.fillMaxWidth().background(Surface, PillShape).clickable { animOpen = !animOpen }
+        Row(Modifier.fillMaxWidth().background(Surface, PillShape).tickable { animOpen = !animOpen }
             .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(8.dp).background(if (playing) SurfaceAccent else Dim, CircleShape))
@@ -427,13 +431,13 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Box(Modifier.size(44.dp).background(SurfaceHigh, CircleShape)
                 .alpha(if (undo.isEmpty()) 0.35f else 1f)
-                .clickable(enabled = undo.isNotEmpty(), onClickLabel = undoCd) { undoOnce() },
+                .tickable(enabled = undo.isNotEmpty(), onClickLabel = undoCd) { undoOnce() },
                 contentAlignment = Alignment.Center) {
                 GlyphIcon("undo", White, Modifier.size(20.dp), flip = true)
             }
             Box(Modifier.size(44.dp).background(SurfaceHigh, CircleShape)
                 .alpha(if (redo.isEmpty()) 0.35f else 1f)
-                .clickable(enabled = redo.isNotEmpty(), onClickLabel = redoCd) { redoOnce() },
+                .tickable(enabled = redo.isNotEmpty(), onClickLabel = redoCd) { redoOnce() },
                 contentAlignment = Alignment.Center) {
                 GlyphIcon("undo", White, Modifier.size(20.dp))
             }
@@ -450,7 +454,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
                 modifier = Modifier.padding(horizontal = 8.dp))
             Box(Modifier.size(32.dp).background(if (pickBrightness) White else Surface, CircleShape)
                 .semantics { contentDescription = pickCd }
-                .clickable { pickBrightness = !pickBrightness },
+                .tickable { pickBrightness = !pickBrightness },
                 contentAlignment = Alignment.Center) {
                 Canvas(Modifier.size(16.dp)) {
                     drawCircle(if (pickBrightness) Black else White, style = Stroke(width = 2f))
@@ -473,14 +477,14 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
                         Box(Modifier.size(48.dp).background(if (selected) SurfaceHigh else Color.Transparent, CardShape)
                             .alpha(if (selected || doc.frames.size == 1) 1f else 0.45f)
                             .semantics { contentDescription = frameCd }
-                            .clickable(onClickLabel = selectLabel) { selectFrame(i) }
+                            .tickable(onClickLabel = selectLabel) { selectFrame(i) }
                             .padding(3.dp)) {
                             MatrixView(f, 13, Modifier.fillMaxSize(), window = false)
                         }
                         if (doc.frames.size > 1) Text("X",
                             style = MaterialTheme.typography.labelSmall, color = Dim,
                             modifier = Modifier.semantics { contentDescription = deleteCd }
-                                .clickable { deleteFrame(i) }
+                                .tickable { deleteFrame(i) }
                                 .padding(horizontal = 6.dp, vertical = 1.dp))
                     }
                 }
@@ -488,7 +492,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
                     val addCd = stringResource(R.string.cd_add_frame)
                     Box(Modifier.size(48.dp).background(SurfaceHigh, CardShape)
                         .semantics { contentDescription = addCd }
-                        .clickable { addFrame() },
+                        .tickable { addFrame() },
                         contentAlignment = Alignment.Center) {
                         Text("+", style = MaterialTheme.typography.titleLarge, color = White)
                     }
@@ -496,7 +500,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
             }
             Box(Modifier.size(44.dp).background(SurfaceHigh, CircleShape)
                 .semantics { contentDescription = playCd }
-                .clickable { playing = !playing },
+                .tickable { playing = !playing },
                 contentAlignment = Alignment.Center) {
                 GlyphIcon(if (playing) "close" else "play", White, Modifier.size(20.dp))
             }
@@ -517,7 +521,7 @@ fun EditorScreen(glyphId: String?, stepBucket: Int? = null, chargeBucket: Int? =
                 }
                 Column(Modifier.weight(1f)
                     .background(if (on) White else Color.Transparent, PillShape)
-                    .clickable {
+                    .tickable {
                         tab = t
                         when (t) {
                             EditorTab.ERASER -> { eraser = true; selAction = SelectionMode.PAINT }

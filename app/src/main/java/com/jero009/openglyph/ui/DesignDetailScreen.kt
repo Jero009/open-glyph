@@ -8,7 +8,6 @@ import android.provider.Settings as AndroidSettings
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -89,7 +88,7 @@ fun DesignDetailScreen(id: String, onSelect: (String) -> Unit, onEditCopy: (Stri
                 DesignPreview(other, 52.dp,
                     Modifier.background(Black, RoundedCornerShape(50))
                         .border(1.dp, if (on) White else Hairline, RoundedCornerShape(50))
-                        .clickable { onSelect(other.id) })
+                        .tickable { onSelect(other.id) })
             }
         }
 

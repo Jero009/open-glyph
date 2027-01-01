@@ -2,7 +2,6 @@ package com.jero009.openglyph.ui
 
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,7 +55,7 @@ fun PackChipsRow(ctx: Context, onChanged: () -> Unit = {}) {
             val isActive = pack.id == active
             val deleteCd = stringResource(R.string.cd_delete_pack)
             Row(Modifier.background(if (isActive) White else SurfaceHigh, PillShape)
-                .clickable {
+                .tickable {
                     if (!isActive) { Settings.setVolumeActivePack(ctx, pack.id); refresh++; onChanged() }
                 }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -66,7 +65,7 @@ fun PackChipsRow(ctx: Context, onChanged: () -> Unit = {}) {
                 if (!isActive && packs.size > 1)
                     Text("x", style = MaterialTheme.typography.labelMedium, color = Dim,
                         modifier = Modifier.semantics { contentDescription = deleteCd }
-                            .clickable { deleting = pack }.padding(2.dp))
+                            .tickable { deleting = pack }.padding(2.dp))
             }
         }
         item {
@@ -74,7 +73,7 @@ fun PackChipsRow(ctx: Context, onChanged: () -> Unit = {}) {
             Text("+", style = MaterialTheme.typography.titleMedium, color = White,
                 modifier = Modifier.background(SurfaceHigh, PillShape)
                     .semantics { contentDescription = addCd }
-                    .clickable { createOpen = true }
+                    .tickable { createOpen = true }
                     .padding(horizontal = 12.dp, vertical = 4.dp))
         }
     }

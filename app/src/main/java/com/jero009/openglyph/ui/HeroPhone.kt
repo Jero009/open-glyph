@@ -3,7 +3,6 @@ package com.jero009.openglyph.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,7 +53,7 @@ internal class HeroGeom(w: Float, h: Float) {
  *  matrix mirrors instead. Tap opens the design detail. */
 @Composable
 internal fun HeroPhone(design: Design, modifier: Modifier = Modifier, onOpen: () -> Unit) {
-    BoxWithConstraints(modifier.clickable(onClick = onOpen)) {
+    BoxWithConstraints(modifier.tickable(onClick = onOpen)) {
         val g = remember(maxWidth, maxHeight) { HeroGeom(maxWidth.value, maxHeight.value) }
         Box(Modifier.fillMaxSize()) {
             Image(painterResource(R.drawable.hero_phone_4a), contentDescription = stringResource(R.string.cd_hero_phone),

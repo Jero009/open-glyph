@@ -1,7 +1,6 @@
 package com.jero009.openglyph.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -83,7 +82,7 @@ fun HomeScreen(
             val cdSettings = stringResource(R.string.cd_settings)
             Box(Modifier.background(Surface, PillShape)
                 .semantics { contentDescription = cdSettings }
-                .clickable(onClick = onOpenSettings).padding(9.dp)) {
+                .tickable(onClick = onOpenSettings).padding(9.dp)) {
                 MatrixView(gearIcon(), 5, Modifier.size(22.dp))
             }
         }
@@ -124,7 +123,7 @@ fun HomeScreen(
 internal fun BigCard(icon: Frame, title: String, sub: String, onClick: () -> Unit,
                      trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().background(Surface, BigCardShape)
-        .clickable(onClick = onClick).padding(16.dp),
+        .tickable(onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         MatrixView(icon, 5, Modifier.size(32.dp))
@@ -144,7 +143,7 @@ internal fun BigCard(icon: Frame, title: String, sub: String, onClick: () -> Uni
 internal fun GridCard(icon: Frame, title: String, sub: String, modifier: Modifier = Modifier,
                       onClick: () -> Unit) {
     Column(modifier.heightIn(min = 112.dp).background(Surface, BigCardShape)
-        .clickable(onClick = onClick).padding(16.dp),
+        .tickable(onClick = onClick).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MatrixView(icon, 5, Modifier.size(28.dp))
         Column {

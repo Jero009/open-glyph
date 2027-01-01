@@ -18,6 +18,11 @@
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- /wp:status -->
 
+    <!-- haptics: the pomodoro/gesture/shake vibrate options fire the Vibrator directly; without
+         this install-time permission their runCatching calls silently no-op (2.15.2). UI tap
+         ticks go through View.performHapticFeedback, which needs no permission. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- wp:media -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />

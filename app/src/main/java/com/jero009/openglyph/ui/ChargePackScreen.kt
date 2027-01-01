@@ -3,7 +3,6 @@ package com.jero009.openglyph.ui
 import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
@@ -154,14 +153,14 @@ fun ChargePackChipsRow(ctx: Context, activeId: String, sameAsChargingChip: Boole
             Text(stringResource(R.string.charge_unplugged_same), style = MaterialTheme.typography.labelMedium,
                 color = if (isActive) Black else White,
                 modifier = Modifier.background(if (isActive) White else SurfaceHigh, PillShape)
-                    .clickable(enabled = !isActive) { onSelect("") }
+                    .tickable(enabled = !isActive) { onSelect("") }
                     .padding(horizontal = 12.dp, vertical = 8.dp))
         }
         items(packs, key = { it.id }) { pack ->
             val isActive = pack.id == activeId
             val deleteCd = stringResource(R.string.cd_delete_pack)
             Row(Modifier.background(if (isActive) White else SurfaceHigh, PillShape)
-                .clickable {
+                .tickable {
                     if (!isActive) { onSelect(pack.id); refresh++; onChanged() }
                 }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -171,7 +170,7 @@ fun ChargePackChipsRow(ctx: Context, activeId: String, sameAsChargingChip: Boole
                 if (!isActive && packs.size > 1)
                     Text("x", style = MaterialTheme.typography.labelMedium, color = Dim,
                         modifier = Modifier.semantics { contentDescription = deleteCd }
-                            .clickable { deleting = pack }.padding(2.dp))
+                            .tickable { deleting = pack }.padding(2.dp))
             }
         }
         item {
@@ -179,7 +178,7 @@ fun ChargePackChipsRow(ctx: Context, activeId: String, sameAsChargingChip: Boole
             Text("+", style = MaterialTheme.typography.titleMedium, color = White,
                 modifier = Modifier.background(SurfaceHigh, PillShape)
                     .semantics { contentDescription = addCd }
-                    .clickable { createOpen = true }
+                    .tickable { createOpen = true }
                     .padding(horizontal = 12.dp, vertical = 4.dp))
         }
     }
