@@ -1,4 +1,10 @@
-# Open Glyph v2.15.1 (versionCode 113) - release notes
+# Open Glyph v2.15.2 (versionCode 114) - release notes
+
+Haptic feedback everywhere. Every tap now gives a short tick: buttons, list rows, switches, the segmented mode pills, chips, the home cards, gallery rows, pack pills, and the editor's tool tabs, undo and redo, play and add frame. Drawing on the canvas ticks lightly per dot as it flips under your finger, only when the dot actually changes, so a stroke feels like a ratchet and holding still is silent. The ticks go through the system touch feedback path, so they respect your vibration and haptics setting and no-ops on devices without a vibrator.
+
+The vibration options that already existed now actually vibrate. The pomodoro phase-end buzz, the gesture-fired buzz, and the shake vibrate option called the Vibrator directly, but the app never declared the VIBRATE permission, so those calls silently failed every time. The permission is now in the manifest, granted at install, and those three features fire for real. This also clears the vibration permission warnings from lint. Version 114.
+
+---
 
 Editor fix: drawing new glyphs works again. Since the selection upgrade, the editor silently started in SELECT mode, so every tap on the canvas flood-picked a selection instead of painting and a fresh empty canvas lit up all red with selection rings, which looked like drawing was broken. The canvas now starts in paint mode, a tap or drag paints the brush stroke again, and the eraser erases. The selection tools still live in the ACTIONS tab, where the mode row gained an explicit PAINT pill; SELECT flood-picks as before, and the move and copy arrows appear only while MOVE or COPY is armed. Switching to BRUSH or ERASER always returns to painting. Nothing stored changed, so existing glyphs keep their frames and timings.
 
