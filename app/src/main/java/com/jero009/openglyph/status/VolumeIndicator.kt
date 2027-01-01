@@ -179,8 +179,9 @@ object VolumeIndicator {
         val max = runCatching { am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }.getOrDefault(0)
         if (value < 0 || max <= 0) return
         val bucket = classicBucket(value)
-        if (!pollShowsChanged(pollPrevBucket, bucket)) return
-        pollPrevBucket = bucket
+        val prev = pollPrevBucket
+        pollPrevBucket = bucket   // every sample primes, show or not
+        if (!pollShowsChanged(prev, bucket)) return
         val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
         lastVolumeEventMs = now   // wp:a1-shake: a poll-driven flash suppresses shakes like a press
         MatrixController.log("volume poll $value/$max -> bucket $bucket")
